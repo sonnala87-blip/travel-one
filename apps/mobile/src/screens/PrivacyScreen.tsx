@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { Platform, Text, View } from 'react-native';
 import { PAYMENT_SOURCES, isSourceAvailable, type PaymentSource } from '@travel-one/core';
 import { useApp } from '../store';
+import { PaymentNotifications } from '../../modules/payment-notifications';
 import { SOURCE_LABEL } from '../format';
 import { Button, Card, H, Row, Screen, Segmented, Sub, Toggle, s } from '../ui/kit';
 import { C } from '../ui/theme';
@@ -40,6 +41,8 @@ export function PrivacyScreen() {
       showToast({ text: `${SOURCE_LABEL[src]} 수집을 켰어요` });
     } else {
       const n = l.revokeConsent(src);
+      // 기기 알림 대기열·고른 앱 목록도 지운다
+      if (src === 'notification') PaymentNotifications.clearAll();
       showToast({ text: `${SOURCE_LABEL[src]} 수집을 멈추고 원문 ${n}건을 지웠어요. 등록된 거래는 그대로 둬요` });
     }
     refresh();
@@ -120,6 +123,7 @@ export function PrivacyScreen() {
                   testID="wipe-confirm"
                   onPress={() => {
                     l.wipePaymentData();
+                    PaymentNotifications.clearAll();
                     setWipeStep(0);
                     refresh();
                     showToast({ text: '결제 정보를 모두 지웠어요' });

@@ -108,6 +108,36 @@ Travel One은 각 사이트·서비스로 가는 연결의 편의만 제공한�
 - 서버 주소는 `EXPO_PUBLIC_API_URL`이고 기본값은 `http://localhost:3000/api/v1`이다.
 - 기기 여행 데이터 ↔ 서버 여행 동기화(SyncQueue 연결)는 다음 작업이다.
 
+## 카드 결제 알림·명세서 (연동 1순위, Son 결정 2026-11-29)
+
+**알림 읽기** (`apps/mobile/modules/payment-notifications`, 안드로이드 전용 네이티브 모듈)
+
+- `NotificationListenerService`가 결제처럼 보이는 알림만 고른다. 기준은 금액, 그리고 승인·결제·취소 같은 말이다. 인증번호·광고·청구 안내는 그 자리에서 버린다.
+- 사용자가 "읽을 앱"으로 켠 앱의 알림만 앱으로 넘긴다. 아직 고르지 않은 앱은 이름과 횟수만 기록하고 내용은 저장하지 않는다. 카드사 앱 패키지 이름을 미리 정해 두지 않았다. 실제 기기에서 결제 알림을 보낸 앱이 목록에 나타나는 방식이다.
+- 앱이 꺼져 있을 때 받은 알림은 기기 안 대기열(최대 200건)에 두고, 앱이 켜지면 가져간 뒤 바로 지운다.
+- 분석은 JS 엔진 `SignalParser`가 한다. 알림 원문은 서버로 보내지 않는다.
+- 카드 알림 수집 권한을 끄거나 결제 정보를 전체 삭제하면 고른 앱, 후보, 대기열을 모두 지운다.
+- iOS, 웹, Expo Go에는 이 모듈이 없다. 대신 "알림 문구 붙여넣기"와 명세서 올리기를 쓴다.
+- **아직 실제 안드로이드 기기에서 빌드·실행해 보지 않았다.** 이 환경에는 Android SDK가 없다. 개발 빌드(`npx expo run:android` 또는 EAS)로 확인해야 한다.
+- Google Play 출시 때는 알림 접근 권한의 핵심 기능 고지와 동의 화면이 필요하다.
+
+**알림 형식** (`packages/core/src/parser.ts`)
+
+- 카드사 12곳의 이름을 알아본다.
+- 통화가 금액 앞에 오든 뒤에 오든 읽는다 (`JPY 3,000`, `3,000.00 JPY`, `¥1,200`, `45,000원`).
+- 날짜는 연도 포함, `12/11`, `12월11일` 형식을 읽는다. 1월에 받은 12월 결제 알림은 작년 날짜로 처리한다.
+- 누적·잔액 금액을 결제 금액으로 착각하지 않고, 가맹점 이름에서 이름(홍*동)과 카드사 이름을 지운다.
+- **테스트 문구는 흔한 모양을 본떠 만든 예시다** (`packages/core/test/notifications.test.ts`). 실제 알림을 모으면 그 문구를 테스트에 추가하고 파서를 고친다.
+
+**명세서** (`packages/core/src/statement.ts`)
+
+- 카드사 이용내역을 CSV(UTF-8·EUC-KR), 엑셀 .xlsx, .xls로 저장된 HTML 표로 받는다.
+- 열 이름(이용일자, 가맹점, 현지금액, 원화금액, 수수료, 승인번호 등)을 자동으로 찾는다. 합계 행은 건너뛴다.
+- 음수이거나 "취소"로 표시된 행은 환불로 넣는다. 카드 번호는 끝 4자리만 남긴다.
+- 명세서 행은 확정 청구 신호가 된다. 같은 결제의 승인 알림이 있으면 그 거래에 합쳐 확정 금액(원화 금액 + 수수료)을 반영하고, 없으면 새 거래로 추가한다.
+- 서버 `POST /trips/{id}/statements`도 같은 리더를 쓴다 (`format: csv | xls | html | rows`).
+- PDF 명세서는 아직 받지 않는다.
+
 ## 앱 화면 (apps/mobile)
 
 | 화면 | 파일 |
@@ -125,6 +155,9 @@ Travel One은 각 사이트·서비스로 가는 연결의 편의만 제공한�
 | S-11 데이터·권한 | `src/screens/PrivacyScreen.tsx` |
 | S-12 계정 연결 | `src/screens/ConnectionsScreen.tsx` |
 | 결제 시뮬레이터 | `src/screens/SimulatorScreen.tsx`, `src/simulator.ts` |
+| 카드 결제 알림 | `src/screens/CardAlertsScreen.tsx` |
+| 명세서 올리기 | `src/screens/StatementImportScreen.tsx` |
+| 로그인 · 내 계정 | `src/screens/LoginScreen.tsx`, `src/screens/AccountScreen.tsx` |
 
 - 탭: 홈(S-01) · 내역(S-03) · 추가(S-05) · 정산(S-09) · 더보기. 나머지는 스택 화면.
 - 상태: `src/store.tsx`가 `TripLedger`를 기기 안에 들고, `ledger.subscribe`로 화면을 다시 그린다. 서버 동기화(`SyncQueue`)와 로컬 암호화 저장은 1단계.
@@ -145,6 +178,6 @@ Travel One은 각 사이트·서비스로 가는 연결의 편의만 제공한�
 - PDF 내보내기는 인쇄용 HTML을 돌려준다 (`x-pdf-pending: true`). PDF 렌더러와 명세서 PDF 가져오기는 1단계.
 - 잘못된 자동 병합 분리(`POST /transactions/{id}/split`) 미구현.
 - 지갑 잔액 맞추기 경로는 지갑 id가 여행 안에서만 유일해서 `/trips/{tripId}/wallets/{walletId}/adjust`로 바꿨다.
-- 실제 OS 수집 모듈(Kotlin NotificationListenerService, Swift Share Extension). 앱 화면은 들어갔고 수집 모듈만 남음.
+- 안드로이드 알림 모듈 실제 기기 확인. iOS 공유 확장(Share Extension)으로 알림·문자 문구 보내기.
 - 앱: 영수증 촬영(OCR), 일자별 예산 달력, 기기 저장 앱 자체 암호화(키는 보안 저장소).
 - v0.1·v0.2 요구사항 통합 (문서 대기 중).

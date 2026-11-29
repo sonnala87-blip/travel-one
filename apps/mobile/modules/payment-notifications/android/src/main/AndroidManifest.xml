@@ -1,0 +1,20 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <!--
+      카드 결제 알림 읽기. 사용자가 시스템 설정의 '알림 접근 허용'에서 직접 켜야 동작한다.
+      결제처럼 보이는 알림 중 사용자가 고른 앱의 알림만 앱에 넘긴다 (PaymentNotificationListener 참고).
+    -->
+    <service
+      android:name="expo.modules.paymentnotifications.PaymentNotificationListener"
+      android:label="Travel One 결제 알림 읽기"
+      android:exported="true"
+      android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+      <intent-filter>
+        <action android:name="android.service.notification.NotificationListenerService" />
+      </intent-filter>
+      <meta-data
+        android:name="android.service.notification.default_filter_types"
+        android:value="conversations|alerting|silent" />
+    </service>
+  </application>
+</manifest>

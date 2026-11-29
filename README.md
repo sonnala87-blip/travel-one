@@ -51,6 +51,8 @@ npm run typecheck:mobile
 
 실제 PostgreSQL로 돌리려면 `docker compose up -d` 후 `DATABASE_URL=postgres://travelone:travelone@localhost:5432/travelone npm run dev:server`. 운영(`NODE_ENV=production`)에서는 `DATABASE_URL`과 `AUTH_SECRET`(32자 이상)이 필수다. 자세한 내용은 구현 노트의 '데이터 저장·로그인'.
 
+예약 메일 전달 주소를 쓰려면 `INBOUND_EMAIL_DOMAIN`(전달 주소 도메인)과 `INBOUND_EMAIL_SECRET`(메일 수신 서비스 웹훅 비밀값)을 넣고, 수신 서비스가 메일을 `POST /api/v1/inbound/email`로 넘기게 한다. 자세한 내용은 구현 노트의 '예약 메일 전달'.
+
 휴대폰에서 보려면 `cd apps/mobile && npx expo start` 후 Expo Go로 QR을 찍는다. 앱은 엔진의 빌드 결과(`packages/core/dist`)를 쓰므로 엔진을 바꾸면 `npm run build`를 먼저 한다.
 
 API 호출 예. 로그인은 `POST /api/v1/auth/signup`·`/auth/login`으로 토큰을 받는다. 개발 모드에서는 `dev-<userId>` 토큰도 받는다:

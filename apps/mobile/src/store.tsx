@@ -14,6 +14,7 @@ import {
   type IngestResult,
   type PaymentSignal,
   type ServiceConnection,
+  type ParsedBookingEmail,
 } from '@travel-one/core';
 import { AuthClient, type User } from './api';
 import { clearDeviceState, loadDeviceState, saveDeviceState } from './persist';
@@ -44,6 +45,7 @@ interface AppState {
   showToast: (t: Omit<Toast, 'id'>) => void;
   dismissToast: () => void;
   ingest: (sig: PaymentSignal | PaymentSignal[]) => IngestResult[];
+  applyBooking: (p: ParsedBookingEmail) => ReturnType<TripLedger['applyBooking']>;
   fireSim: (id: string) => void;
   reset: () => void;
   offline: boolean;
@@ -169,10 +171,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const showToast = useCallback((t: Omit<Toast, 'id'>) => setToast({ ...t, id: ++toastSeq.current }), []);
   const dismissToast = useCallback(() => setToast(null), []);
 
-  const ingest = useCallback(
-    (sig: PaymentSignal | PaymentSignal[]) => {
-      const list = Array.isArray(sig) ? sig : [sig];
-      const results = list.map((x) => ledger.ingest(x));
+  const toastFor = useCallback(
+    (results: IngestResult[]) => {
       const r = results[results.length - 1];
       const t = r.transaction;
       // 자동 등록 알림: '¥1,200 로손 시부야점 등록됨 · 식비'
@@ -180,10 +180,32 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         ? `${money(t.originalAmount, t.originalCurrency)} ${ledger.merchantOf(t)} ${ACTION_TEXT[r.action] ?? r.action}${r.action === 'created' ? ` · ${ledger.categoryOf(t)}` : ''}${results.length > 1 ? ` (${results.length}건)` : ''}`
         : (ACTION_TEXT[r.action] ?? r.action) + (r.reason ? ` · ${r.reason}` : '');
       showToast({ text, transactionId: t?.transactionId });
+    },
+    [ledger, showToast],
+  );
+
+  const ingest = useCallback(
+    (sig: PaymentSignal | PaymentSignal[]) => {
+      const list = Array.isArray(sig) ? sig : [sig];
+      const results = list.map((x) => ledger.ingest(x));
+      toastFor(results);
       setVersion((v) => v + 1);
       return results;
     },
-    [ledger, showToast],
+    [ledger, toastFor],
+  );
+
+  /** 예약 메일에서 읽은 예약 넣기: 확정 → 결제, 취소 → 취소, 후불 → 결제 예정 금액. */
+  const applyBooking = useCallback(
+    (p: ParsedBookingEmail) => {
+      const r = ledger.applyBooking(p);
+      if (r.kind === 'signal') toastFor([r.result]);
+      else if (r.kind === 'scheduled') showToast({ text: `결제 예정 ${money(r.scheduled.amount, ledger.trip.baseCurrency)} ${r.scheduled.title} 추가됨` });
+      else showToast({ text: r.reason });
+      setVersion((v) => v + 1);
+      return r;
+    },
+    [ledger, toastFor, showToast],
   );
 
   // 안드로이드 카드 결제 알림: 앱이 켜질 때 쌓인 것을 가져오고, 켜져 있는 동안은 바로 받는다
@@ -238,6 +260,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     showToast,
     dismissToast,
     ingest,
+    applyBooking,
     fireSim,
     reset,
     offline,

@@ -113,4 +113,26 @@ CREATE TABLE idempotency_key (
 );
 `,
   },
+  {
+    version: 2,
+    name: 'booking_inbox',
+    sql: `
+-- 예약 메일 전달 주소 (사용자당 하나). local_part = 주소의 @ 앞 무작위 부분 (로그인 비밀값 아님). 주소를 바꾸면 이전 주소로 온 메일은 받지 않는다.
+CREATE TABLE inbound_address (
+  user_id    TEXT PRIMARY KEY,
+  local_part TEXT NOT NULL UNIQUE,
+  created_at TIMESTAMPTZ NOT NULL
+);
+
+-- 전달받은 예약 메일에서 읽은 값 (사이트·예약 번호·날짜·금액). 메일 본문·첨부는 저장하지 않는다.
+-- booking = { booking: 예약 값 | null, forwardingCode: Gmail 자동 전달 확인 코드 | null }. 사용자가 앱에서 추가하거나 버리면 지운다.
+CREATE TABLE inbox_item (
+  id          TEXT PRIMARY KEY,
+  user_id     TEXT NOT NULL,
+  received_at TIMESTAMPTZ NOT NULL,
+  booking     JSONB NOT NULL
+);
+CREATE INDEX inbox_item_user ON inbox_item(user_id, received_at DESC);
+`,
+  },
 ];

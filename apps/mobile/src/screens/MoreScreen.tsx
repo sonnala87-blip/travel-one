@@ -15,6 +15,7 @@ export function MoreScreen() {
     { to: 'Account', icon: '👤', title: user ? user.name : '로그인·가입', subtitle: user ? user.email : '로그인하지 않음 · 이 기기에만 저장 중' },
     { to: 'CardAlerts', icon: '🔔', title: '카드 결제 알림', subtitle: '알림을 읽어 자동 등록 · 문구 붙여넣기' },
     { to: 'StatementImport', icon: '📑', title: '명세서 올리기', subtitle: 'CSV·엑셀로 확정 금액 반영' },
+    { to: 'BookingInbox', icon: '✉️', title: '예약 메일 전달', subtitle: '항공권·숙소 예약 메일을 전달해 등록' },
     { to: 'Review', icon: '🔎', title: '확인 필요 함', subtitle: review ? `${review}건 확인 필요` : '확인할 결제 없음' },
     { to: 'Wallet', icon: '💴', title: '지갑 (현금·교통카드)', subtitle: wallets.map((w) => money(w.balance, w.currency)).join(' · ') || '지갑 없음' },
     { to: 'Replan', icon: '🗺️', title: '일정 재설계' },

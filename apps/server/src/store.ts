@@ -9,7 +9,7 @@
  * 비밀번호·카드사 토큰 같은 계정 연결 비밀값은 어디에도 저장하지 않는다 (기기 보안 저장소에만 있음).
  * 로그인 비밀번호는 scrypt 해시, 리프레시 토큰은 SHA-256 해시만 저장한다.
  */
-import type { ConsentSettings, LedgerState, ReplanProposal, ServiceConnection } from '@travel-one/core';
+import type { ConsentSettings, LedgerState, ParsedBookingEmail, ReplanProposal, ServiceConnection } from '@travel-one/core';
 
 export interface PersistedTrip {
   ledger: LedgerState;
@@ -48,6 +48,24 @@ export interface SessionRecord {
   revokedAt: string | null;
   /** 토큰 교체(rotation) 때 이 세션을 대신한 새 세션. */
   replacedBy: string | null;
+}
+
+/** 예약 메일 전달 주소. token이 주소의 앞부분 (t-<token>@도메인). */
+export interface InboxAddressRecord {
+  userId: string;
+  token: string;
+  createdAt: string;
+}
+
+/** 전달받은 예약 메일에서 읽은 값. 메일 본문은 저장하지 않는다. */
+export interface InboxItemRecord {
+  id: string;
+  userId: string;
+  receivedAt: string;
+  /** 예약 메일에서 읽은 값. */
+  booking?: ParsedBookingEmail;
+  /** Gmail 자동 전달을 켤 때 Gmail이 보내는 확인 코드 (사용자가 Gmail 설정에 입력). */
+  forwardingCode?: string;
 }
 
 export interface CommitBatch {
@@ -90,6 +108,15 @@ export interface Store {
   /** 세션 폐기. replacedBy를 주면 토큰 교체로 표시. */
   revokeSession(id: string, at: string, replacedBy?: string): Promise<void>;
   revokeUserSessions(userId: string, at: string): Promise<number>;
+
+  inboxAddress(userId: string): Promise<InboxAddressRecord | null>;
+  inboxAddressByToken(token: string): Promise<InboxAddressRecord | null>;
+  /** 사용자의 주소를 새로 만들거나 바꾼다 (이전 주소는 더 이상 받지 않음). null이면 끈다. */
+  setInboxAddress(userId: string, rec: InboxAddressRecord | null): Promise<void>;
+  /** 사용자별 최근 max개만 남긴다. */
+  addInboxItem(item: InboxItemRecord, max: number): Promise<void>;
+  inboxItems(userId: string): Promise<InboxItemRecord[]>;
+  removeInboxItem(userId: string, id: string): Promise<boolean>;
   close(): Promise<void>;
 }
 
@@ -102,6 +129,8 @@ export class MemoryStore implements Store {
   private idem = new Map<string, { status: number; body: unknown }>();
   private users = new Map<string, UserRecord>();
   private sessions = new Map<string, SessionRecord>();
+  private inboxAddrs = new Map<string, InboxAddressRecord>();
+  private inbox: InboxItemRecord[] = [];
   /** 테스트용: 다음 commit을 실패시킨다. */
   failNextCommit = false;
 
@@ -169,6 +198,30 @@ export class MemoryStore implements Store {
         n++;
       }
     return n;
+  }
+  async inboxAddress(userId: string) {
+    return clone(this.inboxAddrs.get(userId) ?? null);
+  }
+  async inboxAddressByToken(token: string) {
+    return clone([...this.inboxAddrs.values()].find((a) => a.token === token) ?? null);
+  }
+  async setInboxAddress(userId: string, rec: InboxAddressRecord | null) {
+    if (rec) this.inboxAddrs.set(userId, clone(rec));
+    else this.inboxAddrs.delete(userId);
+  }
+  async addInboxItem(item: InboxItemRecord, max: number) {
+    this.inbox.push(clone(item));
+    const mine = this.inbox.filter((x) => x.userId === item.userId).sort((a, b) => b.receivedAt.localeCompare(a.receivedAt));
+    const drop = new Set(mine.slice(max).map((x) => x.id));
+    this.inbox = this.inbox.filter((x) => !drop.has(x.id));
+  }
+  async inboxItems(userId: string) {
+    return this.inbox.filter((x) => x.userId === userId).sort((a, b) => b.receivedAt.localeCompare(a.receivedAt)).map(clone);
+  }
+  async removeInboxItem(userId: string, id: string) {
+    const n = this.inbox.length;
+    this.inbox = this.inbox.filter((x) => !(x.userId === userId && x.id === id));
+    return this.inbox.length < n;
   }
   async close() {}
 }

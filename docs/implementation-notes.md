@@ -206,6 +206,12 @@ Travel One은 각 사이트·서비스로 가는 연결의 편의만 제공한�
 - 사진 속 글자 자동 읽기(OCR)는 연동 단계에서 휴대폰 안에서 도는 엔진으로 붙인다. 지금은 사진을 보며 금액·가게·품목을 직접 적는다.
 - 카메라·사진 권한 안내 문구는 `app.json`의 expo-image-picker 설정에 있다.
 
+## 휴대폰 테스트 (안드로이드 테스트 앱 + 테스트 서버)
+
+- 테스트 서버: `render.yaml`(Render 무료 웹 서비스 + PostgreSQL). `NODE_ENV=production`이라 개발용 `dev-` 토큰·개발용 메일함은 닫혀 있고, `TEST_SERVER=1`로 테스트용 소셜 로그인만 연다. 실제 출시 서버에서는 `TEST_SERVER`를 켜지 않는다. 재설정 메일은 메일 발송 연동 전이라 ‘준비 중’(503).
+- 테스트 앱: GitHub Actions ‘Android test app’을 수동 실행하면(서버 주소 입력 또는 저장소 변수 `TEST_API_URL`) `expo prebuild` → `gradlew assembleRelease`로 APK를 만들어 GitHub Release(사전 출시)에 올린다. 디버그 키로 서명한 테스트용이라 스토어에 올릴 수 없다. 작업 브랜치에 올리면 만들어지는지만 확인한다.
+- 웹 미리보기(로그인 없이 둘러보기만): 웹으로 내보낸 앱을 한 파일로 묶어 Claude 미리보기 페이지로 올렸다.
+
 ## 앱 화면 (apps/mobile)
 
 | 화면 | 파일 |

@@ -1,0 +1,64 @@
+name: Android test app
+
+# 휴대폰 테스트용 안드로이드 앱(APK)을 만들어 GitHub Release에 올린다.
+# 서버 주소는 실행할 때 넣거나, 저장소 변수 TEST_API_URL을 쓴다.
+on:
+  # 이 작업 브랜치에 올리면 앱이 만들어지는지만 확인한다 (Release는 만들지 않음)
+  push:
+    branches: [claude/project-thread-xpz6vv]
+    paths: [".github/workflows/android-test-app.yml", "apps/mobile/**"]
+  workflow_dispatch:
+    inputs:
+      api_url:
+        description: "테스트 서버 주소 (예: https://travel-one-test-api.onrender.com/api/v1)"
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci
+      - run: npm run build
+      - name: Prebuild Android project
+        working-directory: apps/mobile
+        run: npx expo prebuild --platform android --no-install
+        env:
+          CI: "1"
+      - name: Build APK
+        working-directory: apps/mobile/android
+        run: ./gradlew assembleRelease --no-daemon
+        env:
+          NODE_ENV: production
+          EXPO_PUBLIC_API_URL: ${{ inputs.api_url || vars.TEST_API_URL }}
+          EXPO_PUBLIC_SOCIAL_MOCK: "1"
+      - name: Rename APK
+        run: cp apps/mobile/android/app/build/outputs/apk/release/app-release.apk travel-one-test-${{ github.run_number }}.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: travel-one-test-apk
+          path: travel-one-test-${{ github.run_number }}.apk
+      - name: Publish release
+        if: github.event_name == 'workflow_dispatch'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-test-${{ github.run_number }}
+          name: 안드로이드 테스트 앱 ${{ github.run_number }}
+          prerelease: true
+          body: |
+            휴대폰 테스트용 앱이에요 (실제 출시용 아님).
+            서버: ${{ inputs.api_url || vars.TEST_API_URL }}
+            휴대폰에서 아래 travel-one-test-${{ github.run_number }}.apk를 눌러 받고 설치하세요.
+          files: travel-one-test-${{ github.run_number }}.apk

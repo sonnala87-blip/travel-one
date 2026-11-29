@@ -141,6 +141,12 @@ describe('운영 모드', () => {
       expect((await app.inject({ method: 'POST', url: '/api/v1/auth/password/forgot', payload: { email: 'a@b.co' } })).statusCode).toBe(503);
       expect((await app.inject({ method: 'GET', url: '/api/v1/auth/dev/mail' })).statusCode).toBe(404);
       await app.close();
+      // 테스트 서버: 테스트용 소셜 로그인만 열리고, 개발용 토큰·메일함은 그대로 닫혀 있다
+      const test = buildApp({ authSecret: SECRET, corsOrigins: [], testServer: true });
+      expect((await test.inject({ method: 'POST', url: '/api/v1/auth/social', payload: { provider: 'kakao', token: mockSocialToken({ sub: 'k' }) } })).statusCode).toBe(201);
+      expect((await test.inject({ method: 'GET', url: '/api/v1/me', headers: { authorization: 'Bearer dev-me' } })).statusCode).toBe(401);
+      expect((await test.inject({ method: 'GET', url: '/api/v1/auth/dev/mail' })).statusCode).toBe(404);
+      await test.close();
     } finally {
       process.env.NODE_ENV = prev;
     }

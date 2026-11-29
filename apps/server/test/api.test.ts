@@ -219,11 +219,17 @@ describe('REST API', () => {
     expect(JSON.stringify(cat.body)).not.toContain('tokenUrl');
     expect((await me.call('POST', '/me/connections', { connectorId: 'sample-ticket', authMethod: 'password', accountLabel: 's***', password: 'pw' })).status).toBe(400);
     expect((await me.call('POST', '/me/connections', { connectorId: 'sample-hotel', authMethod: 'oauth2', accountLabel: 's***', credentials: { accessToken: 'x' } })).status).toBe(400);
-    expect((await me.call('POST', '/me/connections', { connectorId: 'sample-hotel', authMethod: 'password', accountLabel: 's***' })).body.error).toBe('safer_method_available');
+    expect((await me.call('POST', '/me/connections', { connectorId: 'sample-hotel', authMethod: 'password', accountLabel: 's***' })).status).toBe(422);
+    // 카드사: 공식 연동이 있으면 그것만, 없으면 동의 후 기기 저장 비밀번호
     expect((await me.call('POST', '/me/connections', { connectorId: 'sample-card', authMethod: 'password', accountLabel: 's***' })).status).toBe(422);
+    const card = await me.call('POST', '/me/connections', { connectorId: 'sample-card', authMethod: 'oauth2', accountLabel: '샘플 카드 ****1234', scopes: ['cards.transactions.read'] });
+    expect(card.status).toBe(201);
+    expect(card.body.financial).toBe(true);
+    expect((await me.call('POST', '/me/connections', { connectorId: 'sample-card-legacy', authMethod: 'password', accountLabel: 's***' })).status).toBe(422);
+    expect((await me.call('POST', '/me/connections', { connectorId: 'sample-card-legacy', authMethod: 'password', accountLabel: 's***', acknowledgedFinancialRisk: true })).status).toBe(201);
     const ok = await me.call('POST', '/me/connections', { connectorId: 'sample-hotel', authMethod: 'oauth2', accountLabel: 's***@mail.com', scopes: ['bookings.read'] });
     expect(ok.status).toBe(201);
-    expect((await me.call('GET', '/me/connections')).body.items).toHaveLength(1);
+    expect((await me.call('GET', '/me/connections')).body.items).toHaveLength(3);
     expect((await minji.call('GET', '/me/connections')).body.items).toHaveLength(0);
     expect((await minji.call('DELETE', `/me/connections/${ok.body.connectionId}`)).status).toBe(404);
     expect((await me.call('DELETE', `/me/connections/${ok.body.connectionId}`)).body.disconnected).toBe(true);

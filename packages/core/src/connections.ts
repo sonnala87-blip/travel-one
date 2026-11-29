@@ -9,8 +9,10 @@
  *   2. 다음은 사이트가 발급한 API 토큰 / 앱 비밀번호.
  *   3. 둘 다 없을 때만 아이디·비밀번호를 받되, 기기 보안 저장소(iOS Keychain / Android Keystore)에만
  *      두고 서버로 보내지 않는다. 서버에는 연결 메타데이터와 불투명한 참조(secretRef)만 있다.
- *   4. 카드사·은행 등 금융기관 로그인 정보는 받지 않는다 (v0.3 보안 요구사항 8절).
- *      금융기관은 공식 금융 데이터 API(bank_api, 제휴 후) 또는 바로가기 링크만 허용한다.
+ *   4. 카드사·은행 계정도 연결한다 (사용자 결정, 2026-11-29). 공식 연동(마이데이터 등 OAuth·토큰)을
+ *      먼저 쓰고, 공식 연동이 없을 때만 아이디·비밀번호를 기기 보안 저장소에 둔다. 이때는 사용자의
+ *      명시적 동의(acknowledgedFinancialRisk)가 있어야 한다. 전체 카드번호·CVC·카드 비밀번호는
+ *      여전히 어떤 경로로도 받지 않는다 (PiiRedactor).
  */
 
 import type { Transaction } from './types.js';
@@ -121,12 +123,27 @@ export function preferredAuthMethod(c: ServiceConnector): AuthMethod {
   return AUTH_PREFERENCE.find((m) => allowed.includes(m)) ?? 'link_only';
 }
 
-/** 정책을 적용한 허용 방식: 금융기관은 비밀번호·토큰 로그인을 받지 않는다. */
+/** 정책을 적용한 허용 방식 (선호 순서). 바로가기는 항상 허용. */
 export function allowedAuthMethods(c: ServiceConnector): AuthMethod[] {
-  let m = [...c.authMethods];
-  if (FINANCIAL_KINDS.includes(c.kind)) m = m.filter((x) => x === 'link_only');
+  const m = [...c.authMethods];
   if (!m.includes('link_only')) m.push('link_only');
   return AUTH_PREFERENCE.filter((x) => m.includes(x));
+}
+
+/**
+ * 연결 정책 검사 (기기·서버 공용).
+ * - 지원하지 않는 방식 거부
+ * - 더 안전한 방식(OAuth·토큰)이 있으면 비밀번호 거부
+ * - 금융기관 비밀번호 연결은 사용자의 명시적 동의가 있어야 함
+ */
+export function assertConnectionAllowed(c: ServiceConnector, method: AuthMethod, opts: { acknowledgedFinancialRisk?: boolean } = {}): void {
+  const allowed = allowedAuthMethods(c);
+  if (!allowed.includes(method)) throw new ConnectionPolicyError(`${c.name}: ${method} 방식은 지원하지 않습니다 (허용: ${allowed.join(', ')})`);
+  const best = preferredAuthMethod(c);
+  if (method === 'password' && best !== 'password') throw new ConnectionPolicyError(`${c.name}: 비밀번호 대신 ${best} 로그인을 사용하세요`);
+  if (method === 'password' && FINANCIAL_KINDS.includes(c.kind) && !opts.acknowledgedFinancialRisk) {
+    throw new ConnectionPolicyError(`${c.name}: 금융기관 아이디·비밀번호는 이 휴대폰에만 저장되며, 사용자 동의가 필요합니다`);
+  }
 }
 
 function base64url(bytes: Uint8Array): string {
@@ -192,16 +209,9 @@ export class ConnectionRegistry {
   /**
    * 계정 연결. 더 안전한 방식이 있는데 비밀번호로 연결하려 하면 거부한다.
    */
-  async connect(connectorId: string, creds: Credentials, accountLabel: string): Promise<ServiceConnection> {
+  async connect(connectorId: string, creds: Credentials, accountLabel: string, opts: { acknowledgedFinancialRisk?: boolean } = {}): Promise<ServiceConnection> {
     const c = this.connector(connectorId);
-    const allowed = allowedAuthMethods(c);
-    if (!allowed.includes(creds.method)) {
-      throw new ConnectionPolicyError(
-        FINANCIAL_KINDS.includes(c.kind) ? `${c.name}: 금융기관 로그인 정보는 저장하지 않습니다 (바로가기만 가능)` : `${c.name}: ${creds.method} 방식은 지원하지 않습니다`,
-      );
-    }
-    const best = preferredAuthMethod(c);
-    if (creds.method === 'password' && best !== 'password') throw new ConnectionPolicyError(`${c.name}: 비밀번호 대신 ${best} 로그인을 사용하세요`);
+    assertConnectionAllowed(c, creds.method, opts);
 
     const connectionId = `conn${++this.seq}`;
     let secretRef: string | null = null;
@@ -360,9 +370,20 @@ export const SAMPLE_CONNECTORS: ServiceConnector[] = [
     id: 'sample-card',
     name: '샘플 카드사',
     kind: 'card_issuer',
-    authMethods: ['password', 'link_only'],
+    // 공식 연동(마이데이터 등)이 있는 카드사 예시
+    authMethods: ['oauth2', 'password', 'link_only'],
+    oauth: { authorizeUrl: 'https://auth.card.example.com/oauth/authorize', tokenUrl: 'https://auth.card.example.com/oauth/token', clientId: 'travel-one-dev', scopes: ['cards.transactions.read'] },
     homepageUrl: 'https://card.example.com/support',
     merchantAliases: ['card:1234'],
+    capabilities: ['import_receipts'],
+  },
+  {
+    id: 'sample-card-legacy',
+    name: '샘플 카드사 (공식 연동 없음)',
+    kind: 'card_issuer',
+    authMethods: ['password', 'link_only'],
+    homepageUrl: 'https://legacy-card.example.com',
+    merchantAliases: ['card:5555'],
     capabilities: [],
   },
 ];

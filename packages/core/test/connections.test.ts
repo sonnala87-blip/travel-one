@@ -26,8 +26,10 @@ describe('서비스 연결 (OAuth·토큰 우선)', () => {
     expect(preferredAuthMethod(by('sample-hotel'))).toBe('oauth2');
     expect(preferredAuthMethod(by('sample-rail'))).toBe('api_token');
     expect(preferredAuthMethod(by('sample-ticket'))).toBe('password');
-    // 카드사는 로그인 정보를 받지 않고 바로가기만
-    expect(allowedAuthMethods(by('sample-card'))).toEqual(['link_only']);
+    // 카드사도 공식 연동(OAuth)이 있으면 그것이 우선
+    expect(preferredAuthMethod(by('sample-card'))).toBe('oauth2');
+    expect(preferredAuthMethod(by('sample-card-legacy'))).toBe('password');
+    expect(allowedAuthMethods(by('sample-card-legacy'))).toEqual(['password', 'link_only']);
   });
 
   it('OAuth가 되는 곳에 비밀번호로 연결하려 하면 거부', async () => {
@@ -35,12 +37,15 @@ describe('서비스 연결 (OAuth·토큰 우선)', () => {
     await expect(r.connect('sample-hotel', { method: 'password', username: 'a', password: 'b' }, 'a***@mail.com')).rejects.toThrow(/oauth2/);
   });
 
-  it('금융기관 로그인 정보는 저장하지 않는다', async () => {
+  it('카드사 계정 연결: 공식 연동 우선, 비밀번호는 동의 후 기기에만', async () => {
     const { r, secrets } = reg();
-    await expect(r.connect('sample-card', { method: 'password', username: 'a', password: 'b' }, 'me')).rejects.toThrow(/금융기관/);
-    const link = await r.connect('sample-card', { method: 'link_only' }, '샘플 카드');
-    expect(link.secretRef).toBeNull();
-    expect(secrets.size).toBe(0);
+    await expect(r.connect('sample-card', { method: 'password', username: 'a', password: 'b' }, 'me', { acknowledgedFinancialRisk: true })).rejects.toThrow(/oauth2/);
+    const official = await r.connect('sample-card', { method: 'oauth2', accessToken: 'at', scopes: ['cards.transactions.read'] }, '샘플 카드 ****1234');
+    expect(official.authMethod).toBe('oauth2');
+    await expect(r.connect('sample-card-legacy', { method: 'password', username: 'a', password: 'b' }, 'me')).rejects.toThrow(/동의/);
+    const legacy = await r.connect('sample-card-legacy', { method: 'password', username: 'a', password: 'b' }, 'me', { acknowledgedFinancialRisk: true });
+    expect(await secrets.get(legacy.secretRef!)).toContain('"password":"b"');
+    expect(JSON.stringify(r.toServer(legacy))).not.toContain('"b"');
   });
 
   it('비밀값은 기기 저장소에만, 서버로 가는 기록에는 없다', async () => {

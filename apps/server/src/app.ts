@@ -26,6 +26,7 @@ import {
   toExcelXml,
   toMinor,
   refundGuide,
+  assertConnectionAllowed,
   findSecretFields,
   allowedAuthMethods,
   preferredAuthMethod,
@@ -663,13 +664,14 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
     const u = uid(req);
     const secret = findSecretFields(req.body);
     if (secret.length) throw new HttpError(400, 'secret_not_allowed', `비밀번호·토큰은 서버로 보내지 않습니다 (기기 보안 저장소에 보관): ${secret.join(', ')}`);
-    const b = req.body as { connectorId: string; authMethod: AuthMethod; accountLabel: string; hasDeviceSecret?: boolean; scopes?: string[]; expiresAt?: string | null };
+    const b = req.body as { connectorId: string; authMethod: AuthMethod; accountLabel: string; acknowledgedFinancialRisk?: boolean; hasDeviceSecret?: boolean; scopes?: string[]; expiresAt?: string | null };
     const c = connectors.get(b?.connectorId);
     if (!c) throw new HttpError(404, 'not_found', `등록되지 않은 서비스: ${b?.connectorId}`);
-    const allowed = allowedAuthMethods(c);
-    if (!allowed.includes(b.authMethod)) throw new HttpError(422, 'auth_method_not_allowed', `${c.name}에서 허용하지 않는 방식: ${b.authMethod} (허용: ${allowed.join(', ')})`);
-    const best = preferredAuthMethod(c);
-    if (b.authMethod === 'password' && best !== 'password') throw new HttpError(422, 'safer_method_available', `${c.name}은 ${best} 로그인을 사용하세요`);
+    try {
+      assertConnectionAllowed(c, b.authMethod, { acknowledgedFinancialRisk: b.acknowledgedFinancialRisk });
+    } catch (e) {
+      throw new HttpError(422, 'connection_not_allowed', (e as Error).message);
+    }
     const conn = {
       connectionId: `conn-${++connSeq}`,
       userId: u,
@@ -681,6 +683,7 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
       connectedAt: now(),
       expiresAt: b.expiresAt ?? null,
       hasDeviceSecret: b.authMethod !== 'link_only' && b.hasDeviceSecret !== false,
+      financial: c.kind === 'card_issuer' || c.kind === 'bank',
     };
     connections.set(conn.connectionId, conn);
     return reply.code(201).send(conn);

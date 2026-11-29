@@ -26,6 +26,7 @@ import {
   toCSV,
   toExcelXml,
   toMinor,
+  parseStatement,
   refundGuide,
   assertConnectionAllowed,
   findSecretFields,
@@ -629,30 +630,19 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
     const { tripId } = req.params as { tripId: string };
     const s = tripFor(req, tripId);
     const u = uid(req);
-    const { format, content } = req.body as { format: 'csv' | 'pdf'; content: string };
-    if (format !== 'csv') throw new HttpError(415, 'unsupported_format', 'PDF 명세서는 1단계에서 지원합니다 (현재 CSV만)');
+    const { format, content, rows } = (req.body ?? {}) as { format?: 'csv' | 'xls' | 'html' | 'rows' | 'pdf'; content?: string; rows?: string[][] };
+    if (format === 'pdf') throw new HttpError(415, 'unsupported_format', 'PDF 명세서는 아직 지원하지 않습니다 (CSV·엑셀로 올려 주세요)');
+    if (format === 'rows' ? !Array.isArray(rows) : typeof content !== 'string') throw new HttpError(400, 'bad_request', 'content(CSV·엑셀 HTML) 또는 rows가 필요합니다');
+    const parsed = parseStatement(format === 'rows' ? rows! : content!, { baseCurrency: s.ledger.trip.baseCurrency, defaultYear: Number(s.ledger.trip.startDate.slice(0, 4)) });
     const job: Job = { id: `job-${++jobSeq}`, status: 'completed', results: [] };
-    const lines = String(content ?? '').trim().split(/\r?\n/).slice(1);
-    lines.forEach((line, i) => {
-      const [date, merchant, currency, amount, baseAmount, card, extId] = line.split(',').map((x) => x?.trim());
-      if (!date || !merchant || !currency || !amount) {
-        job.results.push({ line: i + 2, action: 'rejected', error: '필수 열 누락' });
-        return;
+    for (const row of parsed.rows) {
+      if (!row.signal) {
+        job.results.push({ line: row.line, action: row.status === 'error' ? 'rejected' : 'skipped', error: row.reason });
+        continue;
       }
-      const sig: PaymentSignal = {
-        source: 'statement',
-        kind: 'capture',
-        merchantName: merchant,
-        currency,
-        amount: toMinor(Number(amount), currency),
-        confirmedBaseAmount: baseAmount ? toMinor(Number(baseAmount), s.ledger.trip.baseCurrency) : undefined,
-        maskedCard: card || undefined,
-        externalTransactionId: extId || undefined,
-        occurredAt: date.includes('T') ? date : `${date}T12:00:00Z`,
-      };
-      const r = ingestAs(s, u, sig);
-      job.results.push({ line: i + 2, action: r.action, transactionId: r.transaction?.transactionId, error: r.action === 'rejected' ? r.reason : undefined });
-    });
+      const r = ingestAs(s, u, row.signal);
+      job.results.push({ line: row.line, action: r.action, transactionId: r.transaction?.transactionId, error: r.action === 'rejected' ? r.reason : undefined });
+    }
     trackNew(tripId, s);
     jobs.set(job.id, job);
     return reply.code(202).send({ jobId: job.id, status: job.status });

@@ -17,6 +17,9 @@ import {
 } from '@travel-one/core';
 import { AuthClient, type User } from './api';
 import { clearDeviceState, loadDeviceState, saveDeviceState } from './persist';
+import { AppState as RNAppState } from 'react-native';
+import { PaymentNotifications, isSupported as alertsSupported, type PaymentNotification } from '../modules/payment-notifications';
+import { parseNativeNotification } from './cardAlerts';
 import { createSecretStore } from './secureStore';
 import { SIM_EVENTS } from './simulator';
 import { money, won } from './format';
@@ -58,6 +61,8 @@ interface AppState {
   /** 로그인 없이 둘러보기. */
   guest: boolean;
   setGuest: (v: boolean) => void;
+  /** 결제처럼 보이는 알림을 보냈지만 아직 고르지 않은 앱이 새로 생겼을 때 증가 (화면 갱신용). */
+  alertCandidatesVersion: number;
 }
 
 const Ctx = createContext<AppState | null>(null);
@@ -96,6 +101,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [authChecked, setAuthChecked] = useState(false);
   const [guest, setGuest] = useState(false);
   const pendingConnections = useRef<ServiceConnection[] | null>(null);
+  const [alertCandidatesVersion, setAlertCandidatesVersion] = useState(0);
   const engine = useMemo(() => new BudgetForecastEngine(), []);
   const replanner = useMemo(() => new ItineraryReplanner(engine), [engine]);
   const connections = useMemo(() => {
@@ -180,6 +186,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [ledger, showToast],
   );
 
+  // 안드로이드 카드 결제 알림: 앱이 켜질 때 쌓인 것을 가져오고, 켜져 있는 동안은 바로 받는다
+  useEffect(() => {
+    if (!hydrated || !alertsSupported) return;
+    const handle = (list: PaymentNotification[]) => {
+      const sigs = list.map(parseNativeNotification).flatMap((r) => (r.signal ? [r.signal] : []));
+      if (sigs.length) ingest(sigs);
+    };
+    handle(PaymentNotifications.drain());
+    const sub = PaymentNotifications.onPayment((n) => handle([n]));
+    const cand = PaymentNotifications.onCandidate(() => setAlertCandidatesVersion((v) => v + 1));
+    const app = RNAppState.addEventListener('change', (s) => s === 'active' && handle(PaymentNotifications.drain()));
+    return () => {
+      sub.remove();
+      cand.remove();
+      app.remove();
+    };
+  }, [hydrated, ledger, ingest]);
+
   const fireSim = useCallback(
     (id: string) => {
       const ev = SIM_EVENTS.find((e) => e.id === id);
@@ -227,6 +251,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     authChecked,
     guest,
     setGuest,
+    alertCandidatesVersion,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

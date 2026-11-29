@@ -15,3 +15,4 @@ export * from './export.js';
 export * from './sync.js';
 export * from './connections.js';
 export * from './fixtures.js';
+export * from './statement.js';

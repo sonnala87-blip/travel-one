@@ -7,6 +7,7 @@ import { money, won } from '../format';
 import { Button, Card, Empty, H, Row, Screen, Sub, s } from '../ui/kit';
 import { C } from '../ui/theme';
 import { TxRow } from './TransactionsScreen';
+import { ShareCard } from './ShareCard';
 import type { Nav } from '../navigation';
 
 export function SettlementScreen() {
@@ -19,6 +20,7 @@ export function SettlementScreen() {
 
   return (
     <Screen>
+      <ShareCard />
       <Card>
         <H>멤버별</H>
         <Row style={{ paddingBottom: 6 }}>

@@ -7,6 +7,7 @@ import { useApp, type TripSummary } from '../store';
 import { Button, Card, Chip, H, Row, Screen, Sub, s } from '../ui/kit';
 import { C } from '../ui/theme';
 import type { Nav } from '../navigation';
+import { JoinCard } from './ShareCard';
 
 const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
 const md = (iso: string) => `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}`;
@@ -46,6 +47,7 @@ export function TripsScreen() {
           >
             <Row>
               <Text style={[s.body, { fontWeight: '800', flex: 1 }]}>{t.name}</Text>
+              {t.shared ? <Chip label="공유 중" tone="asset" /> : null}
               <Chip label={ph.label} tone={ph.tone} />
             </Row>
             <Sub>
@@ -65,6 +67,7 @@ export function TripsScreen() {
           </Card>
         );
       })}
+      <JoinCard />
       {!hasSample ? <Button
           kind="ghost"
           title="체험용 도쿄 여행 추가"
@@ -79,6 +82,7 @@ export function TripsScreen() {
 
 /** 여행이 하나도 없을 때 */
 export function WelcomeScreen() {
+  // 동행자에게 초대 코드를 받았으면 바로 참여
   const { addSampleTrip } = useApp();
   const nav = useNavigation<Nav>();
   return (
@@ -101,6 +105,7 @@ export function WelcomeScreen() {
           <Button kind="secondary" title="예시 여행 열기" onPress={addSampleTrip} testID="welcome-sample" />
         </View>
       </Card>
+      <JoinCard />
     </Screen>
   );
 }

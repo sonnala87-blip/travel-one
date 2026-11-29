@@ -17,6 +17,19 @@ export interface PersistedTrip {
   changes: Array<{ seq: number; transactionId: string }>;
   paidTransfers: Array<{ from: string; to: string; amount: number; at: string; by: string }>;
   proposals: Array<{ id: string; proposal: ReplanProposal; status: 'open' | 'applied' | 'rejected' }>;
+  /** 초대 코드로 들어온 실제 사용자 (휴대폰에서 옛 상태를 올려도 빠지지 않게). */
+  joined?: string[];
+  invites?: InviteRecord[];
+}
+
+export interface InviteRecord {
+  code: string;
+  /** 이 코드로 들어오면 대신할 동행자 자리 (이름만 적어 둔 동행자). 없으면 새 동행자로 추가. */
+  memberId: string | null;
+  createdBy: string;
+  createdAt: string;
+  expiresAt: string;
+  usedBy: string | null;
 }
 
 export type ConnectionRecord = Omit<ServiceConnection, 'secretRef'> & { hasDeviceSecret: boolean; financial?: boolean };

@@ -11,6 +11,7 @@ import {
   TripLedger,
   createTokyoLedger,
   buildTrip,
+  bookingToLedger,
   sampleFxRates,
   type NewTripInput,
   type Forecast,
@@ -20,6 +21,7 @@ import {
   type ParsedBookingEmail,
 } from '@travel-one/core';
 import { AuthClient, type User } from './api';
+import { useTripSync, type SyncState, type TripEntry } from './tripSync';
 import { clearDeviceState, loadDeviceState, saveDeviceState } from './persist';
 import { AppState as RNAppState } from 'react-native';
 import { PaymentNotifications, isSupported as alertsSupported, type PaymentNotification } from '../modules/payment-notifications';
@@ -42,6 +44,7 @@ export interface TripSummary {
   days: number;
   utcOffsetMinutes: number;
   sample: boolean;
+  shared: boolean;
 }
 
 interface AppState {
@@ -56,6 +59,11 @@ interface AppState {
   deleteTrip: (id: string) => void;
   /** 체험용 도쿄 여행을 (다시) 만들고 그 여행으로 바꾼다. */
   addSampleTrip: () => void;
+  /** 여행 공유 (로그인 필요). */
+  share: ReturnType<typeof useTripSync>;
+  /** 공유 여행이면 동기화 정보. */
+  remoteOf: (id: string | null) => TripEntry['remote'];
+  syncStatusOf: (id: string | null) => SyncState | undefined;
   forecast: Forecast;
   engine: BudgetForecastEngine;
   replanner: ItineraryReplanner;
@@ -124,7 +132,7 @@ function restoreLedger(state: Parameters<typeof TripLedger.fromState>[0], sample
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   /** 여행 id → 원장. 화면 갱신은 tripsVersion·activeId로. */
-  const ledgers = useRef(new Map<string, { ledger: TripLedger; sample: boolean }>());
+  const ledgers = useRef(new Map<string, TripEntry>());
   const placeholder = useMemo(makeSample, []);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [tripsVersion, setTripsVersion] = useState(0);
@@ -157,7 +165,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (alive && s) {
         for (const [id, t] of Object.entries(s.trips)) {
           try {
-            ledgers.current.set(id, { ledger: restoreLedger(t.ledger, !!t.sample), sample: !!t.sample });
+            ledgers.current.set(id, { ledger: restoreLedger(t.ledger, !!t.sample), sample: !!t.sample, remote: t.remote });
           } catch {
             /* 형식이 맞지 않는 여행은 건너뜀 */
           }
@@ -194,7 +202,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (!hydrated) return;
     const h = setTimeout(() => {
       const at = new Date().toISOString();
-      const trips = Object.fromEntries([...ledgers.current].map(([id, t]) => [id, { ledger: t.ledger.exportState(), sample: t.sample }]));
+      const trips = Object.fromEntries([...ledgers.current].map(([id, t]) => [id, { ledger: t.ledger.exportState(), sample: t.sample, remote: t.remote }]));
       saveDeviceState({ savedAt: at, activeTripId: activeId, trips, connections: connections.list() })
         .then(() => setSavedAt(at))
         .catch(() => {});
@@ -227,20 +235,30 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [ledger, showToast],
   );
 
+  const changed = useCallback(() => {
+    setTripsVersion((v) => v + 1);
+    setVersion((v) => v + 1);
+  }, []);
+  const notify = useCallback((text: string) => showToast({ text }), [showToast]);
+  const share = useTripSync({ ledgers, activeId, setActiveId, auth, user, changed, notify, version });
+
   const ingest = useCallback(
     (sig: PaymentSignal | PaymentSignal[]) => {
       const list = Array.isArray(sig) ? sig : [sig];
+      share.noteSignals(activeId, list);
       const results = list.map((x) => ledger.ingest(x));
       toastFor(results);
       setVersion((v) => v + 1);
       return results;
     },
-    [ledger, toastFor],
+    [ledger, toastFor, share, activeId],
   );
 
   /** 예약 메일에서 읽은 예약 넣기: 확정 → 결제, 취소 → 취소, 후불 → 결제 예정 금액. */
   const applyBooking = useCallback(
     (p: ParsedBookingEmail) => {
+      const sig = bookingToLedger(p).signal;
+      if (sig) share.noteSignals(activeId, [sig]);
       const r = ledger.applyBooking(p);
       if (r.kind === 'signal') toastFor([r.result]);
       else if (r.kind === 'scheduled') showToast({ text: `결제 예정 ${money(r.scheduled.amount, ledger.trip.baseCurrency)} ${r.scheduled.title} 추가됨` });
@@ -248,7 +266,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setVersion((v) => v + 1);
       return r;
     },
-    [ledger, toastFor, showToast],
+    [ledger, toastFor, showToast, share, activeId],
   );
 
   // 안드로이드 카드 결제 알림: 앱이 켜질 때 쌓인 것을 가져오고, 켜져 있는 동안은 바로 받는다
@@ -284,7 +302,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const trips: TripSummary[] = useMemo(
     () =>
-      [...ledgers.current].map(([id, t]) => ({ id, name: t.ledger.trip.name, startDate: t.ledger.trip.startDate, days: t.ledger.trip.days, utcOffsetMinutes: t.ledger.trip.utcOffsetMinutes, sample: t.sample })).sort((a, b) => (a.sample === b.sample ? b.startDate.localeCompare(a.startDate) : a.sample ? 1 : -1)),
+      [...ledgers.current].map(([id, t]) => ({ id, name: t.ledger.trip.name, startDate: t.ledger.trip.startDate, days: t.ledger.trip.days, utcOffsetMinutes: t.ledger.trip.utcOffsetMinutes, sample: t.sample, shared: !!t.remote })).sort((a, b) => (a.sample === b.sample ? b.startDate.localeCompare(a.startDate) : a.sample ? 1 : -1)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [tripsVersion, version],
   );
@@ -345,6 +363,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     createTrip,
     deleteTrip,
     addSampleTrip,
+    share,
+    remoteOf: (id) => (id ? ledgers.current.get(id)?.remote : undefined),
+    syncStatusOf: (id) => (id ? share.status[id] : undefined),
     forecast,
     engine,
     replanner,

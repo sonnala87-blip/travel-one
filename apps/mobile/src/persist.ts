@@ -6,6 +6,7 @@
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LEDGER_STATE_VERSION, type LedgerState, type ServiceConnection } from '@travel-one/core';
+import type { RemoteMeta } from './tripSync';
 
 const KEY_V1 = 'travel-one/device-state/v1';
 const KEY = 'travel-one/device-state/v2';
@@ -14,6 +15,8 @@ export interface StoredTrip {
   ledger: LedgerState;
   /** 체험용 예시 여행 (시계가 여행 2일차에 고정돼 있다). */
   sample?: boolean;
+  /** 서버와 공유 중인 여행이면 동기화 정보. */
+  remote?: RemoteMeta;
 }
 
 export interface DeviceState {

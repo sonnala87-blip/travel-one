@@ -70,11 +70,10 @@ export const SAMPLE_KRW_RATES: Record<CurrencyCode, number> = {
   NZD: 830,
 };
 
-/** 예시 환율로 만든 환율표. 기준 통화가 원이 아니면 원을 거쳐 계산한다. */
-export function sampleFxRates(base: CurrencyCode = 'KRW'): StaticFxRates {
+/** 예시 환율로 만든 환율표 (모든 통화 쌍, 원을 거쳐 계산). base는 예전 호출 호환용. */
+export function sampleFxRates(_base: CurrencyCode = 'KRW'): StaticFxRates {
   const table: Record<string, number> = {};
-  const b = SAMPLE_KRW_RATES[base] ?? 1;
-  for (const [c, krw] of Object.entries(SAMPLE_KRW_RATES)) if (c !== base) table[`${c}/${base}`] = krw / b;
+  for (const [q, qk] of Object.entries(SAMPLE_KRW_RATES)) for (const [b, bk] of Object.entries(SAMPLE_KRW_RATES)) if (q !== b) table[`${q}/${b}`] = qk / bk;
   return new StaticFxRates(table);
 }
 

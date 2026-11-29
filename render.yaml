@@ -1,0 +1,30 @@
+# 테스트 서버 (Render 무료): 휴대폰 테스트 앱이 붙는 서버.
+# - 운영 모드 보안(개발용 토큰 없음, AUTH_SECRET 필수)은 그대로, 테스트용 소셜 로그인만 연다 (TEST_SERVER=1).
+# - 무료 서버는 15분 동안 요청이 없으면 잠들고, 다음 요청 때 깨어나는 데 1분쯤 걸린다.
+# - 무료 데이터베이스는 Render 정책에 따라 일정 기간 뒤 만료된다 (테스트 데이터만 넣는다).
+services:
+  - type: web
+    name: travel-one-test-api
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start -w @travel-one/server
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: TEST_SERVER
+        value: "1"
+      - key: AUTH_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: travel-one-test-db
+          property: connectionString
+
+databases:
+  - name: travel-one-test-db
+    plan: free
+    region: singapore

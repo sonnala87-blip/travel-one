@@ -85,6 +85,8 @@ export interface AppOptions {
   inboundDomain?: string;
   /** 소셜 로그인 토큰 확인 (기본: 개발 모드는 테스트용 MockSocialVerifier, 운영은 없음 = 준비 중). */
   socialVerifier?: SocialVerifier;
+  /** 테스트 서버: 운영 모드에서도 테스트용 소셜 로그인을 받는다 (기본: TEST_SERVER=1). */
+  testServer?: boolean;
   /** 비밀번호 재설정 메일 (기본: 개발 모드는 DevMailer, 운영은 없음 = 준비 중). */
   mailer?: Mailer;
 }
@@ -149,8 +151,10 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
   const forecastEngine = new BudgetForecastEngine();
   let tripSeq = 0;
   let jobSeq = 0;
-  const social = opts.socialVerifier ?? (production ? undefined : new MockSocialVerifier());
-  if (production && social instanceof MockSocialVerifier) throw new Error('운영 모드에서는 테스트용 소셜 로그인을 쓸 수 없습니다');
+  // 테스트 서버(TEST_SERVER=1): 운영 모드 보안은 그대로 두고 테스트용 소셜 로그인만 연다. 실제 출시 서버에서는 켜지 않는다.
+  const testServer = opts.testServer ?? process.env.TEST_SERVER === '1';
+  const social = opts.socialVerifier ?? (production && !testServer ? undefined : new MockSocialVerifier());
+  if (production && !testServer && social instanceof MockSocialVerifier) throw new Error('운영 모드에서는 테스트용 소셜 로그인을 쓸 수 없습니다');
   const mailer = opts.mailer ?? (production ? undefined : new DevMailer((m) => app.log.info({ to: m.to }, `[개발용 메일] ${m.subject}: ${m.text.split('\n')[0]}`)));
   const auth = new AuthService(store, { secret, now, social, mailer });
 

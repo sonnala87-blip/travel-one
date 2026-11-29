@@ -1,0 +1,191 @@
+import React from 'react';
+import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
+import { C, R } from './theme';
+
+export function Screen({ children, scroll = true }: { children: React.ReactNode; scroll?: boolean }) {
+  if (!scroll) return <View style={s.screen}>{children}</View>;
+  return (
+    <ScrollView style={s.screen} contentContainerStyle={s.screenPad} keyboardShouldPersistTaps="handled">
+      {children}
+    </ScrollView>
+  );
+}
+
+export function Card({ children, style, onPress, testID }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void; testID?: string }) {
+  if (onPress)
+    return (
+      <Pressable testID={testID} onPress={onPress} style={({ pressed }) => [s.card, pressed && { opacity: 0.7 }, style]} accessibilityRole="button">
+        {children}
+      </Pressable>
+    );
+  return (
+    <View testID={testID} style={[s.card, style]}>
+      {children}
+    </View>
+  );
+}
+
+export function H({ children }: { children: React.ReactNode }) {
+  return <Text style={s.h}>{children}</Text>;
+}
+
+export function Sub({ children, style }: { children: React.ReactNode; style?: object }) {
+  return <Text style={[s.sub, style]}>{children}</Text>;
+}
+
+export function Row({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
+  return <View style={[s.row, style]}>{children}</View>;
+}
+
+export function Chip({ label, tone = 'default' }: { label: string; tone?: 'default' | 'ok' | 'warn' | 'review' | 'muted' | 'asset' }) {
+  const bg = { default: '#eef1f5', ok: C.okBg, warn: C.warnBg, review: C.reviewBg, muted: '#f0f1f3', asset: '#eef3ff' }[tone];
+  return (
+    <View style={[s.chip, { backgroundColor: bg }]}>
+      <Text style={[s.chipText, tone === 'muted' && { textDecorationLine: 'line-through', color: C.mute }]}>{label}</Text>
+    </View>
+  );
+}
+
+export function Button({ title, onPress, kind = 'primary', disabled, testID, small }: { title: string; onPress: () => void; kind?: 'primary' | 'secondary' | 'danger' | 'ghost'; disabled?: boolean; testID?: string; small?: boolean }) {
+  const box: ViewStyle = { primary: s.btnPri, secondary: s.btnSec, danger: s.btnDanger, ghost: s.btnGhost }[kind];
+  const label = { primary: s.btnPriT, secondary: s.btnSecT, danger: s.btnPriT, ghost: s.btnGhostT }[kind];
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [s.btn, small && s.btnSmall, box, (pressed || disabled) && { opacity: disabled ? 0.4 : 0.75 }]}
+    >
+      <Text style={[s.btnT, small && { fontSize: 14 }, label]}>{title}</Text>
+    </Pressable>
+  );
+}
+
+export function Field({ label, ...props }: TextInputProps & { label: string }) {
+  return (
+    <View style={{ marginBottom: 12 }}>
+      <Text style={s.label}>{label}</Text>
+      <TextInput placeholderTextColor="#9aa3ae" style={s.input} {...props} />
+    </View>
+  );
+}
+
+export function Toggle({ label, value, onChange, disabled, hint }: { label: string; value: boolean; onChange: (v: boolean) => void; disabled?: boolean; hint?: string }) {
+  return (
+    <Row style={{ paddingVertical: 10, opacity: disabled ? 0.5 : 1 }}>
+      <View style={{ flex: 1, paddingRight: 12 }}>
+        <Text style={s.body}>{label}</Text>
+        {hint ? <Text style={s.sub}>{hint}</Text> : null}
+      </View>
+      <Switch value={value} onValueChange={onChange} disabled={disabled} accessibilityLabel={label} />
+    </Row>
+  );
+}
+
+export function Segmented<T extends string>({ options, value, onChange }: { options: Array<{ value: T; label: string }>; value: T; onChange: (v: T) => void }) {
+  return (
+    <View style={s.seg}>
+      {options.map((o) => (
+        <Pressable key={o.value} onPress={() => onChange(o.value)} style={[s.segItem, value === o.value && s.segOn]} accessibilityRole="button" accessibilityState={{ selected: value === o.value }}>
+          <Text style={[s.segT, value === o.value && { color: '#fff' }]}>{o.label}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+export function Bar({ parts, height = 14 }: { parts: Array<{ value: number; color: string }>; height?: number }) {
+  const total = parts.reduce((a, p) => a + Math.max(0, p.value), 0) || 1;
+  return (
+    <View style={[s.bar, { height, borderRadius: height / 2 }]}>
+      {parts.map((p, i) => (
+        <View key={i} style={{ flex: Math.max(0, p.value) / total, backgroundColor: p.color }} />
+      ))}
+    </View>
+  );
+}
+
+export function Progress({ ratio, color = C.accent }: { ratio: number; color?: string }) {
+  const r = Math.max(0, Math.min(1, ratio));
+  return (
+    <View style={s.prog}>
+      <View style={{ width: `${r * 100}%`, backgroundColor: ratio >= 1 ? C.spent : ratio >= 0.8 ? C.scheduled : color, height: '100%', borderRadius: 3 }} />
+    </View>
+  );
+}
+
+export function Banner({ text, tone = 'warn', onPress, action }: { text: string; tone?: 'warn' | 'ok' | 'review'; onPress?: () => void; action?: string }) {
+  const bg = { warn: C.warnBg, ok: C.okBg, review: C.reviewBg }[tone];
+  const border = { warn: C.spent, ok: C.free, review: C.scheduled }[tone];
+  return (
+    <Pressable onPress={onPress} disabled={!onPress} style={[s.banner, { backgroundColor: bg, borderColor: border }]} accessibilityRole={onPress ? 'button' : undefined}>
+      <Text style={[s.body, { flex: 1, fontWeight: '600' }]}>{text}</Text>
+      {action ? <Text style={[s.body, { color: C.accent, fontWeight: '700' }]}>{action} ›</Text> : null}
+    </Pressable>
+  );
+}
+
+export function ListItem({ title, subtitle, right, rightSub, onPress, icon, testID }: { title: string; subtitle?: string; right?: string; rightSub?: string; onPress?: () => void; icon?: string; testID?: string }) {
+  return (
+    <Pressable testID={testID} onPress={onPress} disabled={!onPress} style={({ pressed }) => [s.item, pressed && { backgroundColor: '#f6f7f9' }]}>
+      {icon ? <Text style={s.icon}>{icon}</Text> : null}
+      <View style={{ flex: 1 }}>
+        <Text style={s.body} numberOfLines={1}>
+          {title}
+        </Text>
+        {subtitle ? (
+          <Text style={s.sub} numberOfLines={2}>
+            {subtitle}
+          </Text>
+        ) : null}
+      </View>
+      {right ? (
+        <View style={{ alignItems: 'flex-end', marginLeft: 8 }}>
+          <Text style={[s.body, s.num]}>{right}</Text>
+          {rightSub ? <Text style={s.sub}>{rightSub}</Text> : null}
+        </View>
+      ) : null}
+      {onPress ? <Text style={[s.sub, { marginLeft: 6 }]}>›</Text> : null}
+    </Pressable>
+  );
+}
+
+export function Empty({ text }: { text: string }) {
+  return <Text style={[s.sub, { textAlign: 'center', paddingVertical: 24 }]}>{text}</Text>;
+}
+
+export const s = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: C.bg },
+  screenPad: { padding: 16, paddingBottom: 48, gap: 12 },
+  card: { backgroundColor: C.card, borderRadius: R, padding: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: C.line },
+  h: { fontSize: 17, fontWeight: '800', color: C.ink, marginBottom: 8 },
+  sub: { fontSize: 13, color: C.mute, lineHeight: 18 },
+  body: { fontSize: 15, color: C.ink, lineHeight: 21 },
+  num: { fontVariant: ['tabular-nums'], fontWeight: '700' },
+  big: { fontSize: 38, fontWeight: '800', color: C.ink, fontVariant: ['tabular-nums'], letterSpacing: -0.5 },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  chip: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10, marginRight: 4, marginTop: 4 },
+  chipText: { fontSize: 12, color: C.ink, fontWeight: '600' },
+  btn: { minHeight: 46, borderRadius: 10, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
+  btnSmall: { minHeight: 36, paddingHorizontal: 12 },
+  btnT: { fontSize: 16, fontWeight: '700' },
+  btnPri: { backgroundColor: C.ink },
+  btnPriT: { color: '#fff' },
+  btnSec: { backgroundColor: '#fff', borderWidth: 1, borderColor: C.line },
+  btnSecT: { color: C.ink },
+  btnDanger: { backgroundColor: C.spent },
+  btnGhost: { backgroundColor: 'transparent' },
+  btnGhostT: { color: C.accent },
+  label: { fontSize: 13, color: C.mute, marginBottom: 4, fontWeight: '600' },
+  input: { minHeight: 46, borderWidth: 1, borderColor: C.line, borderRadius: 10, paddingHorizontal: 12, fontSize: 16, color: C.ink, backgroundColor: '#fff' },
+  seg: { flexDirection: 'row', backgroundColor: '#eef1f5', borderRadius: 10, padding: 3, gap: 3 },
+  segItem: { flex: 1, paddingVertical: 8, borderRadius: 8, alignItems: 'center' },
+  segOn: { backgroundColor: C.ink },
+  segT: { fontSize: 14, fontWeight: '700', color: C.ink },
+  bar: { flexDirection: 'row', overflow: 'hidden', backgroundColor: '#eef1f5' },
+  prog: { height: 6, backgroundColor: '#eef1f5', borderRadius: 3, overflow: 'hidden', marginTop: 4 },
+  banner: { flexDirection: 'row', alignItems: 'center', padding: 12, borderRadius: 10, borderWidth: 1, gap: 8 },
+  item: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.line },
+  icon: { fontSize: 20, width: 32 },
+});

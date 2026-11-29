@@ -12,10 +12,11 @@ AI 통합 여행 앱. 이 저장소는 **v0.3 실시간 여행 경비 및 결제
 ```
 packages/core   @travel-one/core   플랫폼 독립 결제 엔진 (앱·서버 공용, TypeScript)
 apps/server     @travel-one/server REST API /api/v1 (Fastify, 메모리 저장)
+apps/mobile     @travel-one/mobile 앱 화면 (React Native + Expo, 웹 미리보기 지원)
 docs/                              설계 문서와 구현 노트
 ```
 
-앱은 React Native + TypeScript로 만들고 `@travel-one/core`를 그대로 쓴다. OS별 수집(Android 알림, iOS 공유 확장 등)은 네이티브 모듈이 `PaymentSourceAdapter`를 구현한다.
+앱은 React Native + TypeScript(Expo SDK 54)로 만들고 `@travel-one/core`를 그대로 쓴다. 화면 S-01~S-12와 결제 시뮬레이터가 들어 있고, 결제 원장은 기기 안에서 돈다(오프라인 우선). OS별 수집(Android 알림, iOS 공유 확장 등)은 네이티브 모듈이 `PaymentSourceAdapter`를 구현한다.
 
 ## 처리 흐름
 
@@ -44,7 +45,11 @@ npm test            # 필수 테스트 16개 포함 전체 테스트
 npm run typecheck
 npm run simulate    # 도쿄 여행 가상 결제 시나리오를 터미널에서 재생
 npm run dev:server  # http://127.0.0.1:3000/api/v1
+npm run dev:mobile  # 엔진 빌드 후 앱 웹 미리보기 (Expo)
+npm run typecheck:mobile
 ```
+
+휴대폰에서 보려면 `cd apps/mobile && npx expo start` 후 Expo Go로 QR을 찍는다. 앱은 엔진의 빌드 결과(`packages/core/dist`)를 쓰므로 엔진을 바꾸면 `npm run build`를 먼저 한다.
 
 API 호출 예 (개발용 토큰은 `dev-<userId>`):
 

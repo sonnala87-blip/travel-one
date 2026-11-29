@@ -1,0 +1,34 @@
+/** 더보기 메뉴 */
+import React from 'react';
+import { useNavigation } from '@react-navigation/native';
+import { useApp } from '../store';
+import { money, won } from '../format';
+import { Card, ListItem, Screen, Sub } from '../ui/kit';
+import type { Nav, RootStack } from '../navigation';
+
+export function MoreScreen() {
+  const nav = useNavigation<Nav>();
+  const { ledger: l, connections } = useApp();
+  const review = l.summary().needsReviewCount;
+  const wallets = l.wallets.list();
+  const items: Array<{ to: keyof RootStack; icon: string; title: string; subtitle?: string }> = [
+    { to: 'Review', icon: '🔎', title: '확인 필요 함', subtitle: review ? `${review}건 확인 필요` : '확인할 결제 없음' },
+    { to: 'Wallet', icon: '💴', title: '지갑 (현금·교통카드)', subtitle: wallets.map((w) => money(w.balance, w.currency)).join(' · ') || '지갑 없음' },
+    { to: 'Replan', icon: '🗺️', title: '일정 재설계' },
+    { to: 'Budget', icon: '🎯', title: '예산 설정', subtitle: `전체 ${won(l.budget.total)}` },
+    { to: 'Report', icon: '📄', title: '보고서·내보내기' },
+    { to: 'Connections', icon: '🔗', title: '계정 연결', subtitle: `${connections.list().length}개 연결됨 · 예약 사이트·카드사` },
+    { to: 'Privacy', icon: '🛡️', title: '데이터·권한' },
+    { to: 'Simulator', icon: '🧪', title: '결제 시뮬레이터', subtitle: '실제 결제 없이 알림·문자·영수증 흉내 내기' },
+  ];
+  return (
+    <Screen>
+      <Card style={{ paddingVertical: 4 }}>
+        {items.map((it) => (
+          <ListItem key={it.to} icon={it.icon} title={it.title} subtitle={it.subtitle} onPress={() => nav.navigate(it.to as never)} testID={`more-${it.to}`} />
+        ))}
+      </Card>
+      <Sub>Travel One v0.3 · {l.trip.name}</Sub>
+    </Screen>
+  );
+}

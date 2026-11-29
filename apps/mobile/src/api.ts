@@ -4,6 +4,7 @@
  */
 import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
+import type { ParsedBookingEmail } from '@travel-one/core';
 
 export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:3000/api/v1').replace(/\/$/, '');
 const REFRESH_KEY = 'travel-one.refresh-token';
@@ -31,13 +32,17 @@ const secure = {
   clear: () => (Platform.OS === 'web' ? ((memRefresh = null), Promise.resolve()) : SecureStore.deleteItemAsync(REFRESH_KEY)),
 };
 
-async function post<T>(path: string, body: unknown, token?: string): Promise<T> {
+async function call<T>(method: 'GET' | 'POST' | 'DELETE', path: string, body: unknown, token?: string): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`${API_URL}${path}`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}), 'idempotency-key': `${Date.now()}-${Math.random().toString(36).slice(2)}` },
-      body: JSON.stringify(body),
+      method,
+      headers: {
+        ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
+        ...(method !== 'GET' ? { 'idempotency-key': `${Date.now()}-${Math.random().toString(36).slice(2)}` } : {}),
+      },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
     });
   } catch {
     throw new ApiError(0, 'network', '서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요');
@@ -47,6 +52,8 @@ async function post<T>(path: string, body: unknown, token?: string): Promise<T> 
   if (!res.ok) throw new ApiError(res.status, data.error ?? 'error', data.message ?? '요청을 처리하지 못했어요');
   return data as T;
 }
+
+const post = <T>(path: string, body: unknown, token?: string) => call<T>('POST', path, body, token);
 
 interface TokenPair {
   accessToken: string;
@@ -99,6 +106,13 @@ export class AuthClient {
     return r && r !== 'offline' ? this.access : null;
   }
 
+  /** 로그인한 사용자로 요청. 로그인이 끊겼으면 401 ApiError. */
+  async request<T>(method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown): Promise<T> {
+    const t = await this.token();
+    if (!t) throw new ApiError(401, 'unauthorized', '로그인이 필요해요');
+    return call<T>(method, path, body, t);
+  }
+
   async logout(): Promise<void> {
     const rt = await secure.get();
     this.access = null;
@@ -113,3 +127,27 @@ export class AuthClient {
     await this.logout();
   }
 }
+
+// ───────── 예약 메일 전달 주소 ─────────
+
+export interface InboxItem {
+  id: string;
+  receivedAt: string;
+  booking?: ParsedBookingEmail;
+  /** Gmail 자동 전달 확인 코드. */
+  forwardingCode?: string;
+}
+
+export interface Inbox {
+  /** 서버에 메일 받기가 설정돼 있는지. */
+  enabled: boolean;
+  address: string | null;
+  items: InboxItem[];
+}
+
+export const inboxApi = {
+  get: (a: AuthClient) => a.request<Inbox>('GET', '/me/inbox'),
+  createAddress: (a: AuthClient) => a.request<{ address: string }>('POST', '/me/inbox/address', {}),
+  removeAddress: (a: AuthClient) => a.request<void>('DELETE', '/me/inbox/address'),
+  remove: (a: AuthClient, id: string) => a.request<void>('DELETE', `/me/inbox/${encodeURIComponent(id)}`),
+};

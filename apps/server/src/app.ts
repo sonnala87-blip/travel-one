@@ -27,6 +27,7 @@ import {
   toExcelXml,
   toMinor,
   parseStatement,
+  parseBookingEmail,
   refundGuide,
   assertConnectionAllowed,
   findSecretFields,
@@ -50,7 +51,7 @@ import {
   type TripBudget,
   type UserOverride,
 } from '@travel-one/core';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { AuthError, AuthService } from './auth.js';
 import { MemoryStore, StoreConflictError, type ConnectionRecord, type PersistedTrip, type Store, type UserSettings } from './store.js';
 
@@ -70,6 +71,10 @@ export interface AppOptions {
   allowDevTokens?: boolean;
   /** 웹 미리보기에서 부를 수 있는 출처 (기본: CORS_ORIGINS 환경 변수, 개발 모드는 localhost). 휴대폰 앱은 CORS와 무관. */
   corsOrigins?: string[];
+  /** 메일 수신 서비스(웹훅)가 보내는 비밀값 (기본: INBOUND_EMAIL_SECRET). 없으면 메일 받기 입구를 닫는다. */
+  inboundSecret?: string;
+  /** 예약 메일 전달 주소의 도메인 (기본: INBOUND_EMAIL_DOMAIN, 개발 모드는 inbox.travel-one.local). */
+  inboundDomain?: string;
 }
 
 interface TripState {
@@ -182,7 +187,8 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
     await store.close();
   });
 
-  const isAuthRoute = (req: FastifyRequest) => req.url.startsWith('/api/v1/auth/');
+  /** 로그인·메일 수신 웹훅: 사용자 토큰·멱등성 키 없이 받는다 (웹훅은 별도 비밀값으로 확인). */
+  const isAuthRoute = (req: FastifyRequest) => req.url.startsWith('/api/v1/auth/') || req.url.startsWith('/api/v1/inbound/');
 
   app.addHook('onRequest', async (req, reply) => {
     if (reply.sent) return;
@@ -654,21 +660,100 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
     return j;
   });
 
-  /** 공유된 예약 확인 이메일 분석. 본문은 분석 후 저장하지 않는다. */
+  /** 공유된 예약 확인 이메일 분석 → 결제·취소·결제 예정 금액. 본문은 분석 후 저장하지 않는다. */
   app.post('/api/v1/trips/:tripId/emails/parse', async (req, reply) => {
     const { tripId } = req.params as { tripId: string };
     const s = tripFor(req, tripId);
     const u = uid(req);
-    const { subject = '', body = '', receivedAt = now(), bookingId } = req.body as { subject?: string; body?: string; receivedAt?: string; bookingId?: string };
-    const text = `${subject}\n${body}`;
-    const parsed = parser.parse(text, { source: 'email', receivedAt });
-    if (!parsed.signal) return reply.code(422).send({ error: 'unparseable', missing: parsed.missing });
-    const conf = text.match(/예약\s*번호\s*[:#]?\s*([A-Z0-9-]{4,})/i)?.[1];
-    const merchant = subject.replace(/\[[^\]]*\]|예약\s*(확인|완료)|확정/g, '').trim() || parsed.signal.merchantName;
-    const sig: PaymentSignal = { ...parsed.signal, kind: 'purchase', merchantName: merchant, externalTransactionId: conf ?? parsed.signal.externalTransactionId, linkedBookingId: bookingId };
-    const r = ingestAs(s, u, sig);
+    const { from, subject = '', body = '', html, receivedAt = now(), bookingId } = req.body as { from?: string; subject?: string; body?: string; html?: string; receivedAt?: string; bookingId?: string };
+    const booking = parseBookingEmail({ from, subject, text: body, html, receivedAt });
+    if (booking.ignoredReason) return reply.code(422).send({ error: 'not_booking', message: booking.ignoredReason, booking });
+    if (!consentOf(u).email) throw new HttpError(403, 'consent_required', '예약 메일 수집 권한이 꺼져 있습니다');
+    const r = s.ledger.applyBooking(booking, { userId: u, bookingId });
+    if (r.kind === 'none') return reply.code(422).send({ error: 'unparseable', message: r.reason, missing: booking.missing, booking });
     trackNew(tripId, s);
-    return reply.code(201).send({ parsed: { ...sig, rawHash: undefined }, ...ingestResult(s, u, r) });
+    if (r.kind === 'scheduled') return reply.code(201).send({ booking, scheduledPayment: r.scheduled });
+    return reply.code(201).send({ booking, ...ingestResult(s, u, r.result) });
+  });
+
+  // ───────── 예약 메일 전달 주소 ─────────
+  // 사용자마다 t-<무작위>@도메인 주소를 준다. 메일 수신 서비스(Cloudflare Email Routing, SES, Mailgun 등)가
+  // 그 주소로 온 메일을 /inbound/email로 넘기면, 예약 정보만 읽어 받은편지함에 넣는다. 메일 본문은 저장하지 않는다.
+  // 받은 예약은 사용자가 앱에서 확인하고 추가해야 원장에 들어간다 (주소를 아는 누군가가 보낸 메일이 바로 들어가지 않게).
+  const inboundSecret = opts.inboundSecret ?? process.env.INBOUND_EMAIL_SECRET ?? '';
+  const inboundDomain = (opts.inboundDomain ?? process.env.INBOUND_EMAIL_DOMAIN ?? (production ? '' : 'inbox.travel-one.local')).toLowerCase();
+  const INBOX_MAX = 100;
+  const addressOf = (token: string) => `t-${token}@${inboundDomain}`;
+  const newToken = () => {
+    // 소문자·숫자 20자 (약 100비트). 메일 주소에 그대로 쓸 수 있다.
+    const abc = 'abcdefghijkmnpqrstuvwxyz23456789';
+    return [...randomBytes(20)].map((b) => abc[b % 32]).join('');
+  };
+
+  app.get('/api/v1/me/inbox', async (req) => {
+    const u = uid(req);
+    const a = await store.inboxAddress(u);
+    const items = await store.inboxItems(u);
+    return { enabled: !!inboundDomain, address: a && inboundDomain ? addressOf(a.token) : null, items: items.map(({ userId: _u, ...x }) => x) };
+  });
+
+  /** 주소 만들기 (이미 있으면 새 주소로 바꾼다: 이전 주소로 오는 메일은 버린다). */
+  app.post('/api/v1/me/inbox/address', async (req, reply) => {
+    if (!inboundDomain) throw new HttpError(503, 'inbox_disabled', '메일 받기가 아직 설정되지 않았습니다');
+    const u = uid(req);
+    const token = newToken();
+    await store.setInboxAddress(u, { userId: u, token, createdAt: now() });
+    return reply.code(201).send({ address: addressOf(token) });
+  });
+
+  app.delete('/api/v1/me/inbox/address', async (req, reply) => {
+    await store.setInboxAddress(uid(req), null);
+    return reply.code(204).send();
+  });
+
+  /** 앱이 받은 예약을 추가했거나 사용자가 버렸을 때. */
+  app.delete('/api/v1/me/inbox/:itemId', async (req, reply) => {
+    const ok = await store.removeInboxItem(uid(req), (req.params as { itemId: string }).itemId);
+    if (!ok) throw new HttpError(404, 'not_found', '받은 예약 없음');
+    return reply.code(204).send();
+  });
+
+  const secretOk = (got: unknown) => {
+    if (!inboundSecret || typeof got !== 'string') return false;
+    const a = Buffer.from(got);
+    const b = Buffer.from(inboundSecret);
+    return a.length === b.length && timingSafeEqual(a, b);
+  };
+
+  /**
+   * 메일 수신 웹훅. 헤더 X-Inbound-Secret이 맞아야 한다.
+   * 본문: { to: string | string[], from, subject, text?, html?, receivedAt? }
+   * 주소가 없거나 예약 메일이 아니어도 202로 답한다 (주소가 있는지 알려주지 않기 위해).
+   */
+  app.post('/api/v1/inbound/email', async (req, reply) => {
+    if (!inboundSecret || !inboundDomain) throw new HttpError(404, 'not_found', '없는 경로');
+    if (!secretOk(req.headers['x-inbound-secret'])) throw new HttpError(401, 'unauthorized', '비밀값이 맞지 않습니다');
+    const b = (req.body ?? {}) as { to?: string | string[]; from?: string; subject?: string; text?: string; html?: string; receivedAt?: string };
+    const to = (Array.isArray(b.to) ? b.to : String(b.to ?? '').split(',')).map((x) => x.trim().toLowerCase());
+    const esc = inboundDomain.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp(`(?:^|[<\\s])t-([a-z0-9]{20})@${esc}(?:$|[>\\s])`);
+    const token = to.map((x) => x.match(re)?.[1]).find(Boolean);
+    const addr = token ? await store.inboxAddressByToken(token) : null;
+    // 예약 메일 수집 권한을 끈 사용자에게 온 메일은 읽지 않는다
+    if (!addr || !consentOf(addr.userId).email) return reply.code(202).send({ accepted: false });
+    const receivedAt = b.receivedAt && !Number.isNaN(Date.parse(b.receivedAt)) ? b.receivedAt : now();
+    // Gmail에서 이 주소로 자동 전달을 켜면 Gmail이 확인 메일을 보낸다. 코드만 꺼내 앱에 보여 준다.
+    if (/@google\.com>?\s*$/i.test(String(b.from ?? '')) && /forwarding|전달/i.test(String(b.subject ?? ''))) {
+      const code = `${b.subject ?? ''}\n${b.text ?? ''}`.match(/\(#?(\d{6,12})\)|(?:confirmation\s*code|확인\s*코드)\s*[:：]?\s*(\d{6,12})/i);
+      const forwardingCode = code?.[1] ?? code?.[2];
+      if (!forwardingCode) return reply.code(202).send({ accepted: false });
+      await store.addInboxItem({ id: `ib_${randomBytes(8).toString('hex')}`, userId: addr.userId, receivedAt, forwardingCode }, INBOX_MAX);
+      return reply.code(202).send({ accepted: true });
+    }
+    const booking = parseBookingEmail({ from: b.from, subject: String(b.subject ?? '').slice(0, 500), text: String(b.text ?? '').slice(0, 200_000), html: String(b.html ?? '').slice(0, 500_000), receivedAt });
+    if (booking.ignoredReason) return reply.code(202).send({ accepted: false });
+    await store.addInboxItem({ id: `ib_${randomBytes(8).toString('hex')}`, userId: addr.userId, receivedAt, booking }, INBOX_MAX);
+    return reply.code(202).send({ accepted: true });
   });
 
   // ───────── 4.4 자산·예정 금액 ─────────

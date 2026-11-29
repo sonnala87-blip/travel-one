@@ -8,6 +8,8 @@ import {
   StoreConflictError,
   type CommitBatch,
   type ConnectionRecord,
+  type InboxAddressRecord,
+  type InboxItemRecord,
   type LoadedState,
   type PersistedTrip,
   type SessionRecord,
@@ -192,6 +194,36 @@ export class PostgresStore implements Store {
   }
   async revokeUserSessions(userId: string, at: string) {
     return (await this.db.query('UPDATE auth_session SET revoked_at=$2 WHERE user_id=$1 AND revoked_at IS NULL RETURNING id', [userId, at])).rows.length;
+  }
+
+  private toAddr(r: Record<string, unknown> | undefined): InboxAddressRecord | null {
+    return r ? { userId: String(r.user_id), token: String(r.local_part), createdAt: iso(r.created_at) } : null;
+  }
+  async inboxAddress(userId: string) {
+    return this.toAddr((await this.db.query('SELECT * FROM inbound_address WHERE user_id=$1', [userId])).rows[0]);
+  }
+  async inboxAddressByToken(token: string) {
+    return this.toAddr((await this.db.query('SELECT * FROM inbound_address WHERE local_part=$1', [token])).rows[0]);
+  }
+  async setInboxAddress(userId: string, rec: InboxAddressRecord | null) {
+    if (!rec) await this.db.query('DELETE FROM inbound_address WHERE user_id=$1', [userId]);
+    else await this.db.query('INSERT INTO inbound_address(user_id, local_part, created_at) VALUES ($1,$2,$3) ON CONFLICT (user_id) DO UPDATE SET local_part=EXCLUDED.local_part, created_at=EXCLUDED.created_at', [userId, rec.token, rec.createdAt]);
+  }
+  async addInboxItem(item: InboxItemRecord, max: number) {
+    await this.db.transaction(async (q) => {
+      await q.query('INSERT INTO inbox_item(id, user_id, received_at, booking) VALUES ($1,$2,$3,$4)', [item.id, item.userId, item.receivedAt, json({ booking: item.booking ?? null, forwardingCode: item.forwardingCode ?? null })]);
+      await q.query('DELETE FROM inbox_item WHERE user_id=$1 AND id NOT IN (SELECT id FROM inbox_item WHERE user_id=$1 ORDER BY received_at DESC LIMIT $2)', [item.userId, max]);
+    });
+  }
+  async inboxItems(userId: string) {
+    const { rows } = await this.db.query('SELECT * FROM inbox_item WHERE user_id=$1 ORDER BY received_at DESC', [userId]);
+    return rows.map((r) => {
+      const v = parse<{ booking: InboxItemRecord['booking'] | null; forwardingCode: string | null }>(r.booking);
+      return { id: String(r.id), userId: String(r.user_id), receivedAt: iso(r.received_at), ...(v.booking ? { booking: v.booking } : {}), ...(v.forwardingCode ? { forwardingCode: v.forwardingCode } : {}) };
+    });
+  }
+  async removeInboxItem(userId: string, id: string) {
+    return (await this.db.query('DELETE FROM inbox_item WHERE user_id=$1 AND id=$2 RETURNING id', [userId, id])).rows.length > 0;
   }
   async close() {
     await this.db.end();

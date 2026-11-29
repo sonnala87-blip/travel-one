@@ -19,6 +19,7 @@ import { SimulatorScreen } from './screens/SimulatorScreen';
 import { AccountScreen } from './screens/AccountScreen';
 import { CardAlertsScreen } from './screens/CardAlertsScreen';
 import { StatementImportScreen } from './screens/StatementImportScreen';
+import { BookingInboxScreen } from './screens/BookingInboxScreen';
 import { useApp } from './store';
 import { C } from './ui/theme';
 
@@ -36,6 +37,7 @@ export type RootStack = {
   Account: undefined;
   CardAlerts: undefined;
   StatementImport: undefined;
+  BookingInbox: undefined;
 };
 
 export type Nav = NativeStackNavigationProp<RootStack>;
@@ -78,6 +80,7 @@ export function RootNavigator() {
       <Stack.Screen name="Account" component={AccountScreen} options={{ title: '내 계정' }} />
       <Stack.Screen name="CardAlerts" component={CardAlertsScreen} options={{ title: '카드 결제 알림' }} />
       <Stack.Screen name="StatementImport" component={StatementImportScreen} options={{ title: '명세서 올리기' }} />
+      <Stack.Screen name="BookingInbox" component={BookingInboxScreen} options={{ title: '예약 메일 전달' }} />
     </Stack.Navigator>
   );
 }

@@ -7,6 +7,7 @@
  * 같은 클래스를 기기(오프라인 즉시 계산)와 서버(동행자 동기화의 원본)가 같이 쓴다.
  */
 
+import { bookingToLedger, type ParsedBookingEmail } from './bookingEmail.js';
 import { convertToBase, type FxRateProvider } from './money.js';
 import { classifyCategory, type CategoryRule } from './normalize.js';
 import { PiiRedactor } from './pii.js';
@@ -1040,6 +1041,31 @@ export class TripLedger {
   setBudget(patch: Partial<TripBudget>): void {
     this.budget = { ...this.budget, ...patch, categories: { ...this.budget.categories, ...(patch.categories ?? {}) }, daily: { ...this.budget.daily, ...(patch.daily ?? {}) } };
     this.emit('budget.changed');
+  }
+
+  /**
+   * 예약 확인 메일에서 읽은 예약을 넣는다. 확정 → 결제, 취소 → 취소, 후불 → 결제 예정 금액.
+   * 같은 예약의 결제 예정 금액이 이미 있으면 새로 만들지 않고 금액·날짜만 고친다.
+   */
+  applyBooking(p: ParsedBookingEmail, opts: { userId?: string; /** 이미 있는 예약 id에 잇기 (예: 결제 예정 금액의 linkedBookingId). */ bookingId?: string } = {}): { kind: 'signal'; result: IngestResult } | { kind: 'scheduled'; scheduled: ScheduledPayment } | { kind: 'none'; reason: string } {
+    if (p.ignoredReason) return { kind: 'none', reason: p.ignoredReason };
+    const base = this.trip.baseCurrency;
+    const { signal, scheduled } = bookingToLedger(p, (a, c) => convertToBase(a, c, base, this.fx.rate(c, base, p.receivedAt)));
+    if (opts.bookingId) {
+      if (signal) signal.linkedBookingId = opts.bookingId;
+      if (scheduled) scheduled.linkedBookingId = opts.bookingId;
+    }
+    if (signal) return { kind: 'signal', result: this.ingest(signal, { userId: opts.userId }) };
+    if (scheduled) {
+      const cur = this.scheduledPayments.find((x) => x.id === scheduled.id);
+      if (cur) {
+        Object.assign(cur, { amount: scheduled.amount, dueDate: scheduled.dueDate, title: scheduled.title });
+        this.emit('budget.changed');
+        return { kind: 'scheduled', scheduled: cur };
+      }
+      return { kind: 'scheduled', scheduled: this.addScheduledPayment(scheduled) };
+    }
+    return { kind: 'none', reason: '금액을 찾지 못했어요' };
   }
 
   addScheduledPayment(p: Omit<ScheduledPayment, 'paidAmount'> & { paidAmount?: number }): ScheduledPayment {

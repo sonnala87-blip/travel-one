@@ -18,6 +18,7 @@
     "@react-navigation/native-stack": "^7.21.1",
     "@travel-one/core": "0.3.0",
     "expo": "~54.0.36",
+    "expo-clipboard": "~8.0.8",
     "expo-document-picker": "~14.0.8",
     "expo-file-system": "~19.0.24",
     "expo-secure-store": "~15.0.8",

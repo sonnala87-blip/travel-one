@@ -40,6 +40,7 @@ import {
   type Transaction,
   type TransactionType,
   type Trip,
+  type TripMember,
   type TripBudget,
   type UserOverride,
   type Wallet,
@@ -1040,6 +1041,84 @@ export class TripLedger {
 
   setBudget(patch: Partial<TripBudget>): void {
     this.budget = { ...this.budget, ...patch, categories: { ...this.budget.categories, ...(patch.categories ?? {}) }, daily: { ...this.budget.daily, ...(patch.daily ?? {}) } };
+    this.emit('budget.changed');
+  }
+
+  // ───────── 여행·일정 편집 ─────────
+
+  /** 여행 이름·날짜·시간대·방문 통화 바꾸기. 이미 있는 거래는 그대로 두고 날짜 계산만 새 기간으로 한다. */
+  updateTrip(patch: Partial<Pick<Trip, 'name' | 'startDate' | 'days' | 'utcOffsetMinutes' | 'localCurrencies' | 'foreignFeeRates'>>): Trip {
+    if (patch.days != null && (!Number.isInteger(patch.days) || patch.days < 1)) throw new Error('여행 기간은 1일 이상이어야 합니다');
+    Object.assign(this.trip, patch);
+    // 기간이 줄면 범위를 벗어난 일정은 마지막 날로
+    for (const it of this.itinerary) if (it.day >= this.trip.days) it.day = this.trip.days - 1;
+    this.emit('budget.changed');
+    return this.trip;
+  }
+
+  addMember(name: string): TripMember {
+    const n = name.trim().slice(0, 20);
+    if (!n) throw new Error('이름을 입력해 주세요');
+    let i = this.trip.members.length;
+    let id = `${this.userId}-m${i}`;
+    while (this.trip.members.some((m) => m.id === id)) id = `${this.userId}-m${++i}`;
+    const m = { id, name: n };
+    this.trip.members.push(m);
+    this.emit('budget.changed');
+    return m;
+  }
+
+  renameMember(id: string, name: string): void {
+    const m = this.trip.members.find((x) => x.id === id);
+    if (!m) throw new NotFoundError(`동행자 없음: ${id}`);
+    m.name = name.trim().slice(0, 20) || m.name;
+    this.emit('budget.changed');
+  }
+
+  /** 결제하거나 나눠 낸 기록이 있는 동행자는 뺄 수 없다 (정산이 틀어지므로). */
+  removeMember(id: string): void {
+    if (id === this.userId) throw new Error('나는 뺄 수 없어요');
+    const used = [...this.txs.values()].some((t) => !t.deletedAt && (t.payerId === id || t.userId === id || t.splits?.some((sp) => sp.memberId === id)));
+    if (used) throw new Error('이 동행자가 낸 돈이나 나눠 낸 기록이 있어 뺄 수 없어요');
+    this.trip.members = this.trip.members.filter((m) => m.id !== id);
+    this.emit('budget.changed');
+  }
+
+  addItineraryItem(input: { day: number; title: string; category: string; estimatedCost: number; essential?: boolean; isPaid?: boolean; isUserLocked?: boolean; alternative?: ItineraryItem['alternative'] }): ItineraryItem {
+    if (!input.title.trim()) throw new Error('일정 이름을 입력해 주세요');
+    if (!Number.isInteger(input.estimatedCost) || input.estimatedCost < 0) throw new Error('예상 비용은 0 이상의 정수여야 합니다');
+    let n = this.itinerary.length + 1;
+    while (this.itinerary.some((x) => x.id === `it${n}`)) n++;
+    const item: ItineraryItem = {
+      id: `it${n}`,
+      day: Math.max(0, Math.min(this.trip.days - 1, Math.floor(input.day))),
+      title: input.title.trim().slice(0, 60),
+      category: input.category,
+      estimatedCost: input.estimatedCost,
+      essential: input.essential,
+      isPaid: input.isPaid ?? false,
+      isUserLocked: input.isUserLocked ?? false,
+      alternative: input.alternative,
+    };
+    this.itinerary.push(item);
+    this.emit('budget.changed');
+    return item;
+  }
+
+  updateItineraryItem(id: string, patch: Partial<Pick<ItineraryItem, 'day' | 'title' | 'category' | 'estimatedCost' | 'essential' | 'isPaid' | 'isUserLocked' | 'alternative'>>): ItineraryItem {
+    const it = this.itinerary.find((x) => x.id === id);
+    if (!it) throw new NotFoundError(`일정 없음: ${id}`);
+    if (patch.estimatedCost != null && (!Number.isInteger(patch.estimatedCost) || patch.estimatedCost < 0)) throw new Error('예상 비용은 0 이상의 정수여야 합니다');
+    Object.assign(it, patch);
+    if (patch.day != null) it.day = Math.max(0, Math.min(this.trip.days - 1, Math.floor(patch.day)));
+    this.emit('budget.changed');
+    return it;
+  }
+
+  removeItineraryItem(id: string): void {
+    this.itinerary = this.itinerary.filter((x) => x.id !== id);
+    for (const t of this.txs.values()) if (t.linkedItineraryId === id) t.linkedItineraryId = null;
+    for (const sp of this.scheduledPayments) if (sp.linkedItineraryId === id) sp.linkedItineraryId = null;
     this.emit('budget.changed');
   }
 

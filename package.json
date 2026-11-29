@@ -1,0 +1,27 @@
+{
+  "name": "travel-one",
+  "private": true,
+  "version": "0.3.0",
+  "description": "Travel One — AI 통합 여행 앱 (v0.3 실시간 여행 경비 및 결제 자동 인식)",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -b --pretty",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "dev:server": "npm run dev -w @travel-one/server",
+    "simulate": "npm run simulate -w @travel-one/core"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.0",
+    "typescript": "~5.9.3",
+    "vitest": "~3.2.6"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

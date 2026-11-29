@@ -1,0 +1,18 @@
+{
+  "name": "@travel-one/core",
+  "version": "0.3.0",
+  "description": "플랫폼 독립 결제 도메인 엔진: 정규화, 중복 병합, 상태 전이, 예산 계산, 예측, 일정 재설계, 정산",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "simulate": "tsx src/sim/cli.ts"
+  }
+}

@@ -1,0 +1,64 @@
+# Travel One
+
+AI 통합 여행 앱. 이 저장소는 **v0.3 실시간 여행 경비 및 결제 자동 인식 시스템**의 0단계(도메인 엔진)부터 시작한다.
+
+- 설계: [`docs/design-v0.3.md`](docs/design-v0.3.md) (PRD, TDD, ERD, REST API, 알고리즘, 보안, 테스트, 로드맵)
+- 구현 노트: [`docs/implementation-notes.md`](docs/implementation-notes.md) (코드 위치, 이번에 정한 규칙, 남은 일)
+
+실제 금융 데이터와는 연결되어 있지 않다. 모든 결제는 가상 이벤트로 검증하며, 실제 연동은 OS 정책과 공식 제휴 검증 후 진행한다.
+
+## 구조
+
+```
+packages/core   @travel-one/core   플랫폼 독립 결제 엔진 (앱·서버 공용, TypeScript)
+apps/server     @travel-one/server REST API /api/v1 (Fastify, 메모리 저장)
+docs/                              설계 문서와 구현 노트
+```
+
+앱은 React Native + TypeScript로 만들고 `@travel-one/core`를 그대로 쓴다. OS별 수집(Android 알림, iOS 공유 확장 등)은 네이티브 모듈이 `PaymentSourceAdapter`를 구현한다.
+
+## 처리 흐름
+
+```
+PaymentSourceAdapter → SignalParser → PiiRedactor → TripLedger.ingest
+   (알림·영수증·이메일·명세서·수동)        (민감정보 제거)   ├ 동일 신호 재수신 버림 (fingerprint)
+                                                         ├ 외부 거래 ID / 중복 점수로 병합 (≥0.85 자동, 0.60~0.85 확인 요청)
+                                                         ├ 상태 전이 (승인 → 확정 → 환불 / 취소 / 해제)
+                                                         └ transaction.changed → BudgetForecastEngine → ItineraryReplanner 제안
+```
+
+예산 계산 (거래마다 유효 금액은 하나만):
+
+- 실제 지출 = 확정 지출 + 미확정 유효 승인 − 환불
+- 잔여 예산 = 전체 예산 − 실제 지출
+- 자유 사용 가능 예산 = 잔여 예산 − 확정 결제 예정 − 향후 필수 예상 − 비상금
+- 환전·현금 인출·교통카드 충전은 자산 이동, 보증금·임시 승인은 '보류 중', 공동 경비는 본인 분담액만
+
+## 실행
+
+Node 20 이상.
+
+```bash
+npm install
+npm test            # 필수 테스트 16개 포함 전체 테스트
+npm run typecheck
+npm run simulate    # 도쿄 여행 가상 결제 시나리오를 터미널에서 재생
+npm run dev:server  # http://127.0.0.1:3000/api/v1
+```
+
+API 호출 예 (개발용 토큰은 `dev-<userId>`):
+
+```bash
+curl -X POST localhost:3000/api/v1/trips/tokyo/signals \
+  -H 'Authorization: Bearer dev-me' -H 'Idempotency-Key: 1' -H 'Content-Type: application/json' \
+  -d '{"signals":[{"source":"notification","kind":"auth","externalTransactionId":"A-1","merchantName":"로손","amount":3000,"currency":"JPY","maskedCard":"1234","occurredAt":"2026-12-11T12:00:00+09:00"}]}'
+```
+
+(여행은 먼저 `POST /api/v1/trips`로 만든다. 본문 예시는 `apps/server/test/api.test.ts`의 `setup()` 참조.)
+
+## 규칙
+
+- 금액은 통화별 최소 단위 정수 (JPY·KRW 0자리, USD 2자리).
+- 전체 카드번호, CVC, 카드 비밀번호, 금융기관 로그인 정보는 어떤 경로로도 받지 않는다. 카드는 끝 4자리만.
+- 사용자 수정값은 `override`에만 저장하고 원본 거래 정보는 보존한다.
+- 쓰기 요청은 `Idempotency-Key` 필수, 수정·삭제는 `If-Match: <version>`.

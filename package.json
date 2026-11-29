@@ -13,7 +13,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "dev:server": "npm run dev -w @travel-one/server",
-    "simulate": "npm run simulate -w @travel-one/core"
+    "simulate": "npm run simulate -w @travel-one/core",
+    "typecheck:mobile": "npm run build && npm run typecheck -w @travel-one/mobile",
+    "dev:mobile": "npm run build && npm run web -w @travel-one/mobile"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

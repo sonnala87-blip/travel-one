@@ -68,6 +68,31 @@ Travel One은 각 사이트·서비스로 가는 연결의 편의만 제공한�
 
 서버(`/api/v1/connectors`, `/api/v1/me/connections`)는 연결 메타데이터만 저장하고, 요청에 비밀번호·토큰 필드가 있으면 400으로 거부한다. 커넥터 목록은 지금 예시(`example.com`)뿐이며, 실제 제휴 사이트는 정보가 확정되면 추가한다.
 
+## 앱 화면 (apps/mobile)
+
+| 화면 | 파일 |
+| --- | --- |
+| S-01 예산 대시보드 | `src/screens/DashboardScreen.tsx` |
+| S-02 예산 설정 | `src/screens/BudgetScreen.tsx` |
+| S-03 거래 목록 | `src/screens/TransactionsScreen.tsx` |
+| S-04 거래 상세·편집 (환불 안내) | `src/screens/TxDetailScreen.tsx` |
+| S-05 수동 지출 추가 | `src/screens/AddExpenseScreen.tsx` |
+| S-06 확인 필요 함 | `src/screens/ReviewScreen.tsx` |
+| S-07 지갑 | `src/screens/WalletScreen.tsx` |
+| S-08 일정 재설계 | `src/screens/ReplanScreen.tsx` |
+| S-09 동행·정산 | `src/screens/SettlementScreen.tsx` |
+| S-10 보고서·내보내기 | `src/screens/ReportScreen.tsx` |
+| S-11 데이터·권한 | `src/screens/PrivacyScreen.tsx` |
+| S-12 계정 연결 | `src/screens/ConnectionsScreen.tsx` |
+| 결제 시뮬레이터 | `src/screens/SimulatorScreen.tsx`, `src/simulator.ts` |
+
+- 탭: 홈(S-01) · 내역(S-03) · 추가(S-05) · 정산(S-09) · 더보기. 나머지는 스택 화면.
+- 상태: `src/store.tsx`가 `TripLedger`를 기기 안에 들고, `ledger.subscribe`로 화면을 다시 그린다. 서버 동기화(`SyncQueue`)와 로컬 암호화 저장은 1단계.
+- 자동 등록 알림(토스트)은 5초 뒤 사라지고, 누르면 거래 상세로 간다. 삭제는 같은 토스트의 ‘되돌리기’로 취소.
+- 계정 연결의 비밀값은 `expo-secure-store`(Keychain/Keystore, 이 기기에서만, 잠금 해제 시에만)로 저장. 웹 미리보기는 메모리 저장소.
+- 공식 로그인(OAuth)은 미리보기에서 가상 토큰으로 연결한다. 실제 PKCE 로그인 화면 연결은 제휴 확정 후.
+- 웹 미리보기에서 OS 수집 가능 여부는 안드로이드 기준으로 보여준다.
+
 ## 아직 안 한 것 (1단계 이후)
 
 - 실제 제휴 사이트 커넥터, OAuth 콜백 처리와 토큰 갱신, 연결된 계정으로 예약 자동 불러오기.
@@ -79,5 +104,6 @@ Travel One은 각 사이트·서비스로 가는 연결의 편의만 제공한�
 - PDF 내보내기는 인쇄용 HTML을 돌려준다 (`x-pdf-pending: true`). PDF 렌더러와 명세서 PDF 가져오기는 1단계.
 - 잘못된 자동 병합 분리(`POST /transactions/{id}/split`) 미구현.
 - 지갑 잔액 맞추기 경로는 지갑 id가 여행 안에서만 유일해서 `/trips/{tripId}/wallets/{walletId}/adjust`로 바꿨다.
-- 실제 OS 수집 모듈(Kotlin NotificationListenerService, Swift Share Extension)과 React Native 앱 화면.
+- 실제 OS 수집 모듈(Kotlin NotificationListenerService, Swift Share Extension). 앱 화면은 들어갔고 수집 모듈만 남음.
+- 앱: 영수증 촬영(OCR), 일자별 예산 달력, 기기 로컬 암호화 저장, 서버 동기화 연결.
 - v0.1·v0.2 요구사항 통합 (문서 대기 중).

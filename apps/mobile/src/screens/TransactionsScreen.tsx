@@ -1,0 +1,114 @@
+/** S-03 거래 목록 */
+import React, { useMemo, useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import { ASSET_MOVEMENT_TYPES, HOLD_TYPES, type Transaction, type TripLedger } from '@travel-one/core';
+import { useApp } from '../store';
+import { SOURCE_ICON, STATUS_LABEL, TYPE_LABEL, baseLabel, dateLabel, money, timeLabel } from '../format';
+import { Card, Chip, Empty, Screen, Segmented, Sub, s } from '../ui/kit';
+import { C } from '../ui/theme';
+import type { Nav } from '../navigation';
+
+type Filter = 'all' | 'review' | 'asset' | 'deleted';
+
+export function statusChips(l: TripLedger, t: Transaction) {
+  const chips: Array<{ label: string; tone: 'default' | 'ok' | 'warn' | 'review' | 'muted' | 'asset' }> = [];
+  if (t.deletedAt) chips.push({ label: '삭제됨', tone: 'muted' });
+  if (ASSET_MOVEMENT_TYPES.includes(t.transactionType)) chips.push({ label: `자산 이동 · ${TYPE_LABEL[t.transactionType]}`, tone: 'asset' });
+  else if (HOLD_TYPES.includes(t.transactionType)) chips.push({ label: `${TYPE_LABEL[t.transactionType]} · 보류`, tone: 'review' });
+  else if (t.refundOf) chips.push({ label: TYPE_LABEL[t.transactionType] ?? '환불', tone: 'ok' });
+  const st = t.paymentStatus;
+  if (!ASSET_MOVEMENT_TYPES.includes(t.transactionType) && !t.refundOf)
+    chips.push({ label: STATUS_LABEL[st], tone: st === 'needs_review' ? 'review' : st === 'captured' ? 'ok' : ['voided', 'excluded', 'refunded', 'released'].includes(st) ? 'muted' : 'default' });
+  if (l.isShared(t)) chips.push({ label: '공동', tone: 'default' });
+  if (t.userModifiedFlag) chips.push({ label: '✎ 수정됨', tone: 'default' });
+  if (t.paymentSources.length > 1) chips.push({ label: `출처 ${t.paymentSources.length}개 통합`, tone: 'default' });
+  return chips;
+}
+
+export function TxRow({ t, onPress, onLongPress }: { t: Transaction; onPress: () => void; onLongPress?: () => void }) {
+  const { ledger: l } = useApp();
+  const counted = l.personalAmount(t);
+  const asset = ASSET_MOVEMENT_TYPES.includes(t.transactionType);
+  return (
+    <Pressable
+      testID={`tx-${t.transactionId}`}
+      onPress={onPress}
+      onLongPress={onLongPress}
+      style={({ pressed }) => [s.item, pressed && { backgroundColor: '#f6f7f9' }]}
+      accessibilityRole="button"
+      accessibilityHint="길게 누르면 삭제"
+    >
+      <Text style={s.icon}>{SOURCE_ICON[t.paymentSource]}</Text>
+      <View style={{ flex: 1 }}>
+        <Text style={s.body} numberOfLines={1}>
+          {l.merchantOf(t)}
+        </Text>
+        <Sub>
+          {timeLabel(l.dateOf(t), l.trip.utcOffsetMinutes)} · {l.categoryOf(t)}
+        </Sub>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+          {statusChips(l, t).map((c) => (
+            <Chip key={c.label} label={c.label} tone={c.tone} />
+          ))}
+        </View>
+      </View>
+      <View style={{ alignItems: 'flex-end', marginLeft: 8 }}>
+        <Text style={[s.body, s.num, { fontSize: 16 }]}>{money(t.originalAmount, t.originalCurrency)}</Text>
+        <Sub>{asset ? '지출 아님' : counted ? baseLabel(l, t, counted) : '반영 안 함'}</Sub>
+      </View>
+    </Pressable>
+  );
+}
+
+export function TransactionsScreen() {
+  const { ledger: l, version, showToast } = useApp();
+  const nav = useNavigation<Nav>();
+  const [filter, setFilter] = useState<Filter>('all');
+
+  const groups = useMemo(() => {
+    const items = l
+      .list({ includeDeleted: filter === 'deleted' })
+      .filter((t) =>
+        filter === 'review' ? t.paymentStatus === 'needs_review' : filter === 'asset' ? ASSET_MOVEMENT_TYPES.includes(t.transactionType) : filter === 'deleted' ? !!t.deletedAt : true,
+      )
+      .sort((a, b) => Date.parse(l.dateOf(b)) - Date.parse(l.dateOf(a)));
+    const m = new Map<string, Transaction[]>();
+    for (const t of items) {
+      const k = l.localDateOf(t);
+      m.set(k, [...(m.get(k) ?? []), t]);
+    }
+    return [...m.entries()];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [l, version, filter]);
+
+  const remove = (t: Transaction) => {
+    l.delete(t.transactionId);
+    showToast({ text: `${l.merchantOf(t)} 삭제됨`, action: { label: '되돌리기', run: () => l.restore(t.transactionId) } });
+  };
+
+  return (
+    <Screen>
+      <Segmented<Filter>
+        value={filter}
+        onChange={setFilter}
+        options={[
+          { value: 'all', label: '전체' },
+          { value: 'review', label: '확인 필요' },
+          { value: 'asset', label: '자산 이동' },
+          { value: 'deleted', label: '삭제됨' },
+        ]}
+      />
+      <Sub>확정 전 금액은 ‘약’으로 표시돼요. 길게 누르면 삭제할 수 있어요.</Sub>
+      {groups.length === 0 ? <Empty text="거래가 없어요" /> : null}
+      {groups.map(([date, txs]) => (
+        <Card key={date} style={{ paddingVertical: 4 }}>
+          <Text style={[s.sub, { fontWeight: '700', color: C.ink, paddingTop: 10 }]}>{dateLabel(`${date}T12:00:00Z`, 0)}</Text>
+          {txs.map((t) => (
+            <TxRow key={t.transactionId} t={t} onPress={() => nav.navigate('TxDetail', { id: t.transactionId })} onLongPress={t.deletedAt ? undefined : () => remove(t)} />
+          ))}
+        </Card>
+      ))}
+    </Screen>
+  );
+}

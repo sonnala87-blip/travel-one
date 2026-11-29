@@ -1,0 +1,74 @@
+import React from 'react';
+import { Text } from 'react-native';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { createNativeStackNavigator, type NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { DashboardScreen } from './screens/DashboardScreen';
+import { TransactionsScreen } from './screens/TransactionsScreen';
+import { AddExpenseScreen } from './screens/AddExpenseScreen';
+import { SettlementScreen } from './screens/SettlementScreen';
+import { MoreScreen } from './screens/MoreScreen';
+import { TxDetailScreen } from './screens/TxDetailScreen';
+import { ReplanScreen } from './screens/ReplanScreen';
+import { ReviewScreen } from './screens/ReviewScreen';
+import { WalletScreen } from './screens/WalletScreen';
+import { BudgetScreen } from './screens/BudgetScreen';
+import { ReportScreen } from './screens/ReportScreen';
+import { PrivacyScreen } from './screens/PrivacyScreen';
+import { ConnectionsScreen } from './screens/ConnectionsScreen';
+import { SimulatorScreen } from './screens/SimulatorScreen';
+import { useApp } from './store';
+import { C } from './ui/theme';
+
+export type RootStack = {
+  Tabs: undefined;
+  TxDetail: { id: string };
+  Replan: undefined;
+  Review: undefined;
+  Wallet: undefined;
+  Budget: undefined;
+  Report: undefined;
+  Privacy: undefined;
+  Connections: undefined;
+  Simulator: undefined;
+};
+
+export type Nav = NativeStackNavigationProp<RootStack>;
+
+const Stack = createNativeStackNavigator<RootStack>();
+const Tab = createBottomTabNavigator();
+
+const icon = (e: string) =>
+  function TabIcon({ focused }: { focused: boolean }) {
+    return <Text style={{ fontSize: 20, opacity: focused ? 1 : 0.5 }}>{e}</Text>;
+  };
+
+function Tabs() {
+  const { ledger } = useApp();
+  const review = ledger.summary().needsReviewCount;
+  return (
+    <Tab.Navigator screenOptions={{ tabBarActiveTintColor: C.ink, tabBarInactiveTintColor: C.mute, headerTitleStyle: { fontWeight: '800' } }}>
+      <Tab.Screen name="Home" component={DashboardScreen} options={{ title: ledger.trip.name, tabBarLabel: '홈', tabBarIcon: icon('🏠') }} />
+      <Tab.Screen name="Transactions" component={TransactionsScreen} options={{ title: '결제 내역', tabBarLabel: '내역', tabBarIcon: icon('🧾'), tabBarBadge: review || undefined }} />
+      <Tab.Screen name="Add" component={AddExpenseScreen} options={{ title: '직접 추가', tabBarLabel: '추가', tabBarIcon: icon('➕') }} />
+      <Tab.Screen name="Settlement" component={SettlementScreen} options={{ title: '동행·정산', tabBarLabel: '정산', tabBarIcon: icon('👥') }} />
+      <Tab.Screen name="More" component={MoreScreen} options={{ title: '더보기', tabBarLabel: '더보기', tabBarIcon: icon('☰') }} />
+    </Tab.Navigator>
+  );
+}
+
+export function RootNavigator() {
+  return (
+    <Stack.Navigator screenOptions={{ headerBackTitle: '뒤로', headerTitleStyle: { fontWeight: '800' }, contentStyle: { backgroundColor: C.bg } }}>
+      <Stack.Screen name="Tabs" component={Tabs} options={{ headerShown: false }} />
+      <Stack.Screen name="TxDetail" component={TxDetailScreen} options={{ title: '결제 상세' }} />
+      <Stack.Screen name="Replan" component={ReplanScreen} options={{ title: '일정 재설계' }} />
+      <Stack.Screen name="Review" component={ReviewScreen} options={{ title: '확인 필요' }} />
+      <Stack.Screen name="Wallet" component={WalletScreen} options={{ title: '지갑' }} />
+      <Stack.Screen name="Budget" component={BudgetScreen} options={{ title: '예산 설정' }} />
+      <Stack.Screen name="Report" component={ReportScreen} options={{ title: '보고서' }} />
+      <Stack.Screen name="Privacy" component={PrivacyScreen} options={{ title: '데이터·권한' }} />
+      <Stack.Screen name="Connections" component={ConnectionsScreen} options={{ title: '계정 연결' }} />
+      <Stack.Screen name="Simulator" component={SimulatorScreen} options={{ title: '결제 시뮬레이터' }} />
+    </Stack.Navigator>
+  );
+}

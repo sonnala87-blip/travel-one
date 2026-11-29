@@ -11,7 +11,7 @@ AI 통합 여행 앱. 이 저장소는 **v0.3 실시간 여행 경비 및 결제
 
 ```
 packages/core   @travel-one/core   플랫폼 독립 결제 엔진 (앱·서버 공용, TypeScript)
-apps/server     @travel-one/server REST API /api/v1 (Fastify, 메모리 저장)
+apps/server     @travel-one/server REST API /api/v1 (Fastify, PostgreSQL 저장, 이메일 로그인)
 apps/mobile     @travel-one/mobile 앱 화면 (React Native + Expo, 웹 미리보기 지원)
 docs/                              설계 문서와 구현 노트
 ```
@@ -44,14 +44,16 @@ npm install
 npm test            # 필수 테스트 16개 포함 전체 테스트
 npm run typecheck
 npm run simulate    # 도쿄 여행 가상 결제 시나리오를 터미널에서 재생
-npm run dev:server  # http://127.0.0.1:3000/api/v1
+npm run dev:server  # http://127.0.0.1:3000/api/v1 (DB 설치 없이 내장 PostgreSQL로 ./apps/server/.data/pg에 저장)
 npm run dev:mobile  # 엔진 빌드 후 앱 웹 미리보기 (Expo)
 npm run typecheck:mobile
 ```
 
+실제 PostgreSQL로 돌리려면 `docker compose up -d` 후 `DATABASE_URL=postgres://travelone:travelone@localhost:5432/travelone npm run dev:server`. 운영(`NODE_ENV=production`)에서는 `DATABASE_URL`과 `AUTH_SECRET`(32자 이상)이 필수다. 자세한 내용은 구현 노트의 '데이터 저장·로그인'.
+
 휴대폰에서 보려면 `cd apps/mobile && npx expo start` 후 Expo Go로 QR을 찍는다. 앱은 엔진의 빌드 결과(`packages/core/dist`)를 쓰므로 엔진을 바꾸면 `npm run build`를 먼저 한다.
 
-API 호출 예 (개발용 토큰은 `dev-<userId>`):
+API 호출 예. 로그인은 `POST /api/v1/auth/signup`·`/auth/login`으로 토큰을 받는다. 개발 모드에서는 `dev-<userId>` 토큰도 받는다:
 
 ```bash
 curl -X POST localhost:3000/api/v1/trips/tokyo/signals \

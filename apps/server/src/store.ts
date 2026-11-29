@@ -1,0 +1,174 @@
+/**
+ * 서버 저장소 추상화.
+ *
+ * 서버는 요청을 메모리의 원장(TripLedger)으로 처리하고, 쓰기 요청이 성공하면 응답을 보내기 전에
+ * 바뀐 것을 한 번의 commit()으로 저장한다 (write-through). 시작할 때 load()로 전부 되살린다.
+ * - MemoryStore: 테스트·로컬 개발용 (같은 인스턴스로 앱을 다시 만들면 재시작을 흉내 낼 수 있다)
+ * - PostgresStore (pgStore.ts): 운영용
+ *
+ * 비밀번호·카드사 토큰 같은 계정 연결 비밀값은 어디에도 저장하지 않는다 (기기 보안 저장소에만 있음).
+ * 로그인 비밀번호는 scrypt 해시, 리프레시 토큰은 SHA-256 해시만 저장한다.
+ */
+import type { ConsentSettings, LedgerState, ReplanProposal, ServiceConnection } from '@travel-one/core';
+
+export interface PersistedTrip {
+  ledger: LedgerState;
+  changeSeq: number;
+  changes: Array<{ seq: number; transactionId: string }>;
+  paidTransfers: Array<{ from: string; to: string; amount: number; at: string; by: string }>;
+  proposals: Array<{ id: string; proposal: ReplanProposal; status: 'open' | 'applied' | 'rejected' }>;
+}
+
+export type ConnectionRecord = Omit<ServiceConnection, 'secretRef'> & { hasDeviceSecret: boolean; financial?: boolean };
+
+export interface UserSettings {
+  userId: string;
+  consents: ConsentSettings;
+  rawRetentionDays: number;
+  connections: ConnectionRecord[];
+}
+
+export interface UserRecord {
+  id: string;
+  /** 소문자로 정규화한 이메일. */
+  email: string;
+  name: string;
+  /** scrypt$N$r$p$salt$hash */
+  passwordHash: string;
+  createdAt: string;
+}
+
+export interface SessionRecord {
+  id: string;
+  userId: string;
+  /** 리프레시 토큰의 SHA-256 (원문은 저장하지 않음). */
+  refreshHash: string;
+  createdAt: string;
+  expiresAt: string;
+  revokedAt: string | null;
+  /** 토큰 교체(rotation) 때 이 세션을 대신한 새 세션. */
+  replacedBy: string | null;
+}
+
+export interface CommitBatch {
+  trips: Array<{ tripId: string; data: PersistedTrip; expectedVersion: number; removedTransactionIds: string[] }>;
+  settings: UserSettings[];
+  idempotency?: { key: string; status: number; body: unknown };
+}
+
+export interface LoadedState {
+  trips: Array<{ tripId: string; data: PersistedTrip; version: number }>;
+  settings: UserSettings[];
+}
+
+/** 다른 서버 인스턴스가 먼저 같은 여행을 저장했을 때. */
+export class StoreConflictError extends Error {
+  constructor(readonly tripId: string) {
+    super(`여행 ${tripId}이(가) 다른 곳에서 먼저 저장되었습니다`);
+  }
+}
+
+export class EmailTakenError extends Error {
+  constructor() {
+    super('이미 가입한 이메일입니다');
+  }
+}
+
+export interface Store {
+  readonly kind: 'memory' | 'postgres';
+  init(): Promise<void>;
+  load(): Promise<LoadedState>;
+  /** 한 트랜잭션으로 저장. 반환: 여행별 새 version. */
+  commit(batch: CommitBatch): Promise<Record<string, number>>;
+  getIdempotency(key: string): Promise<{ status: number; body: unknown } | null>;
+
+  createUser(u: UserRecord): Promise<void>;
+  userByEmail(email: string): Promise<UserRecord | null>;
+  userById(id: string): Promise<UserRecord | null>;
+  createSession(s: SessionRecord): Promise<void>;
+  sessionByRefreshHash(hash: string): Promise<SessionRecord | null>;
+  /** 세션 폐기. replacedBy를 주면 토큰 교체로 표시. */
+  revokeSession(id: string, at: string, replacedBy?: string): Promise<void>;
+  revokeUserSessions(userId: string, at: string): Promise<number>;
+  close(): Promise<void>;
+}
+
+const clone = <T>(v: T): T => (v === undefined ? v : JSON.parse(JSON.stringify(v)));
+
+export class MemoryStore implements Store {
+  readonly kind = 'memory' as const;
+  private trips = new Map<string, { data: PersistedTrip; version: number }>();
+  private settings = new Map<string, UserSettings>();
+  private idem = new Map<string, { status: number; body: unknown }>();
+  private users = new Map<string, UserRecord>();
+  private sessions = new Map<string, SessionRecord>();
+  /** 테스트용: 다음 commit을 실패시킨다. */
+  failNextCommit = false;
+
+  async init(): Promise<void> {}
+
+  async load(): Promise<LoadedState> {
+    return {
+      trips: [...this.trips].map(([tripId, v]) => ({ tripId, data: clone(v.data), version: v.version })),
+      settings: [...this.settings.values()].map(clone),
+    };
+  }
+
+  async commit(batch: CommitBatch): Promise<Record<string, number>> {
+    if (this.failNextCommit) {
+      this.failNextCommit = false;
+      throw new Error('저장 실패 (테스트)');
+    }
+    for (const t of batch.trips) {
+      const cur = this.trips.get(t.tripId);
+      if ((cur?.version ?? 0) !== t.expectedVersion) throw new StoreConflictError(t.tripId);
+    }
+    const out: Record<string, number> = {};
+    for (const t of batch.trips) {
+      const version = t.expectedVersion + 1;
+      this.trips.set(t.tripId, { data: clone(t.data), version });
+      out[t.tripId] = version;
+    }
+    for (const s of batch.settings) this.settings.set(s.userId, clone(s));
+    if (batch.idempotency) this.idem.set(batch.idempotency.key, clone({ status: batch.idempotency.status, body: batch.idempotency.body }));
+    return out;
+  }
+
+  async getIdempotency(key: string) {
+    return clone(this.idem.get(key) ?? null);
+  }
+
+  async createUser(u: UserRecord) {
+    if ([...this.users.values()].some((x) => x.email === u.email)) throw new EmailTakenError();
+    this.users.set(u.id, clone(u));
+  }
+  async userByEmail(email: string) {
+    return clone([...this.users.values()].find((u) => u.email === email) ?? null);
+  }
+  async userById(id: string) {
+    return clone(this.users.get(id) ?? null);
+  }
+  async createSession(s: SessionRecord) {
+    this.sessions.set(s.id, clone(s));
+  }
+  async sessionByRefreshHash(hash: string) {
+    return clone([...this.sessions.values()].find((s) => s.refreshHash === hash) ?? null);
+  }
+  async revokeSession(id: string, at: string, replacedBy?: string) {
+    const s = this.sessions.get(id);
+    if (s && !s.revokedAt) {
+      s.revokedAt = at;
+      s.replacedBy = replacedBy ?? null;
+    }
+  }
+  async revokeUserSessions(userId: string, at: string) {
+    let n = 0;
+    for (const s of this.sessions.values())
+      if (s.userId === userId && !s.revokedAt) {
+        s.revokedAt = at;
+        n++;
+      }
+    return n;
+  }
+  async close() {}
+}

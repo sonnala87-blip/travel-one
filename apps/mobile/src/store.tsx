@@ -8,12 +8,15 @@ import {
   ConnectionRegistry,
   ItineraryReplanner,
   SAMPLE_CONNECTORS,
+  TripLedger,
   createTokyoLedger,
   type Forecast,
   type IngestResult,
   type PaymentSignal,
-  type TripLedger,
+  type ServiceConnection,
 } from '@travel-one/core';
+import { AuthClient, type User } from './api';
+import { clearDeviceState, loadDeviceState, saveDeviceState } from './persist';
 import { createSecretStore } from './secureStore';
 import { SIM_EVENTS } from './simulator';
 import { money, won } from './format';
@@ -43,6 +46,18 @@ interface AppState {
   offline: boolean;
   setOffline: (v: boolean) => void;
   lastSyncedAt: string;
+  /** 기기에 저장된 데이터를 다 불러왔는지. */
+  hydrated: boolean;
+  /** 마지막으로 기기에 저장한 시각. */
+  savedAt: string | null;
+  auth: AuthClient;
+  user: User | null;
+  setUser: (u: User | null) => void;
+  /** 로그인 확인이 끝났는지 (저장된 로그인으로 자동 로그인 시도). */
+  authChecked: boolean;
+  /** 로그인 없이 둘러보기. */
+  guest: boolean;
+  setGuest: (v: boolean) => void;
 }
 
 const Ctx = createContext<AppState | null>(null);
@@ -74,13 +89,67 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [toast, setToast] = useState<Toast | null>(null);
   const [offline, setOffline] = useState(false);
   const [lastSyncedAt, setLastSyncedAt] = useState(() => ledger.now());
+  const [hydrated, setHydrated] = useState(false);
+  const [savedAt, setSavedAt] = useState<string | null>(null);
+  const auth = useMemo(() => new AuthClient(), []);
+  const [user, setUser] = useState<User | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
+  const [guest, setGuest] = useState(false);
+  const pendingConnections = useRef<ServiceConnection[] | null>(null);
   const engine = useMemo(() => new BudgetForecastEngine(), []);
   const replanner = useMemo(() => new ItineraryReplanner(engine), [engine]);
   const connections = useMemo(() => {
     const r = new ConnectionRegistry(createSecretStore(), ledger.userId, () => ledger.now());
     for (const c of SAMPLE_CONNECTORS) r.register(c);
+    if (pendingConnections.current) {
+      r.restore(pendingConnections.current);
+      pendingConnections.current = null;
+    }
     return r;
   }, [ledger]);
+
+  // 앱을 켜면: 기기에 저장된 원장·연결 기록 불러오기 + 저장된 로그인으로 자동 로그인
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const s = await loadDeviceState();
+      if (alive && s) {
+        try {
+          const base = createTokyoLedger();
+          const restored = TripLedger.fromState(s.ledger, { fx: base.fx, now: () => base.now() });
+          pendingConnections.current = s.connections;
+          setLedger(restored);
+          setSavedAt(s.savedAt);
+        } catch {
+          /* 형식이 맞지 않으면 처음 상태로 */
+        }
+      }
+      if (alive) setHydrated(true);
+    })();
+    auth
+      .resume()
+      .then((u) => {
+        if (!alive) return;
+        if (u === 'offline') setGuest(true); // 오프라인: 기기 데이터로 계속
+        else setUser(u);
+      })
+      .finally(() => alive && setAuthChecked(true));
+    return () => {
+      alive = false;
+    };
+  }, [auth]);
+
+  // 바뀔 때마다 기기에 저장 (짧게 모아서)
+  useEffect(() => {
+    if (!hydrated) return;
+    const h = setTimeout(() => {
+      const at = new Date().toISOString();
+      saveDeviceState({ savedAt: at, ledger: ledger.exportState(), connections: connections.list() })
+        .then(() => setSavedAt(at))
+        .catch(() => {});
+    }, 300);
+    return () => clearTimeout(h);
+  }, [hydrated, ledger, connections, version]);
   const simLast = useRef<{ notif?: PaymentSignal }>({});
   const toastSeq = useRef(0);
 
@@ -127,6 +196,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const reset = useCallback(() => {
     const l = makeLedger();
     simLast.current = {};
+    clearDeviceState().catch(() => {});
     setLedger(l);
     setVersion((v) => v + 1);
     showToast({ text: '처음 상태로 돌렸습니다' });
@@ -149,6 +219,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     offline,
     setOffline,
     lastSyncedAt,
+    hydrated,
+    savedAt,
+    auth,
+    user,
+    setUser,
+    authChecked,
+    guest,
+    setGuest,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

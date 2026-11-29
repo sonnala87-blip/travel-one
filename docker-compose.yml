@@ -1,0 +1,16 @@
+# 로컬 PostgreSQL (선택). 없어도 `npm run dev:server`는 내장 PostgreSQL(PGlite)로 돈다.
+#   docker compose up -d
+#   DATABASE_URL=postgres://travelone:travelone@localhost:5432/travelone npm run dev:server
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: travelone
+      POSTGRES_PASSWORD: travelone
+      POSTGRES_DB: travelone
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+volumes:
+  pgdata:

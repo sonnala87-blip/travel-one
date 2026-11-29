@@ -16,6 +16,7 @@ import { ReportScreen } from './screens/ReportScreen';
 import { PrivacyScreen } from './screens/PrivacyScreen';
 import { ConnectionsScreen } from './screens/ConnectionsScreen';
 import { SimulatorScreen } from './screens/SimulatorScreen';
+import { AccountScreen } from './screens/AccountScreen';
 import { useApp } from './store';
 import { C } from './ui/theme';
 
@@ -30,6 +31,7 @@ export type RootStack = {
   Privacy: undefined;
   Connections: undefined;
   Simulator: undefined;
+  Account: undefined;
 };
 
 export type Nav = NativeStackNavigationProp<RootStack>;
@@ -69,6 +71,7 @@ export function RootNavigator() {
       <Stack.Screen name="Privacy" component={PrivacyScreen} options={{ title: '데이터·권한' }} />
       <Stack.Screen name="Connections" component={ConnectionsScreen} options={{ title: '계정 연결' }} />
       <Stack.Screen name="Simulator" component={SimulatorScreen} options={{ title: '결제 시뮬레이터' }} />
+      <Stack.Screen name="Account" component={AccountScreen} options={{ title: '내 계정' }} />
     </Stack.Navigator>
   );
 }

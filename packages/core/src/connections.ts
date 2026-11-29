@@ -206,6 +206,16 @@ export class ConnectionRegistry {
     return [...this.connections.values()];
   }
 
+  /** 기기 저장용: 연결 기록(비밀값 없음, 보안 저장소 참조만)을 되살린다. */
+  restore(list: ServiceConnection[]): void {
+    for (const c of list) {
+      if (findSecretFields(c).length) throw new ConnectionPolicyError('연결 기록에 비밀값이 들어 있으면 복원하지 않습니다');
+      this.connections.set(c.connectionId, { ...c });
+      const n = Number(c.connectionId.replace(/\D/g, ''));
+      if (n > this.seq) this.seq = n;
+    }
+  }
+
   /**
    * 계정 연결. 더 안전한 방식이 있는데 비밀번호로 연결하려 하면 거부한다.
    */

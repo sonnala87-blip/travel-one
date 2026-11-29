@@ -1,0 +1,116 @@
+/**
+ * PostgreSQL 스키마 (설계 문서 3절 ERD의 1단계 부분).
+ *
+ * 여행 원장은 trip.state(JSONB)에 통째로 저장해 그대로 복원하고, 조회·보고용으로 거래를
+ * transaction 테이블에 펼쳐 둔다 (3.2 필드). 금액은 BIGINT 최소 단위, 환율은 NUMERIC(18,8).
+ * 비밀번호·카드사 토큰 같은 계정 연결 비밀값 컬럼은 일부러 두지 않는다.
+ */
+export const MIGRATIONS: Array<{ version: number; name: string; sql: string }> = [
+  {
+    version: 1,
+    name: 'init',
+    sql: `
+CREATE TABLE app_user (
+  id            TEXT PRIMARY KEY,
+  email         TEXT NOT NULL UNIQUE,
+  name          TEXT NOT NULL,
+  password_hash TEXT NOT NULL,
+  created_at    TIMESTAMPTZ NOT NULL
+);
+
+-- 소셜 로그인(카카오·애플·구글 등) 연결. 1단계 다음 작업에서 사용.
+CREATE TABLE auth_identity (
+  provider   TEXT NOT NULL,
+  subject    TEXT NOT NULL,
+  user_id    TEXT NOT NULL REFERENCES app_user(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL,
+  PRIMARY KEY (provider, subject)
+);
+
+CREATE TABLE auth_session (
+  id           TEXT PRIMARY KEY,
+  user_id      TEXT NOT NULL REFERENCES app_user(id) ON DELETE CASCADE,
+  refresh_hash TEXT NOT NULL UNIQUE,
+  created_at   TIMESTAMPTZ NOT NULL,
+  expires_at   TIMESTAMPTZ NOT NULL,
+  revoked_at   TIMESTAMPTZ,
+  replaced_by  TEXT
+);
+CREATE INDEX auth_session_user ON auth_session(user_id);
+
+CREATE TABLE trip (
+  id            TEXT PRIMARY KEY,
+  name          TEXT NOT NULL,
+  base_currency CHAR(3) NOT NULL,
+  start_date    DATE NOT NULL,
+  version       INTEGER NOT NULL,
+  state         JSONB NOT NULL,
+  updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE trip_member (
+  trip_id TEXT NOT NULL REFERENCES trip(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL,
+  name    TEXT NOT NULL,
+  PRIMARY KEY (trip_id, user_id)
+);
+CREATE INDEX trip_member_user ON trip_member(user_id);
+
+CREATE TABLE "transaction" (
+  transaction_id          TEXT PRIMARY KEY,
+  trip_id                 TEXT NOT NULL REFERENCES trip(id) ON DELETE CASCADE,
+  user_id                 TEXT NOT NULL,
+  payment_source          TEXT NOT NULL,
+  external_transaction_id TEXT,
+  merchant_name           TEXT NOT NULL,
+  transaction_date        TIMESTAMPTZ NOT NULL,
+  original_currency       CHAR(3) NOT NULL,
+  original_amount         BIGINT NOT NULL,
+  exchange_rate           NUMERIC(18,8),
+  estimated_base_amount   BIGINT NOT NULL,
+  confirmed_base_amount   BIGINT,
+  transaction_fee         BIGINT NOT NULL DEFAULT 0,
+  payment_method          TEXT NOT NULL,
+  masked_card_identifier  VARCHAR(8),
+  payment_status          TEXT NOT NULL,
+  transaction_type        TEXT NOT NULL,
+  shared_expense_flag     BOOLEAN NOT NULL,
+  budget_inclusion_flag   BOOLEAN NOT NULL,
+  deleted_at              TIMESTAMPTZ,
+  version                 INTEGER NOT NULL,
+  doc                     JSONB NOT NULL
+);
+CREATE INDEX transaction_trip_date ON "transaction"(trip_id, transaction_date);
+CREATE INDEX transaction_trip_ext ON "transaction"(trip_id, external_transaction_id);
+
+CREATE TABLE user_settings (
+  user_id            TEXT PRIMARY KEY,
+  consents           JSONB NOT NULL,
+  raw_retention_days INTEGER NOT NULL
+);
+
+-- 계정 연결 메타데이터만. 비밀번호·토큰 컬럼 없음.
+CREATE TABLE service_connection (
+  connection_id     TEXT PRIMARY KEY,
+  user_id           TEXT NOT NULL,
+  connector_id      TEXT NOT NULL,
+  auth_method       TEXT NOT NULL,
+  account_label     TEXT NOT NULL,
+  status            TEXT NOT NULL,
+  scopes            JSONB NOT NULL,
+  connected_at      TIMESTAMPTZ NOT NULL,
+  expires_at        TIMESTAMPTZ,
+  has_device_secret BOOLEAN NOT NULL,
+  financial         BOOLEAN NOT NULL DEFAULT false
+);
+CREATE INDEX service_connection_user ON service_connection(user_id);
+
+CREATE TABLE idempotency_key (
+  key        TEXT PRIMARY KEY,
+  status     INTEGER NOT NULL,
+  body       JSONB,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+`,
+  },
+];

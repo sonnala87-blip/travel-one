@@ -68,6 +68,46 @@ Travel One은 각 사이트·서비스로 가는 연결의 편의만 제공한�
 
 서버(`/api/v1/connectors`, `/api/v1/me/connections`)는 연결 메타데이터만 저장하고, 요청에 비밀번호·토큰 필드가 있으면 400으로 거부한다. 커넥터 목록은 지금 예시(`example.com`)뿐이며, 실제 제휴 사이트는 정보가 확정되면 추가한다.
 
+## 데이터 저장·로그인
+
+**서버 저장** (`apps/server/src/store.ts`, `pgStore.ts`, `migrations.ts`)
+
+- 서버는 요청을 메모리의 원장으로 처리하고, 쓰기 요청이 성공하면 **응답을 보내기 전에** 바뀐 여행·사용자 설정·멱등성 기록을 한 트랜잭션으로 저장한다. 저장에 실패하면 메모리를 저장소 상태로 되돌리고 503을 돌려준다. 응답한 변경이 사라지지 않는다.
+- 시작할 때 저장소에서 전부 되살린다. 재시작 뒤에도 중복 판정 지문, 순서 뒤바뀐 취소 신호, 거래 id 순번, 변경 피드, 멱등성 응답이 이어진다 (`TripLedger.exportState()/fromState()`).
+- 여행 원장은 `trip.state`(JSONB)에 통째로 저장하고, 조회·보고용으로 거래를 `transaction` 테이블(설계 3.2 필드)에 펼쳐 둔다. 멤버는 `trip_member`.
+- 여러 서버 인스턴스를 대비해 `trip.version`으로 낙관적 잠금을 건다. 다른 인스턴스가 먼저 저장했으면 409 `store_conflict`로 알리고 최신 상태를 다시 읽는다. 지금은 단일 인스턴스 운영을 전제로 하고, 여러 대로 늘릴 때는 여행 단위로 요청을 한 인스턴스에 몰거나 매 요청 DB에서 읽도록 바꾼다.
+- 저장소 선택 (`src/main.ts`): `DATABASE_URL`이 있으면 PostgreSQL. 없으면 개발용 내장 PostgreSQL(PGlite)을 `./.data/pg`에 저장한다. 운영 모드(`NODE_ENV=production`)에서는 `DATABASE_URL`이 필수다.
+- 비밀번호·카드사 토큰 같은 계정 연결 비밀값 컬럼은 없다 (테스트로 확인).
+- 처리 중 작업(`/jobs`)은 아직 메모리에만 있다.
+
+**로그인** (`apps/server/src/auth.ts`)
+
+| 요청 | 설명 |
+| --- | --- |
+| `POST /api/v1/auth/signup` | `{email, password, name}` → 201 `{accessToken, refreshToken, expiresIn, user}` |
+| `POST /api/v1/auth/login` | `{email, password}` → 토큰 |
+| `POST /api/v1/auth/refresh` | `{refreshToken}` → 새 토큰 (이전 리프레시 토큰은 폐기) |
+| `POST /api/v1/auth/logout` | `{refreshToken}` → 204 |
+| `GET /api/v1/me` | 내 정보와 내 여행 목록 |
+| `POST /api/v1/me/logout-all` | 모든 기기에서 로그아웃 |
+
+- 비밀번호는 scrypt 해시만 저장한다. 8자 이상이어야 한다.
+- 액세스 토큰은 HMAC 서명 JWT로 15분 유효하다. 서명 키는 `AUTH_SECRET`(32자 이상)이고 운영에서는 필수다. 개발 모드에서 `AUTH_SECRET`이 없으면 실행할 때마다 임시 키를 만든다. 그래서 서버를 다시 켜면 액세스 토큰은 무효가 되고, 리프레시로 다시 받는다.
+- 리프레시 토큰은 30일 유효하고 DB에는 SHA-256 해시만 저장한다. 쓸 때마다 새 토큰으로 바꾸고, 이미 바꾼 토큰이 다시 오면 탈취로 보고 그 사용자의 모든 세션을 끊는다.
+- 로그인에 5번 실패하면 15분 동안 잠근다. 잠금 기록은 서버 메모리에 있다. 없는 이메일과 틀린 비밀번호에는 같은 답을 준다.
+- 로그인 요청은 토큰을 돌려주므로 Idempotency-Key를 받지 않고, 응답도 저장하지 않는다.
+- 개발용 `dev-<userId>` 토큰은 개발 모드에서만 받는다.
+- 웹 미리보기용 CORS: `CORS_ORIGINS`(쉼표 구분). 개발 모드 기본값은 localhost다.
+- 소셜 로그인(카카오·애플·구글)용 `auth_identity` 테이블은 만들어 두었고, 연결은 다음 작업이다.
+
+**앱** (`apps/mobile/src/persist.ts`, `api.ts`)
+
+- 결제 원장과 계정 연결 기록은 바뀔 때마다 기기에 저장한다 (AsyncStorage). 앱을 다시 켜면 그대로 되살린다. 비밀값은 여기 없다.
+- 리프레시 토큰은 휴대폰 보안 저장소에만 두고, 액세스 토큰은 메모리에만 둔다. 앱을 켜면 저장된 로그인으로 자동 로그인한다. 오프라인이면 기기 데이터로 계속 쓴다.
+- 로그인 화면에서 "로그인 없이 둘러보기"를 고를 수 있다. 내 계정 화면에서 로그아웃과 모든 기기 로그아웃을 할 수 있다.
+- 서버 주소는 `EXPO_PUBLIC_API_URL`이고 기본값은 `http://localhost:3000/api/v1`이다.
+- 기기 여행 데이터 ↔ 서버 여행 동기화(SyncQueue 연결)는 다음 작업이다.
+
 ## 앱 화면 (apps/mobile)
 
 | 화면 | 파일 |
@@ -98,12 +138,13 @@ Travel One은 각 사이트·서비스로 가는 연결의 편의만 제공한�
 - 실제 제휴 사이트 커넥터, OAuth 콜백 처리와 토큰 갱신, 연결된 계정으로 예약 자동 불러오기.
 - 서버가 사용자 대신 사이트에 접속해야 하는 기능(백그라운드 동기화)이 필요해지면 서버 쪽 토큰 보관(KMS 암호화) 여부를 따로 결정.
 
-- 저장소는 메모리. PostgreSQL·Redis, 저장 데이터 암호화는 1단계.
-- 인증은 개발용 `Bearer dev-<userId>` 토큰. OAuth 2.0은 1단계.
+- 저장: PostgreSQL 연결됨. Redis(로그인 잠금·멱등성 캐시 공유), DB 저장 데이터 암호화, 백업 정책은 남음.
+- 로그인: 이메일 로그인 연결됨. 소셜 로그인(카카오·애플·구글), 비밀번호 재설정 메일, 이메일 인증은 남음.
+- 앱 ↔ 서버 여행 동기화, 동행자 초대(이메일로 여행에 추가).
 - 동행자 동기화는 변경 피드(`GET /trips/{id}/changes?since=`) 폴링. WebSocket/푸시는 1단계.
 - PDF 내보내기는 인쇄용 HTML을 돌려준다 (`x-pdf-pending: true`). PDF 렌더러와 명세서 PDF 가져오기는 1단계.
 - 잘못된 자동 병합 분리(`POST /transactions/{id}/split`) 미구현.
 - 지갑 잔액 맞추기 경로는 지갑 id가 여행 안에서만 유일해서 `/trips/{tripId}/wallets/{walletId}/adjust`로 바꿨다.
 - 실제 OS 수집 모듈(Kotlin NotificationListenerService, Swift Share Extension). 앱 화면은 들어갔고 수집 모듈만 남음.
-- 앱: 영수증 촬영(OCR), 일자별 예산 달력, 기기 로컬 암호화 저장, 서버 동기화 연결.
+- 앱: 영수증 촬영(OCR), 일자별 예산 달력, 기기 저장 앱 자체 암호화(키는 보안 저장소).
 - v0.1·v0.2 요구사항 통합 (문서 대기 중).

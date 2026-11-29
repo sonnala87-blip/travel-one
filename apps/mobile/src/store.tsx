@@ -21,6 +21,7 @@ import {
   type ParsedBookingEmail,
 } from '@travel-one/core';
 import { AuthClient, type User } from './api';
+import { pruneReceiptPhotos } from './receiptPhoto';
 import { useTripSync, type SyncState, type TripEntry } from './tripSync';
 import { clearDeviceState, loadDeviceState, saveDeviceState } from './persist';
 import { AppState as RNAppState } from 'react-native';
@@ -163,11 +164,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     (async () => {
       const s = await loadDeviceState();
       if (alive && s) {
+        let skipped = 0;
         for (const [id, t] of Object.entries(s.trips)) {
           try {
             ledgers.current.set(id, { ledger: restoreLedger(t.ledger, !!t.sample), sample: !!t.sample, remote: t.remote });
           } catch {
             /* 형식이 맞지 않는 여행은 건너뜀 */
+            skipped++;
           }
         }
         try {
@@ -179,6 +182,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           /* 연결 기록 형식이 맞지 않으면 비워 둠 */
         }
         setActiveId(s.activeTripId && ledgers.current.has(s.activeTripId) ? s.activeTripId : ([...ledgers.current.keys()][0] ?? null));
+        // 결제 기록을 지웠거나 권한을 끈 뒤 남은 영수증 사진 정리
+        const refs = new Set<string>();
+        for (const e of ledgers.current.values()) {
+          for (const g of e.ledger.storedSignals()) if (g.rawRef) refs.add(g.rawRef);
+          for (const t of e.ledger.list({ includeDeleted: true })) if (t.originalDataReference) refs.add(t.originalDataReference);
+        }
+        // 되살리지 못한 여행이 있으면 그 여행 사진일 수 있으니 지우지 않는다
+        if (!skipped) pruneReceiptPhotos(refs).catch(() => {});
         setTripsVersion((v) => v + 1);
         setSavedAt(s.savedAt);
       }

@@ -6,6 +6,7 @@ import { useApp } from '../store';
 import { won } from '../format';
 import { Banner, Button, Card, Field, H, Row, Screen, Sub, s } from '../ui/kit';
 import { C } from '../ui/theme';
+import { DailyCalendar } from './DailyCalendar';
 
 const num = (v: string) => Number(v.replace(/[^\d]/g, '')) || 0;
 const str = (n: number) => (n ? String(n) : '');
@@ -67,6 +68,7 @@ export function BudgetScreen() {
       </Card>
       {over ? <Banner text={`카테고리 합계가 전체 예산보다 ${won(catSum - t)} 많아요. 줄여야 저장할 수 있어요`} /> : null}
       <Button title="저장" onPress={save} disabled={over || !t} testID="save-budget" />
+      <DailyCalendar />
     </Screen>
   );
 }

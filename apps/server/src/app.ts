@@ -695,6 +695,19 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
     s.ledger.mergeManually(t.transactionId, duplicateId, uid(req));
   });
 
+  // 잘못 합쳐진 결제 나누기: 나눌 수 있는 조각 보기 → 하나 떼기
+  app.get('/api/v1/transactions/:txId/merged-parts', async (req) => {
+    const { s, t } = txFor(req, (req.params as { txId: string }).txId);
+    return { items: s.ledger.mergedParts(t.transactionId) };
+  });
+  app.post('/api/v1/transactions/:txId/split', async (req, reply) => {
+    const { s, t } = txFor(req, (req.params as { txId: string }).txId);
+    const signalId = String((req.body as { signalId?: string } | undefined)?.signalId ?? '');
+    if (!s.ledger.mergedParts(t.transactionId).some((p) => p.signalId === signalId)) throw new HttpError(400, 'not_splittable', '나눌 수 있는 결제가 아닙니다');
+    const out = s.ledger.splitMerged(t.transactionId, signalId, { actorId: uid(req) });
+    return reply.code(201).send({ original: withPersonal(s.ledger, t, uid(req)), split: withPersonal(s.ledger, out, uid(req)) });
+  });
+
   app.get('/api/v1/transactions/:txId/revisions', async (req) => {
     const { t } = txFor(req, (req.params as { txId: string }).txId);
     return { items: t.revisions };

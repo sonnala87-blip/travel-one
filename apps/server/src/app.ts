@@ -1,10 +1,11 @@
 /**
  * Travel One REST API v1 (설계 문서 4절).
  *
- * - 기본 경로 /api/v1, Bearer 토큰 인증 (개발용 토큰 → 사용자 매핑, 운영은 OAuth 2.0으로 교체).
+ * - 기본 경로 /api/v1, Bearer 토큰 인증 (이메일 로그인으로 받은 액세스 토큰. 개발 모드에서는 dev-<userId>도 허용).
  * - 쓰기 요청은 Idempotency-Key 필수, 수정·삭제는 If-Match: <version>.
  * - 금액은 최소 단위 정수.
- * - 저장소는 1단계 전까지 메모리 (PostgreSQL 이전 예정). 서버는 동행자 공동 경비의 원본이다.
+ * - 저장: 요청은 메모리의 원장으로 처리하고, 쓰기가 성공하면 응답 전에 Store(PostgreSQL)에 한 트랜잭션으로 저장한다.
+ *   서버를 다시 켜면 Store에서 전부 되살린다. 서버는 동행자 공동 경비의 원본이다.
  */
 
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
@@ -48,6 +49,9 @@ import {
   type TripBudget,
   type UserOverride,
 } from '@travel-one/core';
+import { randomBytes } from 'node:crypto';
+import { AuthError, AuthService } from './auth.js';
+import { MemoryStore, StoreConflictError, type ConnectionRecord, type PersistedTrip, type Store, type UserSettings } from './store.js';
 
 export interface AppOptions {
   /** 토큰 → userId. 없으면 'dev-<userId>' 형식의 개발용 토큰을 받는다. */
@@ -57,6 +61,14 @@ export interface AppOptions {
   logger?: boolean;
   /** 연결 가능한 사이트·서비스 목록 (기본: 예시 커넥터). */
   connectors?: ServiceConnector[];
+  /** 저장소 (기본: 메모리). 운영은 PostgresStore. */
+  store?: Store;
+  /** 액세스 토큰 서명 키. 없으면 AUTH_SECRET 환경 변수, 개발 모드에서는 실행마다 임시 키. */
+  authSecret?: string;
+  /** dev-<userId> 개발용 토큰 허용 (기본: NODE_ENV가 production이 아니면 허용). */
+  allowDevTokens?: boolean;
+  /** 웹 미리보기에서 부를 수 있는 출처 (기본: CORS_ORIGINS 환경 변수, 개발 모드는 localhost). 휴대폰 앱은 CORS와 무관. */
+  corsOrigins?: string[];
 }
 
 interface TripState {
@@ -66,6 +78,11 @@ interface TripState {
   /** 변경 피드: seq → 거래 id (동행자 동기화). */
   changes: Array<{ seq: number; transactionId: string }>;
   paidTransfers: Array<{ from: string; to: string; amount: number; at: string; by: string }>;
+  changeSeq: number;
+  /** 저장소에 저장된 version (낙관적 잠금). 0 = 아직 저장 안 됨. */
+  storedVersion: number;
+  /** 마지막으로 저장한 거래 id (삭제된 거래를 DB에서도 지우기 위해). */
+  storedTxIds: Set<string>;
 }
 
 interface Job {
@@ -89,6 +106,11 @@ const DEFAULT_CONSENTS: ConsentSettings = { notification: true, sms: false, in_a
 
 export function buildApp(opts: AppOptions = {}): FastifyInstance {
   const app = Fastify({ logger: opts.logger ?? false });
+  const production = process.env.NODE_ENV === 'production';
+  const store = opts.store ?? new MemoryStore();
+  const allowDev = opts.allowDevTokens ?? !production;
+  const secret = opts.authSecret ?? process.env.AUTH_SECRET ?? (production ? '' : randomBytes(32).toString('hex'));
+  if (!secret) throw new Error('운영 모드에서는 AUTH_SECRET 환경 변수가 필요합니다');
   const fx = opts.fx ?? new StaticFxRates({ 'JPY/KRW': 9.0, 'USD/KRW': 1380, 'EUR/KRW': 1500 });
   const now = opts.now ?? (() => new Date().toISOString());
   const trips = new Map<string, TripState>();
@@ -106,6 +128,7 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
   const forecastEngine = new BudgetForecastEngine();
   let tripSeq = 0;
   let jobSeq = 0;
+  const auth = new AuthService(store, { secret, now });
 
   // ───────── 인증·멱등성 ─────────
   const userOf = (req: FastifyRequest): string => {
@@ -113,13 +136,11 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
     const m = h.match(/^Bearer\s+(.+)$/i);
     if (!m) throw new HttpError(401, 'unauthorized', 'Bearer 토큰이 필요합니다');
     const token = m[1].trim();
-    if (opts.tokens) {
-      const u = opts.tokens[token];
-      if (!u) throw new HttpError(401, 'unauthorized', '유효하지 않은 토큰');
-      return u;
-    }
-    if (!token.startsWith('dev-')) throw new HttpError(401, 'unauthorized', '개발 모드 토큰은 dev-<userId> 형식입니다');
-    return token.slice(4);
+    if (opts.tokens?.[token]) return opts.tokens[token];
+    const fromLogin = auth.verifyAccess(token);
+    if (fromLogin) return fromLogin;
+    if (allowDev && !opts.tokens && token.startsWith('dev-') && token.length > 4) return token.slice(4);
+    throw new HttpError(401, 'unauthorized', '유효하지 않거나 만료된 토큰입니다. 다시 로그인하세요');
   };
 
   const consentOf = (u: string): ConsentSettings => {
@@ -128,39 +149,115 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
     return c;
   };
 
-  app.addHook('onRequest', async (req) => {
-    (req as FastifyRequest & { userId: string }).userId = userOf(req);
+  // ───────── CORS (웹 미리보기용, 허용한 출처만) ─────────
+  const corsOrigins = new Set(opts.corsOrigins ?? (process.env.CORS_ORIGINS ? process.env.CORS_ORIGINS.split(',').map((s) => s.trim()) : production ? [] : ['http://localhost:8081', 'http://localhost:8089', 'http://localhost:19006']));
+  app.addHook('onRequest', async (req, reply) => {
+    const origin = req.headers.origin;
+    if (!origin || !corsOrigins.has(origin)) return;
+    reply.header('Access-Control-Allow-Origin', origin);
+    reply.header('Vary', 'Origin');
+    reply.header('Access-Control-Expose-Headers', 'ETag, Idempotent-Replay');
+    if (req.method === 'OPTIONS') {
+      reply.header('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE');
+      reply.header('Access-Control-Allow-Headers', 'Authorization, Content-Type, Idempotency-Key, If-Match');
+      reply.header('Access-Control-Max-Age', '600');
+      return reply.code(204).send();
+    }
+  });
+
+  // ───────── 저장소에서 되살리기 ─────────
+  const ready = (async () => {
+    await store.init();
+    const loaded = await store.load();
+    for (const t of loaded.trips) restoreTrip(t.tripId, t.data, t.version);
+    for (const s of loaded.settings) restoreSettings(s);
+  })();
+  // 시작 실패(DB 연결 등)는 첫 요청에서 드러나게 한다
+  ready.catch(() => {});
+  app.addHook('onReady', async () => {
+    await ready;
+  });
+  app.addHook('onClose', async () => {
+    await store.close();
+  });
+
+  const isAuthRoute = (req: FastifyRequest) => req.url.startsWith('/api/v1/auth/');
+
+  app.addHook('onRequest', async (req, reply) => {
+    if (reply.sent) return;
+    await ready;
+    const r = req as Req;
+    r.dirtyTrips = new Set();
+    r.dirtyUsers = new Set();
+    if (isAuthRoute(req)) return;
+    r.userId = userOf(req);
   });
 
   const WRITE = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
   app.addHook('preHandler', async (req, reply) => {
-    if (!WRITE.has(req.method)) return;
+    // 로그인 요청은 토큰을 돌려주므로 응답을 멱등성 저장소에 남기지 않는다
+    if (!WRITE.has(req.method) || isAuthRoute(req)) return;
     const key = req.headers['idempotency-key'];
     if (!key || Array.isArray(key)) throw new HttpError(400, 'idempotency_key_required', '쓰기 요청에는 Idempotency-Key 헤더가 필요합니다');
     const k = `${uid(req)}:${req.method}:${req.url}:${key}`;
-    const prev = idem.get(k);
+    const prev = idem.get(k) ?? (await store.getIdempotency(k));
     if (prev) {
       reply.header('Idempotent-Replay', 'true');
       return reply.code(prev.status).send(prev.body);
     }
-    (req as FastifyRequest & { idemKey: string }).idemKey = k;
+    (req as Req).idemKey = k;
   });
+  // 쓰기가 성공하면 응답을 보내기 전에 바뀐 여행·설정·멱등성 기록을 한 트랜잭션으로 저장한다.
   app.addHook('onSend', async (req, reply, payload) => {
-    const k = (req as FastifyRequest & { idemKey?: string }).idemKey;
-    if (k && reply.statusCode < 500 && !idem.has(k)) {
+    const r = req as Req;
+    if (!WRITE.has(req.method) || isAuthRoute(req) || reply.statusCode >= 500 || reply.getHeader('Idempotent-Replay')) return payload;
+    const k = r.idemKey;
+    let idemRec: { status: number; body: unknown } | undefined;
+    if (k) {
       let body: unknown = payload;
       try {
         body = typeof payload === 'string' && String(reply.getHeader('content-type') ?? '').includes('json') ? JSON.parse(payload) : payload;
       } catch {
         /* keep raw */
       }
-      idem.set(k, { status: reply.statusCode, body });
+      idemRec = { status: reply.statusCode, body: typeof body === 'string' || typeof body === 'object' ? body : null };
     }
-    return payload;
+    const dirty = [...r.dirtyTrips].filter((id) => trips.has(id));
+    const batchTrips = dirty.map((id) => {
+      const s = trips.get(id)!;
+      const data = persistTrip(s);
+      const ids = new Set(data.ledger.transactions.map((x) => x.transactionId));
+      return { tripId: id, data, expectedVersion: s.storedVersion, removedTransactionIds: [...s.storedTxIds].filter((x) => !ids.has(x)), ids };
+    });
+    const settings = [...r.dirtyUsers].map(settingsOf);
+    try {
+      const versions = await store.commit({
+        trips: batchTrips.map(({ ids: _ids, ...rest }) => rest),
+        settings,
+        idempotency: k && idemRec ? { key: k, ...idemRec } : undefined,
+      });
+      for (const b of batchTrips) {
+        const s = trips.get(b.tripId)!;
+        s.storedVersion = versions[b.tripId];
+        s.storedTxIds = b.ids;
+      }
+      if (k && idemRec) idem.set(k, idemRec);
+      return payload;
+    } catch (e) {
+      // 저장 실패: 메모리를 저장소 상태로 되돌리고 실패를 알린다 (응답한 변경이 사라지는 일이 없게)
+      req.log.error(e);
+      await rollback(dirty, [...r.dirtyUsers]);
+      const conflict = e instanceof StoreConflictError;
+      reply.code(conflict ? 409 : 503);
+      reply.header('content-type', 'application/json; charset=utf-8');
+      reply.removeHeader('etag');
+      return JSON.stringify({ error: conflict ? 'store_conflict' : 'store_unavailable', message: conflict ? (e as Error).message + ' 다시 시도하세요' : '저장하지 못했습니다. 잠시 뒤 다시 시도하세요' });
+    }
   });
 
   app.setErrorHandler((err, _req, reply) => {
     if (err instanceof HttpError) return reply.code(err.status).send({ error: err.code, message: err.message, ...err.extra });
+    if (err instanceof AuthError) return reply.code(err.status).send({ error: err.code, message: err.message });
     if (err instanceof VersionConflictError) {
       const tripId = txIndex.get(err.transactionId);
       const t = tripId ? trips.get(tripId)?.ledger.find(err.transactionId) : undefined;
@@ -174,14 +271,95 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
   });
 
   // ───────── 도우미 ─────────
-  const uid = (req: FastifyRequest) => (req as FastifyRequest & { userId: string }).userId;
+  const uid = (req: FastifyRequest) => (req as Req).userId;
 
   const tripFor = (req: FastifyRequest, tripId: string): TripState => {
     const s = trips.get(tripId);
     if (!s) throw new HttpError(404, 'not_found', `여행 없음: ${tripId}`);
     if (!s.ledger.trip.members.some((m) => m.id === uid(req))) throw new HttpError(403, 'forbidden', '이 여행의 멤버가 아닙니다');
+    if (WRITE.has(req.method)) (req as Req).dirtyTrips.add(tripId);
     return s;
   };
+
+  /** 사용자 설정(권한·보존 기간·계정 연결)을 바꾼 요청 표시. */
+  const touchUser = (req: FastifyRequest, u = uid(req)) => (req as Req).dirtyUsers.add(u);
+
+  // ───────── 저장 형식 ↔ 메모리 ─────────
+  function makeState(tripId: string, ledger: TripLedger, p?: Partial<PersistedTrip>, storedVersion = 0): TripState {
+    const state: TripState = {
+      ledger,
+      replanner: new ItineraryReplanner(forecastEngine),
+      proposals: new Map((p?.proposals ?? []).map((x) => [x.id, { proposal: x.proposal, status: x.status }])),
+      changes: p?.changes ?? [],
+      paidTransfers: p?.paidTransfers ?? [],
+      changeSeq: p?.changeSeq ?? 0,
+      storedVersion,
+      storedTxIds: new Set(storedVersion ? ledger.list({ includeDeleted: true }).map((t) => t.transactionId) : []),
+    };
+    ledger.subscribe((e) => {
+      if (e.transactionId) {
+        txIndex.set(e.transactionId, tripId);
+        state.changes.push({ seq: ++state.changeSeq, transactionId: e.transactionId });
+      }
+    });
+    trips.set(tripId, state);
+    for (const t of ledger.list({ includeDeleted: true })) txIndex.set(t.transactionId, tripId);
+    const n = Number(/^trip-(\d+)$/.exec(tripId)?.[1] ?? 0);
+    if (n > tripSeq) tripSeq = n;
+    return state;
+  }
+
+  function persistTrip(s: TripState): PersistedTrip {
+    return {
+      ledger: s.ledger.exportState(),
+      changeSeq: s.changeSeq,
+      changes: s.changes,
+      paidTransfers: s.paidTransfers,
+      proposals: [...s.proposals].map(([id, v]) => ({ id, proposal: v.proposal, status: v.status })),
+    };
+  }
+
+  function restoreTrip(tripId: string, data: PersistedTrip, version: number) {
+    for (const [txId, tid] of txIndex) if (tid === tripId) txIndex.delete(txId);
+    makeState(tripId, TripLedger.fromState(data.ledger, { fx, now }), structuredClone(data), version);
+  }
+
+  function settingsOf(u: string): UserSettings {
+    return { userId: u, consents: { ...consentOf(u) }, rawRetentionDays: retention.get(u) ?? 90, connections: [...connections.values()].filter((c) => c.userId === u) as ConnectionRecord[] };
+  }
+
+  function restoreSettings(s: UserSettings) {
+    consents.set(s.userId, { ...DEFAULT_CONSENTS, ...s.consents });
+    retention.set(s.userId, s.rawRetentionDays);
+    for (const [id, c] of connections) if (c.userId === s.userId) connections.delete(id);
+    for (const c of s.connections) {
+      connections.set(c.connectionId, c);
+      const n = Number(/^conn-(\d+)$/.exec(c.connectionId)?.[1] ?? 0);
+      if (n > connSeq) connSeq = n;
+    }
+  }
+
+  async function rollback(tripIds: string[], users: string[]) {
+    const loaded = await store.load().catch(() => null);
+    if (!loaded) return;
+    for (const id of tripIds) {
+      const t = loaded.trips.find((x) => x.tripId === id);
+      if (t) restoreTrip(id, t.data, t.version);
+      else {
+        trips.delete(id);
+        for (const [txId, tid] of txIndex) if (tid === id) txIndex.delete(txId);
+      }
+    }
+    for (const u of users) {
+      const s = loaded.settings.find((x) => x.userId === u);
+      if (s) restoreSettings(s);
+      else {
+        consents.delete(u);
+        retention.delete(u);
+        for (const [id, c] of connections) if (c.userId === u) connections.delete(id);
+      }
+    }
+  }
 
   const visible = (l: TripLedger, t: Transaction, u: string) => t.userId === u || l.isShared(t);
 
@@ -261,15 +439,8 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
       now,
       idPrefix: `${tripId}-tx`,
     });
-    const state: TripState = { ledger, replanner: new ItineraryReplanner(forecastEngine), proposals: new Map(), changes: [], paidTransfers: [] };
-    let seq = 0;
-    ledger.subscribe((e) => {
-      if (e.transactionId) {
-        txIndex.set(e.transactionId, tripId);
-        state.changes.push({ seq: ++seq, transactionId: e.transactionId });
-      }
-    });
-    trips.set(tripId, state);
+    makeState(tripId, ledger);
+    (req as Req).dirtyTrips.add(tripId);
     return reply.code(201).send({ trip, budget: ledger.budget });
   });
 
@@ -686,6 +857,7 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
       financial: c.kind === 'card_issuer' || c.kind === 'bank',
     };
     connections.set(conn.connectionId, conn);
+    touchUser(req);
     return reply.code(201).send(conn);
   });
 
@@ -694,6 +866,7 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
     const c = connections.get(id);
     if (!c || c.userId !== uid(req)) throw new HttpError(404, 'not_found', '연결 없음');
     connections.delete(id);
+    touchUser(req);
     return { connectionId: id, disconnected: true, note: '기기 보안 저장소의 비밀값은 앱이 함께 삭제합니다' };
   });
 
@@ -701,28 +874,34 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
 
   app.put('/api/v1/me/consents', async (req) => {
     const u = uid(req);
+    touchUser(req);
     const { consents: c, rawRetentionDays } = req.body as { consents?: Partial<ConsentSettings>; rawRetentionDays?: number };
     const cur = consentOf(u);
     for (const [k, v] of Object.entries(c ?? {})) {
       if (!PAYMENT_SOURCES.includes(k as PaymentSource)) throw new HttpError(400, 'bad_request', `알 수 없는 출처: ${k}`);
-      if (v === false && cur[k as PaymentSource]) revoke(u, k as PaymentSource);
+      if (v === false && cur[k as PaymentSource]) revoke(req, u, k as PaymentSource);
       cur[k as PaymentSource] = !!v;
     }
     if (rawRetentionDays != null) retention.set(u, rawRetentionDays);
     return { consents: cur, rawRetentionDays: retention.get(u) ?? 90 };
   });
 
-  function revoke(u: string, source: PaymentSource): number {
+  function revoke(req: FastifyRequest, u: string, source: PaymentSource): number {
     consentOf(u)[source] = false;
+    touchUser(req, u);
     let n = 0;
-    for (const s of trips.values()) if (s.ledger.trip.members.some((m) => m.id === u)) n += s.ledger.purgeRaw(source, u);
+    for (const [id, s] of trips)
+      if (s.ledger.trip.members.some((m) => m.id === u)) {
+        n += s.ledger.purgeRaw(source, u);
+        (req as Req).dirtyTrips.add(id);
+      }
     return n;
   }
 
   app.delete('/api/v1/me/consents/:source', async (req) => {
     const { source } = req.params as { source: PaymentSource };
     if (!PAYMENT_SOURCES.includes(source)) throw new HttpError(400, 'bad_request', `알 수 없는 출처: ${source}`);
-    return { source, revoked: true, purgedRawSignals: revoke(uid(req), source) };
+    return { source, revoked: true, purgedRawSignals: revoke(req, uid(req), source) };
   });
 
   app.delete('/api/v1/trips/:tripId/payment-data', async (req) => {
@@ -736,5 +915,27 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
     return { deletedTransactions: before.length };
   });
 
+  // ───────── 로그인 ─────────
+  // 토큰은 응답 본문으로만 준다. 앱은 리프레시 토큰을 기기 보안 저장소(Keychain/Keystore)에 둔다.
+  app.post('/api/v1/auth/signup', async (req, reply) => reply.code(201).send(await auth.signup((req.body ?? {}) as Record<string, string>)));
+  app.post('/api/v1/auth/login', async (req) => auth.login((req.body ?? {}) as Record<string, string>));
+  app.post('/api/v1/auth/refresh', async (req) => auth.refresh((req.body as { refreshToken?: string } | undefined)?.refreshToken));
+  app.post('/api/v1/auth/logout', async (req, reply) => {
+    await auth.logout((req.body as { refreshToken?: string } | undefined)?.refreshToken);
+    return reply.code(204).send();
+  });
+
+  app.get('/api/v1/me', async (req) => {
+    const u = uid(req);
+    const user = await auth.user(u);
+    const myTrips = [...trips.values()].filter((s) => s.ledger.trip.members.some((m) => m.id === u)).map((s) => ({ tripId: s.ledger.trip.tripId, name: s.ledger.trip.name, startDate: s.ledger.trip.startDate, days: s.ledger.trip.days }));
+    return { user: user ?? { id: u, email: null, name: u, createdAt: null }, trips: myTrips, storage: store.kind };
+  });
+
+  /** 모든 기기에서 로그아웃 (리프레시 토큰 전부 폐기). */
+  app.post('/api/v1/me/logout-all', async (req) => ({ revokedSessions: await auth.logoutAll(uid(req)) }));
+
   return app;
 }
+
+type Req = FastifyRequest & { userId: string; idemKey?: string; dirtyTrips: Set<string>; dirtyUsers: Set<string> };

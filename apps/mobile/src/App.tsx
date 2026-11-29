@@ -1,10 +1,11 @@
 import React, { useEffect } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { NavigationContainer, DefaultTheme, createNavigationContainerRef } from '@react-navigation/native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { AppProvider, useApp } from './store';
 import { RootNavigator, type RootStack } from './navigation';
+import { LoginScreen } from './screens/LoginScreen';
 
 const navRef = createNavigationContainerRef<RootStack>();
 import { C } from './ui/theme';
@@ -47,15 +48,30 @@ function ToastView() {
   );
 }
 
+/** 저장된 데이터·로그인 확인 → 로그인 화면 또는 앱 */
+function Gate() {
+  const { hydrated, authChecked, user, guest } = useApp();
+  if (!hydrated || !authChecked)
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: C.bg }}>
+        <ActivityIndicator />
+      </View>
+    );
+  if (!user && !guest) return <LoginScreen />;
+  return (
+    <NavigationContainer ref={navRef} theme={theme}>
+      <RootNavigator />
+    </NavigationContainer>
+  );
+}
+
 const theme = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: C.bg, primary: C.ink } };
 
 export default function App() {
   return (
     <SafeAreaProvider>
       <AppProvider>
-        <NavigationContainer ref={navRef} theme={theme}>
-          <RootNavigator />
-        </NavigationContainer>
+        <Gate />
         <ToastView />
         <StatusBar style="dark" />
       </AppProvider>

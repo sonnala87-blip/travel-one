@@ -90,6 +90,29 @@ export interface LedgerOptions {
   idPrefix?: string;
 }
 
+export const LEDGER_STATE_VERSION = 1;
+
+/** TripLedger.exportState()의 형태. JSON으로 저장해도 그대로 복원된다. */
+export interface LedgerState {
+  schemaVersion: number;
+  trip: Trip;
+  budget: TripBudget;
+  userId: string;
+  itinerary: ItineraryItem[];
+  scheduledPayments: ScheduledPayment[];
+  privacy: PrivacySettings;
+  categoryRules: CategoryRule[];
+  idPrefix: string;
+  seq: number;
+  eventSeq: number;
+  todayOverride: number | null;
+  transactions: Transaction[];
+  signals: StoredSignal[];
+  seen: string[];
+  deferred: PaymentSignal[];
+  wallets: Wallet[];
+}
+
 export interface BudgetSummary {
   baseCurrency: string;
   total: number;
@@ -1111,6 +1134,62 @@ export class TripLedger {
       scheduledPayments: this.scheduledPayments,
       itinerary: this.itinerary,
     });
+  }
+
+  // ───────── 영구 저장 (기기 저장소·DB) ─────────
+
+  /**
+   * 원장 전체 상태를 JSON으로 내보낸다. 기기 저장소와 서버 DB가 이 형태를 그대로 저장하고,
+   * fromState()로 똑같이 되살린다 (중복 판정 지문, 순서 뒤바뀐 취소 신호, id 순번까지 포함).
+   */
+  exportState(): LedgerState {
+    return structuredClone({
+      schemaVersion: LEDGER_STATE_VERSION,
+      trip: this.trip,
+      budget: this.budget,
+      userId: this.userId,
+      itinerary: this.itinerary,
+      scheduledPayments: this.scheduledPayments,
+      privacy: this.privacy,
+      categoryRules: this.categoryRules,
+      idPrefix: this.idPrefix,
+      seq: this.seq,
+      eventSeq: this.eventSeq,
+      todayOverride: this.todayOverride,
+      transactions: [...this.txs.values()],
+      signals: this.signals,
+      seen: [...this.seen],
+      deferred: this.deferred,
+      wallets: this.wallets.list(),
+    });
+  }
+
+  /** exportState()로 저장한 상태에서 원장을 되살린다. 환율 제공자와 시계는 저장하지 않으므로 다시 넘긴다. */
+  static fromState(state: LedgerState, opts: { fx: FxRateProvider; now?: () => string }): TripLedger {
+    if (state.schemaVersion !== LEDGER_STATE_VERSION) throw new Error(`지원하지 않는 원장 저장 형식: ${state.schemaVersion}`);
+    const s = structuredClone(state);
+    const l = new TripLedger({
+      trip: s.trip,
+      budget: s.budget,
+      userId: s.userId,
+      fx: opts.fx,
+      itinerary: s.itinerary,
+      scheduledPayments: s.scheduledPayments,
+      privacy: s.privacy,
+      categoryRules: s.categoryRules,
+      now: opts.now,
+      idPrefix: s.idPrefix,
+    });
+    l.privacy = s.privacy;
+    l.seq = s.seq;
+    l.eventSeq = s.eventSeq;
+    l.todayOverride = s.todayOverride;
+    for (const t of s.transactions) l.txs.set(t.transactionId, t);
+    l.signals = s.signals;
+    l.seen = new Set(s.seen);
+    l.deferred = s.deferred;
+    for (const w of s.wallets) l.wallets.wallets.set(w.id, w);
+    return l;
   }
 
   /** 테스트·디버그 편의: 거래가 들어간 순서의 날짜 문자열. */

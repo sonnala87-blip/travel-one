@@ -13,4 +13,5 @@ export * from './forecast.js';
 export * from './replanner.js';
 export * from './export.js';
 export * from './sync.js';
+export * from './connections.js';
 export * from './fixtures.js';

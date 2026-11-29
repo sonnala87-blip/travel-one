@@ -25,6 +25,14 @@ import {
   toCSV,
   toExcelXml,
   toMinor,
+  refundGuide,
+  findSecretFields,
+  allowedAuthMethods,
+  preferredAuthMethod,
+  SAMPLE_CONNECTORS,
+  type ServiceConnector,
+  type ServiceConnection,
+  type AuthMethod,
   type ConsentSettings,
   type FxRateProvider,
   type IngestResult,
@@ -46,6 +54,8 @@ export interface AppOptions {
   fx?: FxRateProvider;
   now?: () => string;
   logger?: boolean;
+  /** 연결 가능한 사이트·서비스 목록 (기본: 예시 커넥터). */
+  connectors?: ServiceConnector[];
 }
 
 interface TripState {
@@ -86,6 +96,10 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
   const consents = new Map<string, ConsentSettings>();
   const retention = new Map<string, number>();
   const jobs = new Map<string, Job>();
+  const connectors = new Map((opts.connectors ?? SAMPLE_CONNECTORS).map((c) => [c.id, c] as const));
+  /** 서버는 연결 메타데이터만 저장한다. 비밀번호·토큰은 기기 보안 저장소에만 있다. */
+  const connections = new Map<string, Omit<ServiceConnection, 'secretRef'> & { hasDeviceSecret: boolean }>();
+  let connSeq = 0;
   const redactor = new PiiRedactor();
   const parser = new SignalParser();
   const forecastEngine = new BudgetForecastEngine();
@@ -383,12 +397,14 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
     return { items: t.revisions };
   });
 
-  app.post('/api/v1/transactions/:txId/refunds', async (req, reply) => {
+  /**
+   * 환불 안내. 앱은 환불을 신청·처리하지 않는다 (사용자 결정): 해당 사이트의 환불 페이지로 이동만 안내하고,
+   * 실제 환불은 카드사 알림·명세서 신호로 들어올 때 반영된다.
+   */
+  app.get('/api/v1/transactions/:txId/refund-guide', async (req) => {
     const { s, t } = txFor(req, (req.params as { txId: string }).txId);
-    const { amount } = req.body as { amount: number };
-    if (!Number.isInteger(amount) || amount <= 0) throw new HttpError(400, 'bad_request', 'amount는 양의 정수 (원 통화 최소 단위)');
-    const r = s.ledger.refund(t.transactionId, amount, uid(req));
-    return reply.code(201).send({ transaction: withPersonal(s.ledger, t, uid(req)), refund: r ? withPersonal(s.ledger, r, uid(req)) : null });
+    const mine = [...connections.values()].filter((c) => c.userId === uid(req));
+    return refundGuide(t, [...connectors.values()], mine, s.ledger.merchantOf(t));
   });
 
   app.put('/api/v1/transactions/:txId/splits', async (req, reply) => {
@@ -631,6 +647,52 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
     Object.defineProperty(proxy, 'userId', { value: u });
     return proxy;
   }
+
+  // ───────── 서비스 연결 (MCP 등록하듯 계정 연결, OAuth·토큰 우선) ─────────
+  app.get('/api/v1/connectors', async () => ({
+    items: [...connectors.values()].map((c) => {
+      const { oauth, ...rest } = c;
+      return { ...rest, oauth: oauth ? { authorizeUrl: oauth.authorizeUrl, clientId: oauth.clientId, scopes: oauth.scopes } : undefined, allowedAuthMethods: allowedAuthMethods(c), preferredAuthMethod: preferredAuthMethod(c) };
+    }),
+  }));
+
+  app.get('/api/v1/me/connections', async (req) => ({ items: [...connections.values()].filter((c) => c.userId === uid(req)) }));
+
+  /** 기기에서 연결을 마친 뒤 메타데이터만 등록. 비밀값이 들어 있으면 거부한다. */
+  app.post('/api/v1/me/connections', async (req, reply) => {
+    const u = uid(req);
+    const secret = findSecretFields(req.body);
+    if (secret.length) throw new HttpError(400, 'secret_not_allowed', `비밀번호·토큰은 서버로 보내지 않습니다 (기기 보안 저장소에 보관): ${secret.join(', ')}`);
+    const b = req.body as { connectorId: string; authMethod: AuthMethod; accountLabel: string; hasDeviceSecret?: boolean; scopes?: string[]; expiresAt?: string | null };
+    const c = connectors.get(b?.connectorId);
+    if (!c) throw new HttpError(404, 'not_found', `등록되지 않은 서비스: ${b?.connectorId}`);
+    const allowed = allowedAuthMethods(c);
+    if (!allowed.includes(b.authMethod)) throw new HttpError(422, 'auth_method_not_allowed', `${c.name}에서 허용하지 않는 방식: ${b.authMethod} (허용: ${allowed.join(', ')})`);
+    const best = preferredAuthMethod(c);
+    if (b.authMethod === 'password' && best !== 'password') throw new HttpError(422, 'safer_method_available', `${c.name}은 ${best} 로그인을 사용하세요`);
+    const conn = {
+      connectionId: `conn-${++connSeq}`,
+      userId: u,
+      connectorId: c.id,
+      authMethod: b.authMethod,
+      accountLabel: String(b.accountLabel ?? '').slice(0, 80),
+      status: 'connected' as const,
+      scopes: b.scopes ?? [],
+      connectedAt: now(),
+      expiresAt: b.expiresAt ?? null,
+      hasDeviceSecret: b.authMethod !== 'link_only' && b.hasDeviceSecret !== false,
+    };
+    connections.set(conn.connectionId, conn);
+    return reply.code(201).send(conn);
+  });
+
+  app.delete('/api/v1/me/connections/:id', async (req) => {
+    const { id } = req.params as { id: string };
+    const c = connections.get(id);
+    if (!c || c.userId !== uid(req)) throw new HttpError(404, 'not_found', '연결 없음');
+    connections.delete(id);
+    return { connectionId: id, disconnected: true, note: '기기 보안 저장소의 비밀값은 앱이 함께 삭제합니다' };
+  });
 
   app.get('/api/v1/me/consents', async (req) => ({ consents: consentOf(uid(req)), rawRetentionDays: retention.get(uid(req)) ?? 90 }));
 

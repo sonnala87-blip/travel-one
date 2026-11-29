@@ -241,16 +241,18 @@ describe('필수 테스트', () => {
     M('저녁', 90_000, 'me');
     M('택시', 30_000, 'minji');
     M('간식', 1, 'junho');
-    const ticket = M('입장권', 30_001, 'me').transaction!;
-    l.refund(ticket.transactionId, 3_001);
+    M('입장권', 30_001, 'me');
+    // 환불은 사용자가 판매처에서 직접 신청하고, 들어온 환불이 카드 알림으로 감지된다
+    l.ingest({ source: 'notification', kind: 'auth', externalTransactionId: 'TK1', merchantName: '공동 입장권', amount: 3000, currency: 'JPY', shared: true, maskedCard: '1234', occurredAt: JST('2026-12-11T19:30') });
+    l.ingest({ source: 'notification', kind: 'refund', externalTransactionId: 'TK1', merchantName: '공동 입장권', amount: 1000, currency: 'JPY', occurredAt: JST('2026-12-11T20:00') });
     const r = l.settlement();
     expect(Object.values(r.net).reduce((a, v) => a + v, 0)).toBe(0);
     expect(r.transfers.length).toBeLessThanOrEqual(2);
-    expect(r.paid.me).toBe(117_000);
+    expect(r.paid.me).toBe(90_000 + 30_001 + (27_338 - 9_113));
     // 개인 예산에는 본인 분담액만
     const mine = l.summary('me').actualSpent;
     expect(mine).toBe(r.share.me);
-    expect(l.summary('me').actualSpent + l.summary('minji').actualSpent + l.summary('junho').actualSpent).toBe(147_001);
+    expect(l.summary('me').actualSpent + l.summary('minji').actualSpent + l.summary('junho').actualSpent).toBe(150_002 + 27_338 - 9_113);
   });
 
   it('T-15 사용자 권한 철회 (수집 중단, 원문 삭제, 등록된 거래 유지)', () => {

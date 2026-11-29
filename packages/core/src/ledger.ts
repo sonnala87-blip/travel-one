@@ -744,7 +744,7 @@ export class TripLedger {
    * 기준통화 환불액은 원거래 유효 금액의 비율로 잡고, 환불일 환율과의 차이는 fxDifference로 표시한다.
    * 이후 명세서가 환불 확정 금액을 주면 확정 금액이 우선한다.
    */
-  addRefund(t: Transaction, amount: number, type: 'partial_refund' | 'cancellation', at?: string, actorId?: string): Transaction | null {
+  private addRefund(t: Transaction, amount: number, type: 'partial_refund' | 'cancellation', at?: string, actorId?: string): Transaction | null {
     if (t.paymentStatus === 'authorized' && type === 'partial_refund') {
       // 승인 상태에서 부분 취소: 승인 금액을 줄인다.
       const amt = Math.min(amount, t.originalAmount);
@@ -1009,11 +1009,8 @@ export class TripLedger {
     return keep;
   }
 
-  /** 수동 환불 등록. */
-  refund(id: string, amount: number, actorId?: string): Transaction | null {
-    const t = this.get(id);
-    return this.addRefund(t, amount, 'partial_refund', this.now(), actorId ?? this.userId);
-  }
+  // 환불은 앱이 신청·처리하지 않는다 (사용자 결정). 사용자는 refundGuide()로 안내받아 해당 사이트에서 직접 신청하고,
+  // 실제 환불은 카드사 알림·명세서 신호로 감지되어 applyRefund/applyCancel로만 반영된다.
 
   // ───────────────────────── 예산·일정 설정 ─────────────────────────
 

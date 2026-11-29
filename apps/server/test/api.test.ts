@@ -112,7 +112,8 @@ describe('REST API', () => {
     expect(st.body.net.minji).toBe(shared.effectiveAmount - st.body.share.minji);
     expect(Object.values(st.body.net as Record<string, number>).reduce((a, x) => a + x, 0)).toBe(0);
     // 환불이 들어오면 정산에도 반영
-    await minji.call('POST', `/transactions/${shared.transactionId}/refunds`, { amount: 6000 });
+    // 환불은 민지가 판매처에서 직접 신청 → 카드 알림으로 들어온 환불이 반영
+    await minji.call('POST', '/trips/tokyo/signals', { signals: [{ source: 'notification', kind: 'refund', merchantName: '야키니쿠 저녁 (공동)', amount: 6000, currency: 'JPY', maskedCard: '5555', occurredAt: JST('2026-12-11T19:30') }] });
     const st2 = await me.call('GET', '/trips/tokyo/settlement');
     expect(st2.body.paid.minji).toBe(shared.effectiveAmount - Math.round(shared.effectiveAmount / 3));
   });
@@ -209,5 +210,32 @@ describe('REST API', () => {
     expect(rep.body.actualSpent).toBe(27_338);
     const pdf = await me.call('POST', '/trips/tokyo/exports', { format: 'pdf' });
     expect(pdf.headers['x-pdf-pending']).toBe('true');
+  });
+
+  it('서비스 연결: 비밀값은 거부, 더 안전한 방식이 있으면 비밀번호 거부, 금융기관은 바로가기만', async () => {
+    const { me, minji } = await setup();
+    const cat = await me.call('GET', '/connectors');
+    expect(cat.body.items.find((c: any) => c.id === 'sample-hotel').preferredAuthMethod).toBe('oauth2');
+    expect(JSON.stringify(cat.body)).not.toContain('tokenUrl');
+    expect((await me.call('POST', '/me/connections', { connectorId: 'sample-ticket', authMethod: 'password', accountLabel: 's***', password: 'pw' })).status).toBe(400);
+    expect((await me.call('POST', '/me/connections', { connectorId: 'sample-hotel', authMethod: 'oauth2', accountLabel: 's***', credentials: { accessToken: 'x' } })).status).toBe(400);
+    expect((await me.call('POST', '/me/connections', { connectorId: 'sample-hotel', authMethod: 'password', accountLabel: 's***' })).body.error).toBe('safer_method_available');
+    expect((await me.call('POST', '/me/connections', { connectorId: 'sample-card', authMethod: 'password', accountLabel: 's***' })).status).toBe(422);
+    const ok = await me.call('POST', '/me/connections', { connectorId: 'sample-hotel', authMethod: 'oauth2', accountLabel: 's***@mail.com', scopes: ['bookings.read'] });
+    expect(ok.status).toBe(201);
+    expect((await me.call('GET', '/me/connections')).body.items).toHaveLength(1);
+    expect((await minji.call('GET', '/me/connections')).body.items).toHaveLength(0);
+    expect((await minji.call('DELETE', `/me/connections/${ok.body.connectionId}`)).status).toBe(404);
+    expect((await me.call('DELETE', `/me/connections/${ok.body.connectionId}`)).body.disconnected).toBe(true);
+  });
+
+  it('환불 안내: 해당 사이트로 이동만, 환불 등록 API는 없다', async () => {
+    const { me } = await setup();
+    await me.call('POST', '/me/connections', { connectorId: 'sample-hotel', authMethod: 'oauth2', accountLabel: 's***' });
+    const r = await me.call('POST', '/trips/tokyo/signals', { signals: [{ source: 'in_app', kind: 'purchase', externalTransactionId: 'BK-HTL2', merchantName: '신주쿠 호텔 3~4박 잔금', amount: 360_000, currency: 'KRW', linkedBookingId: 'bk-hotel2', occurredAt: JST('2026-12-01T10:00') }] });
+    const id = r.body.results[0].transaction.transactionId;
+    const g = await me.call('GET', `/transactions/${id}/refund-guide`);
+    expect(g.body).toMatchObject({ handledBy: 'user_on_site', connectorId: 'sample-hotel', connected: true, url: 'https://hotel.example.com/bookings/bk-hotel2/cancel' });
+    expect((await me.call('POST', `/transactions/${id}/refunds`, { amount: 1000 })).status).toBe(404);
   });
 });

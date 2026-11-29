@@ -12,6 +12,10 @@ on:
       api_url:
         description: "테스트 서버 주소 (예: https://travel-one-test-api.onrender.com/api/v1)"
         required: false
+      notification_reading:
+        description: "카드 결제 알림 읽기 포함 (켜면 Play 프로텍트가 직접 설치를 막을 수 있음)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -32,6 +36,11 @@ jobs:
           java-version: 17
       - run: npm ci
       - run: npm run build
+      # 알림 접근(알림 리스너)을 요청하는 앱은 Play 프로텍트 '사기 방지'가 스토어 밖 설치를 막는다.
+      # 테스트 앱은 기본으로 이 기능을 빼고 만든다 (앱에서는 '이 기기에서 쓸 수 없음'으로 보인다).
+      - name: Leave out payment notification reading
+        if: ${{ !inputs.notification_reading }}
+        run: rm -rf apps/mobile/modules/payment-notifications/android apps/mobile/modules/payment-notifications/expo-module.config.json
       - name: Prebuild Android project
         working-directory: apps/mobile
         run: npx expo prebuild --platform android --no-install
@@ -44,6 +53,10 @@ jobs:
           NODE_ENV: production
           EXPO_PUBLIC_API_URL: ${{ inputs.api_url || vars.TEST_API_URL }}
           EXPO_PUBLIC_SOCIAL_MOCK: "1"
+      - name: Check permissions
+        run: |
+          "$ANDROID_HOME"/build-tools/$(ls "$ANDROID_HOME"/build-tools | sort -V | tail -1)/aapt dump permissions apps/mobile/android/app/build/outputs/apk/release/app-release.apk || true
+          grep -n "NotificationListener\|SMS\|ACCESSIBILITY" apps/mobile/android/app/src/main/AndroidManifest.xml apps/mobile/android/app/build/intermediates/merged_manifests/release/*/AndroidManifest.xml 2>/dev/null || echo "민감 권한 없음"
       - name: Rename APK
         run: cp apps/mobile/android/app/build/outputs/apk/release/app-release.apk travel-one-test-${{ github.run_number }}.apk
       - uses: actions/upload-artifact@v4

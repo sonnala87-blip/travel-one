@@ -12,7 +12,7 @@ export function MoreScreen() {
   const review = l.summary().needsReviewCount;
   const wallets = l.wallets.list();
   const items: Array<{ to: keyof RootStack; icon: string; title: string; subtitle?: string }> = [
-    { to: 'Account', icon: '👤', title: user ? user.name : '로그인·가입', subtitle: user ? user.email : '로그인하지 않음 · 이 기기에만 저장 중' },
+    { to: 'Account', icon: '👤', title: user ? user.name : '로그인·가입', subtitle: user ? (user.email ?? '소셜 로그인') : '로그인하지 않음 · 이 기기에만 저장 중' },
     { to: 'Trips', icon: '🧳', title: '내 여행', subtitle: '여행 바꾸기 · 새 여행 만들기' },
     { to: 'TripSetup', icon: '✏️', title: '여행 정보', subtitle: `${l.trip.days}일 · 동행 ${l.trip.members.length}명` },
     { to: 'Itinerary', icon: '📅', title: '일정', subtitle: `${l.itinerary.length}개 일정` },

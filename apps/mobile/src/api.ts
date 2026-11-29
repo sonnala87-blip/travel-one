@@ -11,8 +11,17 @@ const REFRESH_KEY = 'travel-one.refresh-token';
 
 export interface User {
   id: string;
-  email: string;
+  /** 소셜 로그인으로만 가입해 이메일이 없으면 null. */
+  email: string | null;
   name: string;
+}
+
+export type SocialProvider = 'kakao' | 'apple' | 'google';
+
+export interface LoginMethods {
+  password: boolean;
+  email: string | null;
+  identities: Array<{ provider: SocialProvider; email: string | null; createdAt: string }>;
 }
 
 export class ApiError extends Error {
@@ -88,6 +97,28 @@ export class AuthClient {
     return post<TokenPair>('/auth/login', { email, password }).then((p) => this.keep(p));
   }
 
+  /** 소셜 로그인: 제공자 SDK에서 받은 토큰을 서버가 확인한다 (처음이면 가입). */
+  social(provider: SocialProvider, token: string, name?: string) {
+    return post<TokenPair>('/auth/social', { provider, token, name }).then((p) => this.keep(p));
+  }
+
+  /** 비밀번호 재설정 코드 메일 (가입 여부와 상관없이 같은 응답). */
+  forgotPassword(email: string) {
+    return post<{ sent: boolean }>('/auth/password/forgot', { email });
+  }
+
+  /** 코드로 새 비밀번호 → 다른 기기는 로그아웃되고 이 기기로 로그인. */
+  resetPassword(email: string, code: string, newPassword: string) {
+    return post<TokenPair>('/auth/password/reset', { email, code, newPassword }).then((p) => this.keep(p));
+  }
+
+  /** 비밀번호 바꾸기 (소셜로만 가입했으면 처음 설정). 다른 기기는 로그아웃된다. */
+  async changePassword(currentPassword: string | undefined, newPassword: string) {
+    const t = await this.token();
+    if (!t) throw new ApiError(401, 'unauthorized', '로그인이 필요해요');
+    return this.keep(await post<TokenPair>('/auth/password/change', { currentPassword, newPassword }, t));
+  }
+
   /**
    * 앱을 켤 때: 저장된 리프레시 토큰으로 조용히 다시 로그인.
    * 'offline' = 로그인 정보는 있는데 서버에 닿지 않음 (기기 데이터로 계속 쓰게 한다).
@@ -132,6 +163,12 @@ export class AuthClient {
     await this.logout();
   }
 }
+
+export const loginApi = {
+  methods: (a: AuthClient) => a.request<LoginMethods>('GET', '/me/login-methods'),
+  link: (a: AuthClient, provider: SocialProvider, token: string) => a.request<LoginMethods>('POST', '/me/identities', { provider, token }),
+  unlink: (a: AuthClient, provider: SocialProvider) => a.request<LoginMethods>('DELETE', `/me/identities/${provider}`),
+};
 
 // ───────── 예약 메일 전달 주소 ─────────
 

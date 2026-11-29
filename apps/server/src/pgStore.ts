@@ -5,7 +5,11 @@ import type { Transaction } from '@travel-one/core';
 import { MIGRATIONS } from './migrations.js';
 import {
   EmailTakenError,
+  IdentityTakenError,
   StoreConflictError,
+  type IdentityRecord,
+  type PasswordResetRecord,
+  type SocialProvider,
   type CommitBatch,
   type ConnectionRecord,
   type InboxAddressRecord,
@@ -171,7 +175,7 @@ export class PostgresStore implements Store {
   }
 
   private toUser(r: Record<string, unknown> | undefined): UserRecord | null {
-    return r ? { id: String(r.id), email: String(r.email), name: String(r.name), passwordHash: String(r.password_hash), createdAt: iso(r.created_at) } : null;
+    return r ? { id: String(r.id), email: (r.email as string | null) ?? null, name: String(r.name), passwordHash: (r.password_hash as string | null) ?? null, createdAt: iso(r.created_at) } : null;
   }
   async userByEmail(email: string) {
     return this.toUser((await this.db.query('SELECT * FROM app_user WHERE email=$1', [email])).rows[0]);
@@ -194,6 +198,40 @@ export class PostgresStore implements Store {
   }
   async revokeUserSessions(userId: string, at: string) {
     return (await this.db.query('UPDATE auth_session SET revoked_at=$2 WHERE user_id=$1 AND revoked_at IS NULL RETURNING id', [userId, at])).rows.length;
+  }
+
+  async setPassword(userId: string, passwordHash: string) {
+    await this.db.query('UPDATE app_user SET password_hash=$2 WHERE id=$1', [userId, passwordHash]);
+  }
+
+  private toIdentity(r: Record<string, unknown> | undefined): IdentityRecord | null {
+    return r ? { provider: String(r.provider) as SocialProvider, subject: String(r.subject), userId: String(r.user_id), email: (r.email as string | null) ?? null, createdAt: iso(r.created_at) } : null;
+  }
+  async identity(provider: SocialProvider, subject: string) {
+    return this.toIdentity((await this.db.query('SELECT * FROM auth_identity WHERE provider=$1 AND subject=$2', [provider, subject])).rows[0]);
+  }
+  async addIdentity(rec: IdentityRecord) {
+    const r = await this.db.query('INSERT INTO auth_identity(provider, subject, user_id, email, created_at) VALUES ($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING RETURNING subject', [rec.provider, rec.subject, rec.userId, rec.email, rec.createdAt]);
+    if (!r.rows.length) throw new IdentityTakenError();
+  }
+  async identitiesOf(userId: string) {
+    return (await this.db.query('SELECT * FROM auth_identity WHERE user_id=$1 ORDER BY created_at', [userId])).rows.map((r) => this.toIdentity(r)!);
+  }
+  async removeIdentity(userId: string, provider: SocialProvider) {
+    return (await this.db.query('DELETE FROM auth_identity WHERE user_id=$1 AND provider=$2 RETURNING subject', [userId, provider])).rows.length > 0;
+  }
+
+  async passwordReset(userId: string) {
+    const r = (await this.db.query('SELECT * FROM account_recovery WHERE user_id=$1', [userId])).rows[0];
+    return r ? { userId: String(r.user_id), codeHash: String(r.code_hash), expiresAt: iso(r.expires_at), attempts: Number(r.attempts), createdAt: iso(r.created_at) } : null;
+  }
+  async setPasswordReset(userId: string, rec: PasswordResetRecord | null) {
+    if (!rec) await this.db.query('DELETE FROM account_recovery WHERE user_id=$1', [userId]);
+    else
+      await this.db.query(
+        'INSERT INTO account_recovery(user_id, code_hash, expires_at, attempts, created_at) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (user_id) DO UPDATE SET code_hash=EXCLUDED.code_hash, expires_at=EXCLUDED.expires_at, attempts=EXCLUDED.attempts, created_at=EXCLUDED.created_at',
+        [userId, rec.codeHash, rec.expiresAt, rec.attempts, rec.createdAt],
+      );
   }
 
   private toAddr(r: Record<string, unknown> | undefined): InboxAddressRecord | null {

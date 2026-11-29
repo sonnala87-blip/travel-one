@@ -6,11 +6,16 @@
  * - 리프레시 토큰: 32바이트 난수, 30일. DB에는 SHA-256 해시만 저장하고 쓸 때마다 새 토큰으로 바꾼다(rotation).
  *   이미 바꾼 토큰이 다시 오면 탈취로 보고 그 사용자의 모든 세션을 끊는다.
  * - 로그인 실패 5번이면 15분 잠금 (이메일 기준).
- * 소셜 로그인(카카오·애플·구글)은 auth_identity 테이블로 붙인다 (다음 단계).
+ * - 소셜 로그인(카카오·애플·구글): 제공자 토큰을 SocialVerifier로 확인하고 auth_identity로 사용자를 찾는다.
+ *   같은 이메일의 기존 계정과 자동으로 합치지 않는다 (이메일로 로그인한 뒤 계정 화면에서 연결).
+ * - 비밀번호 재설정: 6자리 코드를 메일로 보낸다. 15분, 5번 틀리면 무효, 코드 원문은 저장하지 않는다.
+ *   가입 여부는 알려주지 않는다. 재설정하면 모든 기기에서 로그아웃된다.
  */
-import { createHash, createHmac, randomBytes, scrypt as scryptCb, timingSafeEqual } from 'node:crypto';
-import type { SessionRecord, Store, UserRecord } from './store.js';
-import { EmailTakenError } from './store.js';
+import { createHash, createHmac, randomBytes, randomInt, scrypt as scryptCb, timingSafeEqual } from 'node:crypto';
+import type { Mailer } from './mailer.js';
+import { SocialTokenError, SOCIAL_PROVIDERS, type SocialVerifier } from './social.js';
+import type { SessionRecord, SocialProvider, Store, UserRecord } from './store.js';
+import { EmailTakenError, IdentityTakenError } from './store.js';
 
 const N = 16384;
 const R = 8;
@@ -36,6 +41,10 @@ export async function verifyPassword(pw: string, stored: string): Promise<boolea
   return got.length === expected.length && timingSafeEqual(got, expected);
 }
 
+function checkPassword(pw: string) {
+  if (pw.length < 8 || pw.length > 128) throw new AuthError(400, 'weak_password', '비밀번호는 8자 이상이어야 합니다');
+}
+
 const b64 = (v: object) => Buffer.from(JSON.stringify(v)).toString('base64url');
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 
@@ -55,11 +64,15 @@ export interface AuthOptions {
   accessTtlSec?: number;
   refreshTtlDays?: number;
   now?: () => string;
+  /** 소셜 로그인 토큰 확인. 없으면 소셜 로그인을 받지 않는다 (501). */
+  social?: SocialVerifier;
+  /** 비밀번호 재설정 메일. 없으면 재설정을 받지 않는다 (503). */
+  mailer?: Mailer;
 }
 
 export interface PublicUser {
   id: string;
-  email: string;
+  email: string | null;
   name: string;
   createdAt: string;
 }
@@ -70,7 +83,20 @@ export interface TokenPair {
   tokenType: 'Bearer';
   expiresIn: number;
   user: PublicUser;
+  /** 소셜 로그인으로 이번에 새로 가입했는지. */
+  created?: boolean;
 }
+
+export interface LoginMethods {
+  password: boolean;
+  email: string | null;
+  identities: Array<{ provider: SocialProvider; email: string | null; createdAt: string }>;
+}
+
+const PROVIDER_NAME: Record<SocialProvider, string> = { kakao: '카카오', apple: 'Apple', google: 'Google' };
+const RESET_TTL_MS = 15 * 60_000;
+const RESET_MAX_ATTEMPTS = 5;
+const RESET_RESEND_MS = 60_000;
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MAX_FAILS = 5;
@@ -81,6 +107,8 @@ export class AuthService {
   private readonly refreshTtlMs: number;
   private readonly now: () => string;
   private fails = new Map<string, { n: number; until: number }>();
+  /** 재설정 메일 보낸 시각 (이메일 기준, 1분에 한 번). */
+  private resetSentAt = new Map<string, number>();
   /** 없는 이메일로 로그인해도 해시 비교 시간을 똑같이 쓰기 위한 가짜 해시. */
   private dummyHash: Promise<string> | null = null;
 
@@ -103,7 +131,7 @@ export class AuthService {
     const password = String(input.password ?? '');
     const name = String(input.name ?? '').trim().slice(0, 40) || email.split('@')[0];
     if (!EMAIL.test(email) || email.length > 254) throw new AuthError(400, 'invalid_email', '이메일 형식이 올바르지 않습니다');
-    if (password.length < 8 || password.length > 128) throw new AuthError(400, 'weak_password', '비밀번호는 8자 이상이어야 합니다');
+    checkPassword(password);
     const user: UserRecord = { id: `u_${randomBytes(8).toString('hex')}`, email, name, passwordHash: await hashPassword(password), createdAt: this.now() };
     try {
       await this.store.createUser(user);
@@ -130,6 +158,145 @@ export class AuthService {
       throw new AuthError(401, 'invalid_credentials', '이메일 또는 비밀번호가 맞지 않습니다');
     }
     this.fails.delete(email);
+    return this.issue(user);
+  }
+
+  // ───────── 소셜 로그인 ─────────
+
+  private async verifySocial(provider: string | undefined, token: string | undefined) {
+    if (!SOCIAL_PROVIDERS.includes(provider as SocialProvider)) throw new AuthError(400, 'invalid_provider', '지원하지 않는 로그인입니다');
+    const p = provider as SocialProvider;
+    if (!this.opts.social) throw new AuthError(501, 'social_not_configured', `${PROVIDER_NAME[p]} 로그인은 아직 준비 중입니다`);
+    if (!token || token.length > 8192) throw new AuthError(400, 'bad_request', '로그인 토큰이 필요합니다');
+    try {
+      return { provider: p, profile: await this.opts.social.verify(p, token) };
+    } catch (e) {
+      if (e instanceof SocialTokenError) throw new AuthError(401, 'invalid_social_token', `${PROVIDER_NAME[p]} 로그인을 확인하지 못했습니다. 다시 시도하세요`);
+      throw e;
+    }
+  }
+
+  /** 소셜 로그인: 연결된 계정이 있으면 로그인, 없으면 새로 가입. */
+  async socialLogin(input: { provider?: string; token?: string; name?: string }): Promise<TokenPair> {
+    const { provider, profile } = await this.verifySocial(input.provider, input.token);
+    const linked = await this.store.identity(provider, profile.subject);
+    if (linked) {
+      const user = await this.store.userById(linked.userId);
+      if (!user) throw new AuthError(401, 'invalid_credentials', '다시 로그인하세요');
+      return this.issue(user);
+    }
+    const email = profile.emailVerified ? profile.email : null;
+    if (email && (await this.store.userByEmail(email)))
+      // 자동으로 합치지 않는다: 이메일로 로그인한 뒤 계정 화면에서 연결
+      throw new AuthError(409, 'link_required', `이미 ${email}로 가입한 계정이 있어요. 이메일로 로그인한 뒤 계정 화면에서 ${PROVIDER_NAME[provider]}을(를) 연결하세요`);
+    const name = String(input.name ?? '').trim().slice(0, 40) || profile.name || `${PROVIDER_NAME[provider]} 사용자`;
+    const user: UserRecord = { id: `u_${randomBytes(8).toString('hex')}`, email, name, passwordHash: null, createdAt: this.now() };
+    await this.store.createUser(user);
+    try {
+      await this.store.addIdentity({ provider, subject: profile.subject, userId: user.id, email, createdAt: this.now() });
+    } catch (e) {
+      // 같은 사람이 동시에 두 번 눌렀다: 먼저 만든 계정으로
+      if (!(e instanceof IdentityTakenError)) throw e;
+      const other = await this.store.identity(provider, profile.subject);
+      const u = other && (await this.store.userById(other.userId));
+      if (!u) throw e;
+      return this.issue(u);
+    }
+    return { ...(await this.issue(user)), created: true };
+  }
+
+  async loginMethods(userId: string): Promise<LoginMethods> {
+    const u = await this.store.userById(userId);
+    const ids = await this.store.identitiesOf(userId);
+    return { password: !!u?.passwordHash, email: u?.email ?? null, identities: ids.map((i) => ({ provider: i.provider, email: i.email, createdAt: i.createdAt })) };
+  }
+
+  /** 로그인한 계정에 소셜 로그인 연결. */
+  async linkIdentity(userId: string, input: { provider?: string; token?: string }): Promise<LoginMethods> {
+    const { provider, profile } = await this.verifySocial(input.provider, input.token);
+    const linked = await this.store.identity(provider, profile.subject);
+    if (linked && linked.userId !== userId) throw new AuthError(409, 'identity_taken', `이 ${PROVIDER_NAME[provider]} 계정은 다른 Travel One 계정에 연결돼 있어요`);
+    if (!linked) {
+      if ((await this.store.identitiesOf(userId)).some((i) => i.provider === provider)) throw new AuthError(409, 'already_linked', `이미 다른 ${PROVIDER_NAME[provider]} 계정이 연결돼 있어요. 연결을 끊고 다시 시도하세요`);
+      await this.store.addIdentity({ provider, subject: profile.subject, userId, email: profile.emailVerified ? profile.email : null, createdAt: this.now() });
+    }
+    return this.loginMethods(userId);
+  }
+
+  /** 연결 끊기. 로그인할 방법이 하나도 안 남으면 막는다. */
+  async unlinkIdentity(userId: string, provider: string): Promise<LoginMethods> {
+    const m = await this.loginMethods(userId);
+    if (!m.identities.some((i) => i.provider === provider)) throw new AuthError(404, 'not_linked', '연결돼 있지 않은 로그인입니다');
+    const passwordLogin = m.password && !!m.email;
+    if (!passwordLogin && m.identities.length <= 1) throw new AuthError(400, 'last_login_method', '로그인할 방법이 하나는 남아 있어야 해요. 이메일·비밀번호를 먼저 설정하거나 다른 로그인을 연결하세요');
+    await this.store.removeIdentity(userId, provider as SocialProvider);
+    return this.loginMethods(userId);
+  }
+
+  // ───────── 비밀번호 ─────────
+
+  /** 재설정 코드 메일. 가입하지 않은 이메일이어도 똑같이 응답한다. */
+  async forgotPassword(input: { email?: string }): Promise<void> {
+    if (!this.opts.mailer) throw new AuthError(503, 'mail_not_configured', '지금은 비밀번호 재설정 메일을 보낼 수 없어요');
+    const email = String(input.email ?? '').trim().toLowerCase();
+    if (!EMAIL.test(email) || email.length > 254) throw new AuthError(400, 'invalid_email', '이메일 형식이 올바르지 않습니다');
+    const t = Date.parse(this.now());
+    const last = this.resetSentAt.get(email);
+    if (last && t - last < RESET_RESEND_MS) throw new AuthError(429, 'too_many_requests', '잠시 뒤 다시 요청하세요');
+    this.resetSentAt.set(email, t);
+    const user = await this.store.userByEmail(email);
+    if (!user) return;
+    const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+    await this.store.setPasswordReset(user.id, { userId: user.id, codeHash: sha256(`${user.id}:${code}`), expiresAt: new Date(t + RESET_TTL_MS).toISOString(), attempts: 0, createdAt: this.now() });
+    await this.opts.mailer.send({
+      to: email,
+      subject: '[Travel One] 비밀번호 재설정 코드',
+      text: `비밀번호 재설정 코드: ${code}\n\n앱의 ‘비밀번호를 잊었어요’ 화면에 15분 안에 넣어 주세요. 요청하지 않았다면 이 메일은 무시하세요.`,
+    });
+  }
+
+  /** 코드로 새 비밀번호 설정 → 모든 기기 로그아웃 후 이 기기로 로그인. */
+  async resetPassword(input: { email?: string; code?: string; newPassword?: string }): Promise<TokenPair> {
+    const email = String(input.email ?? '').trim().toLowerCase();
+    const code = String(input.code ?? '').replace(/\D/g, '');
+    const password = String(input.newPassword ?? '');
+    checkPassword(password);
+    const bad = () => new AuthError(400, 'invalid_code', '코드가 맞지 않거나 만료됐어요. 코드를 다시 받아 주세요');
+    const user = await this.store.userByEmail(email);
+    const rec = user && (await this.store.passwordReset(user.id));
+    if (!user || !rec) throw bad();
+    if (Date.parse(rec.expiresAt) <= Date.parse(this.now())) {
+      await this.store.setPasswordReset(user.id, null);
+      throw bad();
+    }
+    const want = Buffer.from(rec.codeHash);
+    const got = Buffer.from(sha256(`${user.id}:${code}`));
+    if (code.length !== 6 || !timingSafeEqual(want, got)) {
+      const attempts = rec.attempts + 1;
+      await this.store.setPasswordReset(user.id, attempts >= RESET_MAX_ATTEMPTS ? null : { ...rec, attempts });
+      throw bad();
+    }
+    await this.store.setPasswordReset(user.id, null);
+    await this.store.setPassword(user.id, await hashPassword(password));
+    await this.store.revokeUserSessions(user.id, this.now());
+    this.fails.delete(email);
+    return this.issue(user);
+  }
+
+  /** 비밀번호 바꾸기 (소셜로만 가입했으면 처음 설정). 다른 기기는 로그아웃된다. */
+  async changePassword(userId: string, input: { currentPassword?: string; newPassword?: string; email?: string }): Promise<TokenPair> {
+    const user = await this.store.userById(userId);
+    if (!user) throw new AuthError(401, 'unauthorized', '다시 로그인하세요');
+    const password = String(input.newPassword ?? '');
+    checkPassword(password);
+    if (user.passwordHash) {
+      if (!(await verifyPassword(String(input.currentPassword ?? ''), user.passwordHash))) throw new AuthError(401, 'wrong_password', '지금 비밀번호가 맞지 않아요');
+    } else if (!user.email) {
+      // 이메일 없이 소셜로만 가입: 비밀번호로 로그인하려면 이메일도 있어야 한다
+      throw new AuthError(400, 'email_required', '비밀번호를 쓰려면 이메일이 있어야 해요. 지금은 소셜 로그인으로 계속 써 주세요');
+    }
+    await this.store.setPassword(user.id, await hashPassword(password));
+    await this.store.revokeUserSessions(user.id, this.now());
     return this.issue(user);
   }
 

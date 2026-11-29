@@ -59,6 +59,8 @@ import {
 } from '@travel-one/core';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { AuthError, AuthService } from './auth.js';
+import { DevMailer, type Mailer } from './mailer.js';
+import { MockSocialVerifier, type SocialVerifier } from './social.js';
 import { MemoryStore, StoreConflictError, type ConnectionRecord, type InviteRecord, type PersistedTrip, type Store, type UserSettings } from './store.js';
 
 export interface AppOptions {
@@ -81,6 +83,10 @@ export interface AppOptions {
   inboundSecret?: string;
   /** 예약 메일 전달 주소의 도메인 (기본: INBOUND_EMAIL_DOMAIN, 개발 모드는 inbox.travel-one.local). */
   inboundDomain?: string;
+  /** 소셜 로그인 토큰 확인 (기본: 개발 모드는 테스트용 MockSocialVerifier, 운영은 없음 = 준비 중). */
+  socialVerifier?: SocialVerifier;
+  /** 비밀번호 재설정 메일 (기본: 개발 모드는 DevMailer, 운영은 없음 = 준비 중). */
+  mailer?: Mailer;
 }
 
 interface TripState {
@@ -143,7 +149,10 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
   const forecastEngine = new BudgetForecastEngine();
   let tripSeq = 0;
   let jobSeq = 0;
-  const auth = new AuthService(store, { secret, now });
+  const social = opts.socialVerifier ?? (production ? undefined : new MockSocialVerifier());
+  if (production && social instanceof MockSocialVerifier) throw new Error('운영 모드에서는 테스트용 소셜 로그인을 쓸 수 없습니다');
+  const mailer = opts.mailer ?? (production ? undefined : new DevMailer((m) => app.log.info({ to: m.to }, `[개발용 메일] ${m.subject}: ${m.text.split('\n')[0]}`)));
+  const auth = new AuthService(store, { secret, now, social, mailer });
 
   // ───────── 인증·멱등성 ─────────
   const userOf = (req: FastifyRequest): string => {
@@ -1114,6 +1123,30 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
     await auth.logout((req.body as { refreshToken?: string } | undefined)?.refreshToken);
     return reply.code(204).send();
   });
+
+  // 소셜 로그인 (카카오·애플·구글): 앱이 제공자 SDK로 받은 토큰을 확인한다. 지금은 테스트용 확인기만 있다.
+  app.post('/api/v1/auth/social', async (req, reply) => {
+    const r = await auth.socialLogin((req.body ?? {}) as Record<string, string>);
+    return reply.code(r.created ? 201 : 200).send(r);
+  });
+  // 비밀번호 재설정: 가입 여부와 상관없이 같은 응답
+  app.post('/api/v1/auth/password/forgot', async (req, reply) => {
+    await auth.forgotPassword((req.body ?? {}) as Record<string, string>);
+    return reply.code(202).send({ sent: true });
+  });
+  app.post('/api/v1/auth/password/reset', async (req) => auth.resetPassword((req.body ?? {}) as Record<string, string>));
+  // 비밀번호 바꾸기: 새 토큰을 돌려주므로 멱등성 저장소에 남지 않는 /auth/ 아래에 둔다
+  app.post('/api/v1/auth/password/change', async (req) => auth.changePassword(userOf(req), (req.body ?? {}) as Record<string, string>));
+  // 개발 모드: 보낸 메일 보기 (실제 메일 발송 연동 전 테스트용)
+  if (!production && mailer instanceof DevMailer)
+    app.get('/api/v1/auth/dev/mail', async (req) => {
+      const to = String((req.query as { to?: string }).to ?? '').toLowerCase();
+      return { items: mailer.sent.filter((m) => !to || m.to === to).reverse() };
+    });
+
+  app.get('/api/v1/me/login-methods', async (req) => auth.loginMethods(uid(req)));
+  app.post('/api/v1/me/identities', async (req) => auth.linkIdentity(uid(req), (req.body ?? {}) as Record<string, string>));
+  app.delete('/api/v1/me/identities/:provider', async (req) => auth.unlinkIdentity(uid(req), (req.params as { provider: string }).provider));
 
   app.get('/api/v1/me', async (req) => {
     const u = uid(req);

@@ -135,4 +135,26 @@ CREATE TABLE inbox_item (
 CREATE INDEX inbox_item_user ON inbox_item(user_id, received_at DESC);
 `,
   },
+  {
+    version: 3,
+    name: 'social_login_account_recovery',
+    sql: `
+-- 소셜 로그인으로만 가입하면 이메일·비밀번호가 없을 수 있다 (UNIQUE는 NULL 여러 개를 허용)
+ALTER TABLE app_user ALTER COLUMN email DROP NOT NULL;
+ALTER TABLE app_user ALTER COLUMN password_hash DROP NOT NULL;
+
+-- 제공자가 확인한 이메일 (보여주기용). 제공자 토큰은 저장하지 않는다.
+ALTER TABLE auth_identity ADD COLUMN email TEXT;
+CREATE INDEX auth_identity_user ON auth_identity(user_id);
+
+-- 비밀번호 재설정 코드 (사용자당 하나, 15분, 5번 틀리면 지움). 코드 원문은 저장하지 않는다.
+CREATE TABLE account_recovery (
+  user_id    TEXT PRIMARY KEY REFERENCES app_user(id) ON DELETE CASCADE,
+  code_hash  TEXT NOT NULL,
+  expires_at TIMESTAMPTZ NOT NULL,
+  attempts   INTEGER NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL
+);
+`,
+  },
 ];

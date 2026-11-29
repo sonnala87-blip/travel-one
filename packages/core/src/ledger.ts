@@ -40,6 +40,7 @@ import {
   type Transaction,
   type TransactionType,
   type Trip,
+  type TripMember,
   type TripBudget,
   type UserOverride,
   type Wallet,
@@ -57,6 +58,9 @@ export class VersionConflictError extends Error {
 }
 
 export class NotFoundError extends Error {}
+
+/** 나눌 수 있는 신호 종류 (결제 자체를 알리는 신호). */
+const SPLITTABLE_KINDS = new Set(['auth', 'purchase', 'preauth', 'deposit']);
 
 export interface StoredSignal {
   id: string;
@@ -112,6 +116,19 @@ export interface LedgerState {
   seen: string[];
   deferred: PaymentSignal[];
   wallets: Wallet[];
+}
+
+export interface DailyPlanDay {
+  day: number;
+  date: string;
+  limit: number;
+  /** 이 날만 따로 정한 예산인지. */
+  custom: boolean;
+  spent: number;
+  /** 아직 안 낸 일정 예상 비용. */
+  planned: number;
+  when: 'past' | 'today' | 'future';
+  level: 'ok' | 'warn' | 'over' | 'none';
 }
 
 export interface BudgetSummary {
@@ -369,6 +386,37 @@ export class TripLedger {
       needsReviewCount: this.list({ needsReview: true }).length,
       alerts,
     };
+  }
+
+  /**
+   * 날짜별 예산 달력: 하루 예산(따로 정했으면 그 값, 아니면 기본값), 쓴 돈(내 분담, 예약 결제 제외), 남은 일정 예상 비용.
+   * level: 80% 이상 warn, 넘으면 over, 예산 0이면 none.
+   */
+  dailyPlan(userId = this.userId): DailyPlanDay[] {
+    const sum = this.summary(userId);
+    const today = this.today;
+    const out: DailyPlanDay[] = [];
+    for (let d = 0; d < this.trip.days; d++) {
+      const date = this.dayIso(d);
+      const custom = Object.prototype.hasOwnProperty.call(this.budget.daily, date);
+      const limit = custom ? this.budget.daily[date] : this.budget.defaultDaily;
+      const spent = sum.byDay[d] ?? 0;
+      const planned = this.itinerary.filter((i) => i.day === d && !i.isPaid).reduce((a, i) => a + i.estimatedCost, 0);
+      const level = limit <= 0 ? 'none' : spent > limit ? 'over' : spent >= 0.8 * limit ? 'warn' : 'ok';
+      out.push({ day: d, date, limit, custom, spent, planned, when: d < today ? 'past' : d === today ? 'today' : 'future', level });
+    }
+    return out;
+  }
+
+  /** 하루 예산 따로 정하기. null이면 기본값으로 되돌린다. */
+  setDailyBudget(date: string, amount: number | null): void {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('날짜 형식이 올바르지 않습니다');
+    if (amount != null && (!Number.isInteger(amount) || amount < 0)) throw new Error('예산은 0 이상의 숫자로 넣어 주세요');
+    const daily = { ...this.budget.daily };
+    if (amount == null) delete daily[date];
+    else daily[date] = amount;
+    this.budget = { ...this.budget, daily };
+    this.emit('budget.changed');
   }
 
   dayIso(day: number): string {
@@ -1033,6 +1081,91 @@ export class TripLedger {
     return keep;
   }
 
+  /**
+   * 잘못 합쳐진 결제를 나눌 수 있는 조각: 자동으로 합쳐진 결제 신호, 또는 사용자가 합친 거래.
+   * 처음 거래를 만든 신호와 청구 확정·취소·환불 신호는 나누지 않는다.
+   */
+  mergedParts(id: string): Array<{ signalId: string; source: PaymentSource; receivedAt: string; mergedTransactionId: string | null }> {
+    const t = this.get(id);
+    const out: Array<{ signalId: string; source: PaymentSource; receivedAt: string; mergedTransactionId: string | null }> = [];
+    const manual = new Map<string, string>();
+    for (const d of this.txs.values()) if (d.deletedAt && d.suspectedDuplicateOf === t.transactionId) for (const sid of d.signalIds) manual.set(sid, d.transactionId);
+    t.signalIds.forEach((sid, i) => {
+      const sg = this.signals.find((x) => x.id === sid);
+      if (!sg) return;
+      const dupTx = manual.get(sid);
+      if (dupTx) {
+        if (!out.some((o) => o.mergedTransactionId === dupTx)) out.push({ signalId: sid, source: sg.source, receivedAt: sg.receivedAt, mergedTransactionId: dupTx });
+        return;
+      }
+      if (i === 0 || !SPLITTABLE_KINDS.has(sg.kind)) return;
+      out.push({ signalId: sid, source: sg.source, receivedAt: sg.receivedAt, mergedTransactionId: null });
+    });
+    return out;
+  }
+
+  /**
+   * 잘못 합쳐진 결제 나누기 (같은 금액을 두 번 낸 경우 등).
+   * - 사용자가 합친 거래: 지웠던 거래를 되살린다.
+   * - 자동으로 합쳐진 신호: 그 신호로 같은 금액·날짜·가맹점의 새 거래를 만든다 (원문은 저장하지 않으므로 합쳐진 거래 값을 쓴다).
+   * 반환: 떼어 낸 거래.
+   */
+  splitMerged(id: string, signalId: string, opts: { actorId?: string } = {}): Transaction {
+    const t = this.get(id);
+    const part = this.mergedParts(id).find((p) => p.signalId === signalId);
+    if (!part) throw new Error('나눌 수 있는 결제가 아닙니다');
+    let out: Transaction;
+    if (part.mergedTransactionId) {
+      out = this.get(part.mergedTransactionId);
+      const moved = new Set(out.signalIds);
+      t.signalIds = t.signalIds.filter((x) => !moved.has(x));
+      out.deletedAt = null;
+      out.suspectedDuplicateOf = null;
+      if (t.receiptId && moved.has(t.receiptId)) [t.receiptId, t.lineItems] = [null, null];
+      this.revise(out, 'user', `${t.transactionId}에서 다시 나눔`, opts.actorId);
+    } else {
+      const now = this.now();
+      out = {
+        ...structuredClone(t),
+        transactionId: this.nextId(),
+        paymentSource: part.source,
+        paymentSources: [part.source],
+        externalTransactionId: null,
+        signalIds: [signalId],
+        receiptId: t.receiptId === signalId ? signalId : null,
+        lineItems: t.receiptId === signalId ? t.lineItems : null,
+        originalDataReference: signalId,
+        createdAt: now,
+        updatedAt: now,
+        version: 0,
+        revisions: [],
+        refundOf: null,
+        refundedOriginalAmount: 0,
+        refundedBaseAmount: 0,
+        suspectedDuplicateOf: null,
+        userModifiedFlag: true,
+      };
+      if (out.paymentStatus === 'needs_review') [out.paymentStatus, out.pendingStatus, out.reviewReason] = [t.pendingStatus ?? 'captured', null, null];
+      // 예약·일정 연결은 원래 거래에만 남긴다 (같은 예약을 두 번 낸 것으로 치지 않게)
+      out.linkedBookingId = null;
+      out.linkedItineraryId = null;
+      this.txs.set(out.transactionId, out);
+      t.signalIds = t.signalIds.filter((x) => x !== signalId);
+      if (t.receiptId === signalId) [t.receiptId, t.lineItems] = [null, null];
+      const sg = this.signals.find((x) => x.id === signalId);
+      if (sg) sg.transactionId = out.transactionId;
+      this.revise(out, 'user', `${t.transactionId}에서 나눔`, opts.actorId);
+      this.emit('transaction.created', out.transactionId);
+    }
+    // 남은 신호로 출처 다시 계산
+    const srcs = [...new Set(t.signalIds.map((x) => this.signals.find((g) => g.id === x)?.source).filter((x): x is PaymentSource => !!x))];
+    t.paymentSources = srcs.length ? srcs : [t.paymentSource];
+    t.userModifiedFlag = true;
+    this.revise(t, 'user', `${out.transactionId}을(를) 따로 나눔`, opts.actorId);
+    this.emit('budget.changed');
+    return out;
+  }
+
   // 환불은 앱이 신청·처리하지 않는다 (사용자 결정). 사용자는 refundGuide()로 안내받아 해당 사이트에서 직접 신청하고,
   // 실제 환불은 카드사 알림·명세서 신호로 감지되어 applyRefund/applyCancel로만 반영된다.
 
@@ -1040,6 +1173,84 @@ export class TripLedger {
 
   setBudget(patch: Partial<TripBudget>): void {
     this.budget = { ...this.budget, ...patch, categories: { ...this.budget.categories, ...(patch.categories ?? {}) }, daily: { ...this.budget.daily, ...(patch.daily ?? {}) } };
+    this.emit('budget.changed');
+  }
+
+  // ───────── 여행·일정 편집 ─────────
+
+  /** 여행 이름·날짜·시간대·방문 통화 바꾸기. 이미 있는 거래는 그대로 두고 날짜 계산만 새 기간으로 한다. */
+  updateTrip(patch: Partial<Pick<Trip, 'name' | 'startDate' | 'days' | 'utcOffsetMinutes' | 'localCurrencies' | 'foreignFeeRates'>>): Trip {
+    if (patch.days != null && (!Number.isInteger(patch.days) || patch.days < 1)) throw new Error('여행 기간은 1일 이상이어야 합니다');
+    Object.assign(this.trip, patch);
+    // 기간이 줄면 범위를 벗어난 일정은 마지막 날로
+    for (const it of this.itinerary) if (it.day >= this.trip.days) it.day = this.trip.days - 1;
+    this.emit('budget.changed');
+    return this.trip;
+  }
+
+  addMember(name: string): TripMember {
+    const n = name.trim().slice(0, 20);
+    if (!n) throw new Error('이름을 입력해 주세요');
+    let i = this.trip.members.length;
+    let id = `${this.userId}-m${i}`;
+    while (this.trip.members.some((m) => m.id === id)) id = `${this.userId}-m${++i}`;
+    const m = { id, name: n };
+    this.trip.members.push(m);
+    this.emit('budget.changed');
+    return m;
+  }
+
+  renameMember(id: string, name: string): void {
+    const m = this.trip.members.find((x) => x.id === id);
+    if (!m) throw new NotFoundError(`동행자 없음: ${id}`);
+    m.name = name.trim().slice(0, 20) || m.name;
+    this.emit('budget.changed');
+  }
+
+  /** 결제하거나 나눠 낸 기록이 있는 동행자는 뺄 수 없다 (정산이 틀어지므로). */
+  removeMember(id: string): void {
+    if (id === this.userId) throw new Error('나는 뺄 수 없어요');
+    const used = [...this.txs.values()].some((t) => !t.deletedAt && (t.payerId === id || t.userId === id || t.splits?.some((sp) => sp.memberId === id)));
+    if (used) throw new Error('이 동행자가 낸 돈이나 나눠 낸 기록이 있어 뺄 수 없어요');
+    this.trip.members = this.trip.members.filter((m) => m.id !== id);
+    this.emit('budget.changed');
+  }
+
+  addItineraryItem(input: { day: number; title: string; category: string; estimatedCost: number; essential?: boolean; isPaid?: boolean; isUserLocked?: boolean; alternative?: ItineraryItem['alternative'] }): ItineraryItem {
+    if (!input.title.trim()) throw new Error('일정 이름을 입력해 주세요');
+    if (!Number.isInteger(input.estimatedCost) || input.estimatedCost < 0) throw new Error('예상 비용은 0 이상의 정수여야 합니다');
+    let n = this.itinerary.length + 1;
+    while (this.itinerary.some((x) => x.id === `it${n}`)) n++;
+    const item: ItineraryItem = {
+      id: `it${n}`,
+      day: Math.max(0, Math.min(this.trip.days - 1, Math.floor(input.day))),
+      title: input.title.trim().slice(0, 60),
+      category: input.category,
+      estimatedCost: input.estimatedCost,
+      essential: input.essential,
+      isPaid: input.isPaid ?? false,
+      isUserLocked: input.isUserLocked ?? false,
+      alternative: input.alternative,
+    };
+    this.itinerary.push(item);
+    this.emit('budget.changed');
+    return item;
+  }
+
+  updateItineraryItem(id: string, patch: Partial<Pick<ItineraryItem, 'day' | 'title' | 'category' | 'estimatedCost' | 'essential' | 'isPaid' | 'isUserLocked' | 'alternative'>>): ItineraryItem {
+    const it = this.itinerary.find((x) => x.id === id);
+    if (!it) throw new NotFoundError(`일정 없음: ${id}`);
+    if (patch.estimatedCost != null && (!Number.isInteger(patch.estimatedCost) || patch.estimatedCost < 0)) throw new Error('예상 비용은 0 이상의 정수여야 합니다');
+    Object.assign(it, patch);
+    if (patch.day != null) it.day = Math.max(0, Math.min(this.trip.days - 1, Math.floor(patch.day)));
+    this.emit('budget.changed');
+    return it;
+  }
+
+  removeItineraryItem(id: string): void {
+    this.itinerary = this.itinerary.filter((x) => x.id !== id);
+    for (const t of this.txs.values()) if (t.linkedItineraryId === id) t.linkedItineraryId = null;
+    for (const sp of this.scheduledPayments) if (sp.linkedItineraryId === id) sp.linkedItineraryId = null;
     this.emit('budget.changed');
   }
 

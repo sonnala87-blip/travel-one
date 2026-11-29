@@ -4,15 +4,24 @@
  */
 import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
-import type { ParsedBookingEmail } from '@travel-one/core';
+import type { LedgerState, ParsedBookingEmail } from '@travel-one/core';
 
 export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:3000/api/v1').replace(/\/$/, '');
 const REFRESH_KEY = 'travel-one.refresh-token';
 
 export interface User {
   id: string;
-  email: string;
+  /** 소셜 로그인으로만 가입해 이메일이 없으면 null. */
+  email: string | null;
   name: string;
+}
+
+export type SocialProvider = 'kakao' | 'apple' | 'google';
+
+export interface LoginMethods {
+  password: boolean;
+  email: string | null;
+  identities: Array<{ provider: SocialProvider; email: string | null; createdAt: string }>;
 }
 
 export class ApiError extends Error {
@@ -20,6 +29,8 @@ export class ApiError extends Error {
     readonly status: number,
     readonly code: string,
     message: string,
+    /** 응답 본문 (예: 409 충돌 때 서버 상태). */
+    readonly data?: any,
   ) {
     super(message);
   }
@@ -32,7 +43,9 @@ const secure = {
   clear: () => (Platform.OS === 'web' ? ((memRefresh = null), Promise.resolve()) : SecureStore.deleteItemAsync(REFRESH_KEY)),
 };
 
-async function call<T>(method: 'GET' | 'POST' | 'DELETE', path: string, body: unknown, token?: string): Promise<T> {
+type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
+
+async function call<T>(method: Method, path: string, body: unknown, token?: string, extra: Record<string, string> = {}): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`${API_URL}${path}`, {
@@ -41,15 +54,16 @@ async function call<T>(method: 'GET' | 'POST' | 'DELETE', path: string, body: un
         ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
         ...(token ? { authorization: `Bearer ${token}` } : {}),
         ...(method !== 'GET' ? { 'idempotency-key': `${Date.now()}-${Math.random().toString(36).slice(2)}` } : {}),
+        ...extra,
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
   } catch {
     throw new ApiError(0, 'network', '서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요');
   }
-  if (res.status === 204) return undefined as T;
+  if (res.status === 204 || res.status === 304) return undefined as T;
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new ApiError(res.status, data.error ?? 'error', data.message ?? '요청을 처리하지 못했어요');
+  if (!res.ok) throw new ApiError(res.status, data.error ?? 'error', data.message ?? '요청을 처리하지 못했어요', data);
   return data as T;
 }
 
@@ -83,6 +97,28 @@ export class AuthClient {
     return post<TokenPair>('/auth/login', { email, password }).then((p) => this.keep(p));
   }
 
+  /** 소셜 로그인: 제공자 SDK에서 받은 토큰을 서버가 확인한다 (처음이면 가입). */
+  social(provider: SocialProvider, token: string, name?: string) {
+    return post<TokenPair>('/auth/social', { provider, token, name }).then((p) => this.keep(p));
+  }
+
+  /** 비밀번호 재설정 코드 메일 (가입 여부와 상관없이 같은 응답). */
+  forgotPassword(email: string) {
+    return post<{ sent: boolean }>('/auth/password/forgot', { email });
+  }
+
+  /** 코드로 새 비밀번호 → 다른 기기는 로그아웃되고 이 기기로 로그인. */
+  resetPassword(email: string, code: string, newPassword: string) {
+    return post<TokenPair>('/auth/password/reset', { email, code, newPassword }).then((p) => this.keep(p));
+  }
+
+  /** 비밀번호 바꾸기 (소셜로만 가입했으면 처음 설정). 다른 기기는 로그아웃된다. */
+  async changePassword(currentPassword: string | undefined, newPassword: string) {
+    const t = await this.token();
+    if (!t) throw new ApiError(401, 'unauthorized', '로그인이 필요해요');
+    return this.keep(await post<TokenPair>('/auth/password/change', { currentPassword, newPassword }, t));
+  }
+
   /**
    * 앱을 켤 때: 저장된 리프레시 토큰으로 조용히 다시 로그인.
    * 'offline' = 로그인 정보는 있는데 서버에 닿지 않음 (기기 데이터로 계속 쓰게 한다).
@@ -107,10 +143,10 @@ export class AuthClient {
   }
 
   /** 로그인한 사용자로 요청. 로그인이 끊겼으면 401 ApiError. */
-  async request<T>(method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown): Promise<T> {
+  async request<T>(method: Method, path: string, body?: unknown, headers?: Record<string, string>): Promise<T> {
     const t = await this.token();
     if (!t) throw new ApiError(401, 'unauthorized', '로그인이 필요해요');
-    return call<T>(method, path, body, t);
+    return call<T>(method, path, body, t, headers);
   }
 
   async logout(): Promise<void> {
@@ -127,6 +163,12 @@ export class AuthClient {
     await this.logout();
   }
 }
+
+export const loginApi = {
+  methods: (a: AuthClient) => a.request<LoginMethods>('GET', '/me/login-methods'),
+  link: (a: AuthClient, provider: SocialProvider, token: string) => a.request<LoginMethods>('POST', '/me/identities', { provider, token }),
+  unlink: (a: AuthClient, provider: SocialProvider) => a.request<LoginMethods>('DELETE', `/me/identities/${provider}`),
+};
 
 // ───────── 예약 메일 전달 주소 ─────────
 
@@ -150,4 +192,42 @@ export const inboxApi = {
   createAddress: (a: AuthClient) => a.request<{ address: string }>('POST', '/me/inbox/address', {}),
   removeAddress: (a: AuthClient) => a.request<void>('DELETE', '/me/inbox/address'),
   remove: (a: AuthClient, id: string) => a.request<void>('DELETE', `/me/inbox/${encodeURIComponent(id)}`),
+};
+
+// ───────── 여행 공유 ─────────
+
+export interface ServerTripState {
+  version: number;
+  state: LedgerState;
+  /** 초대 코드로 들어온 사용자 id. */
+  joined: string[];
+}
+
+export interface InviteInfo {
+  code: string;
+  memberId: string | null;
+  expiresAt: string;
+}
+
+export interface InvitePeek {
+  tripId: string;
+  name: string;
+  startDate: string;
+  days: number;
+  invitedBy: string;
+  memberName: string | null;
+  members: number;
+}
+
+export const tripsApi = {
+  /** 바뀐 게 없으면(304) undefined. */
+  getState: (a: AuthClient, tripId: string, knownVersion?: number) =>
+    a.request<ServerTripState | undefined>('GET', `/trips/${encodeURIComponent(tripId)}/state`, undefined, knownVersion != null ? { 'if-none-match': `"${knownVersion}"` } : {}),
+  /** version: 마지막으로 받은 서버 version (처음 올릴 때는 없음). 충돌이면 ApiError(409, data.state·data.version). */
+  putState: (a: AuthClient, tripId: string, state: LedgerState, version?: number) =>
+    a.request<{ version: number }>('PUT', `/trips/${encodeURIComponent(tripId)}/state`, { state }, version != null ? { 'if-match': String(version) } : {}),
+  createInvite: (a: AuthClient, tripId: string, memberId: string | null) => a.request<InviteInfo>('POST', `/trips/${encodeURIComponent(tripId)}/invites`, { memberId }),
+  peekInvite: (a: AuthClient, code: string) => a.request<InvitePeek>('GET', `/invites/${encodeURIComponent(code)}`),
+  acceptInvite: (a: AuthClient, code: string) => a.request<{ tripId: string; joined: boolean }>('POST', `/invites/${encodeURIComponent(code)}/accept`, {}),
+  myTrips: (a: AuthClient) => a.request<{ trips: Array<{ tripId: string; name: string; startDate: string; days: number }> }>('GET', '/me'),
 };

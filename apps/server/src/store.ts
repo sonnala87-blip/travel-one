@@ -17,6 +17,19 @@ export interface PersistedTrip {
   changes: Array<{ seq: number; transactionId: string }>;
   paidTransfers: Array<{ from: string; to: string; amount: number; at: string; by: string }>;
   proposals: Array<{ id: string; proposal: ReplanProposal; status: 'open' | 'applied' | 'rejected' }>;
+  /** 초대 코드로 들어온 실제 사용자 (휴대폰에서 옛 상태를 올려도 빠지지 않게). */
+  joined?: string[];
+  invites?: InviteRecord[];
+}
+
+export interface InviteRecord {
+  code: string;
+  /** 이 코드로 들어오면 대신할 동행자 자리 (이름만 적어 둔 동행자). 없으면 새 동행자로 추가. */
+  memberId: string | null;
+  createdBy: string;
+  createdAt: string;
+  expiresAt: string;
+  usedBy: string | null;
 }
 
 export type ConnectionRecord = Omit<ServiceConnection, 'secretRef'> & { hasDeviceSecret: boolean; financial?: boolean };
@@ -30,11 +43,33 @@ export interface UserSettings {
 
 export interface UserRecord {
   id: string;
-  /** 소문자로 정규화한 이메일. */
-  email: string;
+  /** 소문자로 정규화한 이메일. 소셜 로그인으로만 가입해 이메일을 받지 못했으면 null. */
+  email: string | null;
   name: string;
-  /** scrypt$N$r$p$salt$hash */
-  passwordHash: string;
+  /** scrypt$N$r$p$salt$hash. 소셜 로그인으로만 가입했으면 null. */
+  passwordHash: string | null;
+  createdAt: string;
+}
+
+export type SocialProvider = 'kakao' | 'apple' | 'google';
+
+/** 소셜 로그인 연결 (제공자의 사용자 번호 → 우리 사용자). 제공자 토큰은 저장하지 않는다. */
+export interface IdentityRecord {
+  provider: SocialProvider;
+  /** 제공자가 준 사용자 번호 (카카오 회원번호, 애플·구글 sub). */
+  subject: string;
+  userId: string;
+  /** 제공자가 확인한 이메일 (있으면, 보여주기용). */
+  email: string | null;
+  createdAt: string;
+}
+
+/** 비밀번호 재설정 코드 (사용자당 하나). 코드 원문은 저장하지 않는다. */
+export interface PasswordResetRecord {
+  userId: string;
+  codeHash: string;
+  expiresAt: string;
+  attempts: number;
   createdAt: string;
 }
 
@@ -92,6 +127,12 @@ export class EmailTakenError extends Error {
   }
 }
 
+export class IdentityTakenError extends Error {
+  constructor() {
+    super('이미 다른 계정에 연결된 로그인입니다');
+  }
+}
+
 export interface Store {
   readonly kind: 'memory' | 'postgres';
   init(): Promise<void>;
@@ -108,6 +149,17 @@ export interface Store {
   /** 세션 폐기. replacedBy를 주면 토큰 교체로 표시. */
   revokeSession(id: string, at: string, replacedBy?: string): Promise<void>;
   revokeUserSessions(userId: string, at: string): Promise<number>;
+  setPassword(userId: string, passwordHash: string): Promise<void>;
+
+  identity(provider: SocialProvider, subject: string): Promise<IdentityRecord | null>;
+  /** 이미 있으면 IdentityTakenError. */
+  addIdentity(rec: IdentityRecord): Promise<void>;
+  identitiesOf(userId: string): Promise<IdentityRecord[]>;
+  removeIdentity(userId: string, provider: SocialProvider): Promise<boolean>;
+
+  passwordReset(userId: string): Promise<PasswordResetRecord | null>;
+  /** null이면 지운다. */
+  setPasswordReset(userId: string, rec: PasswordResetRecord | null): Promise<void>;
 
   inboxAddress(userId: string): Promise<InboxAddressRecord | null>;
   inboxAddressByToken(token: string): Promise<InboxAddressRecord | null>;
@@ -131,6 +183,8 @@ export class MemoryStore implements Store {
   private sessions = new Map<string, SessionRecord>();
   private inboxAddrs = new Map<string, InboxAddressRecord>();
   private inbox: InboxItemRecord[] = [];
+  private identities: IdentityRecord[] = [];
+  private resets = new Map<string, PasswordResetRecord>();
   /** 테스트용: 다음 commit을 실패시킨다. */
   failNextCommit = false;
 
@@ -168,7 +222,7 @@ export class MemoryStore implements Store {
   }
 
   async createUser(u: UserRecord) {
-    if ([...this.users.values()].some((x) => x.email === u.email)) throw new EmailTakenError();
+    if (u.email && [...this.users.values()].some((x) => x.email === u.email)) throw new EmailTakenError();
     this.users.set(u.id, clone(u));
   }
   async userByEmail(email: string) {
@@ -198,6 +252,32 @@ export class MemoryStore implements Store {
         n++;
       }
     return n;
+  }
+  async setPassword(userId: string, passwordHash: string) {
+    const u = this.users.get(userId);
+    if (u) u.passwordHash = passwordHash;
+  }
+  async identity(provider: SocialProvider, subject: string) {
+    return clone(this.identities.find((i) => i.provider === provider && i.subject === subject) ?? null);
+  }
+  async addIdentity(rec: IdentityRecord) {
+    if (this.identities.some((i) => i.provider === rec.provider && i.subject === rec.subject)) throw new IdentityTakenError();
+    this.identities.push(clone(rec));
+  }
+  async identitiesOf(userId: string) {
+    return this.identities.filter((i) => i.userId === userId).map(clone);
+  }
+  async removeIdentity(userId: string, provider: SocialProvider) {
+    const n = this.identities.length;
+    this.identities = this.identities.filter((i) => !(i.userId === userId && i.provider === provider));
+    return this.identities.length < n;
+  }
+  async passwordReset(userId: string) {
+    return clone(this.resets.get(userId) ?? null);
+  }
+  async setPasswordReset(userId: string, rec: PasswordResetRecord | null) {
+    if (rec) this.resets.set(userId, clone(rec));
+    else this.resets.delete(userId);
   }
   async inboxAddress(userId: string) {
     return clone(this.inboxAddrs.get(userId) ?? null);

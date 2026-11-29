@@ -1,5 +1,5 @@
 import React from 'react';
-import { Text } from 'react-native';
+import { Pressable, Text } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator, type NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { DashboardScreen } from './screens/DashboardScreen';
@@ -20,6 +20,9 @@ import { AccountScreen } from './screens/AccountScreen';
 import { CardAlertsScreen } from './screens/CardAlertsScreen';
 import { StatementImportScreen } from './screens/StatementImportScreen';
 import { BookingInboxScreen } from './screens/BookingInboxScreen';
+import { TripSetupScreen } from './screens/TripSetupScreen';
+import { TripsScreen, WelcomeScreen } from './screens/TripsScreen';
+import { ItineraryScreen } from './screens/ItineraryScreen';
 import { useApp } from './store';
 import { C } from './ui/theme';
 
@@ -38,6 +41,11 @@ export type RootStack = {
   CardAlerts: undefined;
   StatementImport: undefined;
   BookingInbox: undefined;
+  Welcome: undefined;
+  Trips: undefined;
+  /** edit: 지금 여행 고치기. 없으면 새 여행 만들기. */
+  TripSetup: { edit?: boolean } | undefined;
+  Itinerary: undefined;
 };
 
 export type Nav = NativeStackNavigationProp<RootStack>;
@@ -55,7 +63,20 @@ function Tabs() {
   const review = ledger.summary().needsReviewCount;
   return (
     <Tab.Navigator screenOptions={{ tabBarActiveTintColor: C.ink, tabBarInactiveTintColor: C.mute, headerTitleStyle: { fontWeight: '800' } }}>
-      <Tab.Screen name="Home" component={DashboardScreen} options={{ title: ledger.trip.name, tabBarLabel: '홈', tabBarIcon: icon('🏠') }} />
+      <Tab.Screen
+        name="Home"
+        component={DashboardScreen}
+        options={({ navigation }) => ({
+          title: ledger.trip.name,
+          tabBarLabel: '홈',
+          tabBarIcon: icon('🏠'),
+          headerRight: () => (
+            <Pressable onPress={() => navigation.navigate('Trips')} hitSlop={8} style={{ paddingHorizontal: 16 }} accessibilityRole="button" testID="header-trips">
+              <Text style={{ color: C.accent, fontWeight: '700' }}>내 여행</Text>
+            </Pressable>
+          ),
+        })}
+      />
       <Tab.Screen name="Transactions" component={TransactionsScreen} options={{ title: '결제 내역', tabBarLabel: '내역', tabBarIcon: icon('🧾'), tabBarBadge: review || undefined }} />
       <Tab.Screen name="Add" component={AddExpenseScreen} options={{ title: '직접 추가', tabBarLabel: '추가', tabBarIcon: icon('➕') }} />
       <Tab.Screen name="Settlement" component={SettlementScreen} options={{ title: '동행·정산', tabBarLabel: '정산', tabBarIcon: icon('👥') }} />
@@ -65,9 +86,22 @@ function Tabs() {
 }
 
 export function RootNavigator() {
+  const { hasTrips } = useApp();
+  const opts = { headerBackTitle: '뒤로', headerTitleStyle: { fontWeight: '800' as const }, contentStyle: { backgroundColor: C.bg } };
+  // 여행이 하나도 없으면 첫 화면과 여행 만들기만
+  if (!hasTrips)
+    return (
+      <Stack.Navigator key="welcome" screenOptions={opts}>
+        <Stack.Screen name="Welcome" component={WelcomeScreen} options={{ title: 'Travel One' }} />
+        <Stack.Screen name="TripSetup" component={TripSetupScreen} options={{ title: '새 여행' }} />
+      </Stack.Navigator>
+    );
   return (
-    <Stack.Navigator screenOptions={{ headerBackTitle: '뒤로', headerTitleStyle: { fontWeight: '800' }, contentStyle: { backgroundColor: C.bg } }}>
+    <Stack.Navigator key="app" screenOptions={opts}>
       <Stack.Screen name="Tabs" component={Tabs} options={{ headerShown: false }} />
+      <Stack.Screen name="Trips" component={TripsScreen} options={{ title: '내 여행' }} />
+      <Stack.Screen name="TripSetup" component={TripSetupScreen} options={({ route }) => ({ title: route.params?.edit ? '여행 정보' : '새 여행' })} />
+      <Stack.Screen name="Itinerary" component={ItineraryScreen} options={{ title: '일정' }} />
       <Stack.Screen name="TxDetail" component={TxDetailScreen} options={{ title: '결제 상세' }} />
       <Stack.Screen name="Replan" component={ReplanScreen} options={{ title: '일정 재설계' }} />
       <Stack.Screen name="Review" component={ReviewScreen} options={{ title: '확인 필요' }} />

@@ -28,6 +28,12 @@ import {
   toMinor,
   parseStatement,
   parseBookingEmail,
+  sampleFxRates,
+  remapIds,
+  inviteCode,
+  normalizeInviteCode,
+  LEDGER_STATE_VERSION,
+  type LedgerState,
   refundGuide,
   assertConnectionAllowed,
   findSecretFields,
@@ -53,7 +59,9 @@ import {
 } from '@travel-one/core';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { AuthError, AuthService } from './auth.js';
-import { MemoryStore, StoreConflictError, type ConnectionRecord, type PersistedTrip, type Store, type UserSettings } from './store.js';
+import { DevMailer, type Mailer } from './mailer.js';
+import { MockSocialVerifier, type SocialVerifier } from './social.js';
+import { MemoryStore, StoreConflictError, type ConnectionRecord, type InviteRecord, type PersistedTrip, type Store, type UserSettings } from './store.js';
 
 export interface AppOptions {
   /** 토큰 → userId. 없으면 'dev-<userId>' 형식의 개발용 토큰을 받는다. */
@@ -75,6 +83,10 @@ export interface AppOptions {
   inboundSecret?: string;
   /** 예약 메일 전달 주소의 도메인 (기본: INBOUND_EMAIL_DOMAIN, 개발 모드는 inbox.travel-one.local). */
   inboundDomain?: string;
+  /** 소셜 로그인 토큰 확인 (기본: 개발 모드는 테스트용 MockSocialVerifier, 운영은 없음 = 준비 중). */
+  socialVerifier?: SocialVerifier;
+  /** 비밀번호 재설정 메일 (기본: 개발 모드는 DevMailer, 운영은 없음 = 준비 중). */
+  mailer?: Mailer;
 }
 
 interface TripState {
@@ -89,6 +101,8 @@ interface TripState {
   storedVersion: number;
   /** 마지막으로 저장한 거래 id (삭제된 거래를 DB에서도 지우기 위해). */
   storedTxIds: Set<string>;
+  joined: Set<string>;
+  invites: InviteRecord[];
 }
 
 interface Job {
@@ -117,7 +131,8 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
   const allowDev = opts.allowDevTokens ?? !production;
   const secret = opts.authSecret ?? process.env.AUTH_SECRET ?? (production ? '' : randomBytes(32).toString('hex'));
   if (!secret) throw new Error('운영 모드에서는 AUTH_SECRET 환경 변수가 필요합니다');
-  const fx = opts.fx ?? new StaticFxRates({ 'JPY/KRW': 9.0, 'USD/KRW': 1380, 'EUR/KRW': 1500 });
+  // 실제 환율 연동 전까지 예시 환율 (JPY 9.0, USD 1380, EUR 1500 등)
+  const fx = opts.fx ?? sampleFxRates();
   const now = opts.now ?? (() => new Date().toISOString());
   const trips = new Map<string, TripState>();
   const txIndex = new Map<string, string>(); // txId → tripId
@@ -134,7 +149,10 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
   const forecastEngine = new BudgetForecastEngine();
   let tripSeq = 0;
   let jobSeq = 0;
-  const auth = new AuthService(store, { secret, now });
+  const social = opts.socialVerifier ?? (production ? undefined : new MockSocialVerifier());
+  if (production && social instanceof MockSocialVerifier) throw new Error('운영 모드에서는 테스트용 소셜 로그인을 쓸 수 없습니다');
+  const mailer = opts.mailer ?? (production ? undefined : new DevMailer((m) => app.log.info({ to: m.to }, `[개발용 메일] ${m.subject}: ${m.text.split('\n')[0]}`)));
+  const auth = new AuthService(store, { secret, now, social, mailer });
 
   // ───────── 인증·멱등성 ─────────
   const userOf = (req: FastifyRequest): string => {
@@ -165,7 +183,7 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
     reply.header('Access-Control-Expose-Headers', 'ETag, Idempotent-Replay');
     if (req.method === 'OPTIONS') {
       reply.header('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE');
-      reply.header('Access-Control-Allow-Headers', 'Authorization, Content-Type, Idempotency-Key, If-Match');
+      reply.header('Access-Control-Allow-Headers', 'Authorization, Content-Type, Idempotency-Key, If-Match, If-None-Match');
       reply.header('Access-Control-Max-Age', '600');
       return reply.code(204).send();
     }
@@ -302,6 +320,8 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
       changeSeq: p?.changeSeq ?? 0,
       storedVersion,
       storedTxIds: new Set(storedVersion ? ledger.list({ includeDeleted: true }).map((t) => t.transactionId) : []),
+      joined: new Set(p?.joined ?? []),
+      invites: p?.invites ?? [],
     };
     ledger.subscribe((e) => {
       if (e.transactionId) {
@@ -323,6 +343,8 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
       changes: s.changes,
       paidTransfers: s.paidTransfers,
       proposals: [...s.proposals].map(([id, v]) => ({ id, proposal: v.proposal, status: v.status })),
+      joined: [...s.joined],
+      invites: s.invites,
     };
   }
 
@@ -451,6 +473,108 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
     return reply.code(201).send({ trip, budget: ledger.budget });
   });
 
+  // ───────── 여행 공유 (휴대폰 ↔ 서버) ─────────
+  // 휴대폰은 여행 원장을 통째로 올리고 받는다. version으로 낙관적 잠금: 그사이 다른 동행자가 올렸으면 409와 서버 상태.
+  const serverPrivacy = () => ({ consents: Object.fromEntries(PAYMENT_SOURCES.map((p) => [p, true])) as ConsentSettings, rawRetentionDays: 90, shareScope: 'shared_only' as const });
+
+  app.get('/api/v1/trips/:tripId/state', async (req, reply) => {
+    const s = tripFor(req, (req.params as { tripId: string }).tripId);
+    const etag = `"${s.storedVersion}"`;
+    if (req.headers['if-none-match'] === etag) return reply.code(304).send();
+    reply.header('etag', etag);
+    return { version: s.storedVersion, state: s.ledger.exportState(), joined: [...s.joined] };
+  });
+
+  app.put('/api/v1/trips/:tripId/state', async (req, reply) => {
+    const { tripId } = req.params as { tripId: string };
+    const u = uid(req);
+    const { state } = (req.body ?? {}) as { state?: LedgerState };
+    if (!state || state.schemaVersion !== LEDGER_STATE_VERSION) throw new HttpError(400, 'bad_request', '지원하지 않는 원장 형식입니다');
+    if (state.trip?.tripId !== tripId) throw new HttpError(400, 'bad_request', '여행 id가 맞지 않습니다');
+    if (!/^trip-[a-z0-9-]{1,40}$/.test(tripId)) throw new HttpError(400, 'bad_request', '여행 id 형식이 올바르지 않습니다');
+    if (findSecretFields(state).length) throw new HttpError(400, 'secret_not_allowed', '비밀값은 올릴 수 없습니다');
+    const ifMatch = req.headers['if-match'];
+    const expected = ifMatch == null ? 0 : Number(String(ifMatch).replace(/"/g, ''));
+    const cur = trips.get(tripId);
+    if (cur) {
+      if (!cur.ledger.trip.members.some((m) => m.id === u)) throw new HttpError(403, 'forbidden', '이 여행의 멤버가 아닙니다');
+      if (expected !== cur.storedVersion) return reply.code(409).send({ error: 'version_conflict', message: '동행자가 먼저 바꿨어요', version: cur.storedVersion, state: cur.ledger.exportState() });
+    } else if (expected !== 0) throw new HttpError(404, 'not_found', `여행 없음: ${tripId}`);
+    const next = structuredClone(state);
+    next.userId = u;
+    next.privacy = serverPrivacy();
+    // 초대로 들어온 사람은 옛 상태를 올려도 빠지지 않는다
+    for (const id of cur?.joined ?? []) if (!next.trip.members.some((m) => m.id === id)) next.trip.members.push(cur!.ledger.trip.members.find((m) => m.id === id) ?? { id, name: id });
+    if (!next.trip.members.some((m) => m.id === u)) throw new HttpError(400, 'bad_request', '올린 여행에 내가 멤버로 들어 있어야 합니다');
+    const ledger = TripLedger.fromState(next, { fx, now });
+    const old = cur;
+    const s = makeState(tripId, ledger, old ? persistTrip(old) : undefined, old?.storedVersion ?? 0);
+    if (old) s.storedTxIds = old.storedTxIds;
+    (req as Req).dirtyTrips.add(tripId);
+    return reply.code(old ? 200 : 201).send({ version: (old?.storedVersion ?? 0) + 1 });
+  });
+
+  /** 초대 코드 만들기. memberId: 이름만 적어 둔 동행자 자리를 이 코드로 들어올 사람에게 준다. */
+  app.post('/api/v1/trips/:tripId/invites', async (req, reply) => {
+    const { tripId } = req.params as { tripId: string };
+    const s = tripFor(req, tripId);
+    const u = uid(req);
+    const { memberId = null } = (req.body ?? {}) as { memberId?: string | null };
+    if (memberId) {
+      if (!s.ledger.trip.members.some((m) => m.id === memberId)) throw new HttpError(404, 'not_found', '동행자 없음');
+      if (memberId === u || s.joined.has(memberId)) throw new HttpError(409, 'already_joined', '이미 들어온 동행자입니다');
+    }
+    const at = now();
+    // 같은 자리에 아직 안 쓴 코드가 있으면 그것을 다시 준다
+    const live = s.invites.find((i) => !i.usedBy && i.memberId === memberId && Date.parse(i.expiresAt) > Date.parse(at));
+    if (live) {
+      (req as Req).dirtyTrips.delete(tripId); // 바뀐 것 없음
+      return reply.code(200).send(live);
+    }
+    let code = inviteCode(randomBytes(8));
+    while ([...trips.values()].some((t) => t.invites.some((i) => i.code === code))) code = inviteCode(randomBytes(8));
+    const inv: InviteRecord = { code, memberId, createdBy: u, createdAt: at, expiresAt: new Date(Date.parse(at) + 7 * 864e5).toISOString(), usedBy: null };
+    s.invites.push(inv);
+    return reply.code(201).send(inv);
+  });
+
+  const findInvite = (raw: string) => {
+    const code = normalizeInviteCode(raw);
+    for (const [tripId, s] of trips) {
+      const inv = s.invites.find((i) => i.code === code);
+      if (inv) return { tripId, s, inv };
+    }
+    return null;
+  };
+
+  /** 초대 코드 확인 (참여 전에 어떤 여행인지 보여 주기). */
+  app.get('/api/v1/invites/:code', async (req) => {
+    const f = findInvite((req.params as { code: string }).code);
+    if (!f || f.inv.usedBy || Date.parse(f.inv.expiresAt) <= Date.parse(now())) throw new HttpError(404, 'invite_not_found', '없거나 만료된 초대 코드예요');
+    const t = f.s.ledger.trip;
+    return { tripId: f.tripId, name: t.name, startDate: t.startDate, days: t.days, invitedBy: t.members.find((m) => m.id === f.inv.createdBy)?.name ?? '', memberName: f.inv.memberId ? (t.members.find((m) => m.id === f.inv.memberId)?.name ?? null) : null, members: t.members.length };
+  });
+
+  /** 초대 코드로 여행에 들어가기. 이름만 적어 둔 동행자 자리가 있으면 그 자리의 결제·나눠 낸 기록을 이어받는다. */
+  app.post('/api/v1/invites/:code/accept', async (req) => {
+    const u = uid(req);
+    const f = findInvite((req.params as { code: string }).code);
+    if (!f || Date.parse(f.inv.expiresAt) <= Date.parse(now())) throw new HttpError(404, 'invite_not_found', '없거나 만료된 초대 코드예요');
+    const { tripId, s, inv } = f;
+    if (s.ledger.trip.members.some((m) => m.id === u)) return { tripId, joined: false };
+    if (inv.usedBy) throw new HttpError(404, 'invite_not_found', '이미 쓴 초대 코드예요');
+    const me = await auth.user(u);
+    let state = s.ledger.exportState();
+    if (inv.memberId && state.trip.members.some((m) => m.id === inv.memberId)) state = remapIds(state, { [inv.memberId]: u });
+    else state.trip.members.push({ id: u, name: me?.name ?? u });
+    const next = makeState(tripId, TripLedger.fromState(state, { fx, now }), persistTrip(s), s.storedVersion);
+    next.storedTxIds = s.storedTxIds;
+    next.joined.add(u);
+    next.invites = s.invites.map((i) => (i.code === inv.code ? { ...i, usedBy: u } : i));
+    (req as Req).dirtyTrips.add(tripId);
+    return { tripId, joined: true };
+  });
+
   app.get('/api/v1/trips/:tripId', async (req) => {
     const { tripId } = req.params as { tripId: string };
     const s = tripFor(req, tripId);
@@ -569,6 +693,19 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
     const { duplicateId } = req.body as { duplicateId: string };
     if (txIndex.get(duplicateId) !== t.tripId) throw new HttpError(400, 'bad_request', '같은 여행의 거래만 병합할 수 있습니다');
     s.ledger.mergeManually(t.transactionId, duplicateId, uid(req));
+  });
+
+  // 잘못 합쳐진 결제 나누기: 나눌 수 있는 조각 보기 → 하나 떼기
+  app.get('/api/v1/transactions/:txId/merged-parts', async (req) => {
+    const { s, t } = txFor(req, (req.params as { txId: string }).txId);
+    return { items: s.ledger.mergedParts(t.transactionId) };
+  });
+  app.post('/api/v1/transactions/:txId/split', async (req, reply) => {
+    const { s, t } = txFor(req, (req.params as { txId: string }).txId);
+    const signalId = String((req.body as { signalId?: string } | undefined)?.signalId ?? '');
+    if (!s.ledger.mergedParts(t.transactionId).some((p) => p.signalId === signalId)) throw new HttpError(400, 'not_splittable', '나눌 수 있는 결제가 아닙니다');
+    const out = s.ledger.splitMerged(t.transactionId, signalId, { actorId: uid(req) });
+    return reply.code(201).send({ original: withPersonal(s.ledger, t, uid(req)), split: withPersonal(s.ledger, out, uid(req)) });
   });
 
   app.get('/api/v1/transactions/:txId/revisions', async (req) => {
@@ -999,6 +1136,30 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
     await auth.logout((req.body as { refreshToken?: string } | undefined)?.refreshToken);
     return reply.code(204).send();
   });
+
+  // 소셜 로그인 (카카오·애플·구글): 앱이 제공자 SDK로 받은 토큰을 확인한다. 지금은 테스트용 확인기만 있다.
+  app.post('/api/v1/auth/social', async (req, reply) => {
+    const r = await auth.socialLogin((req.body ?? {}) as Record<string, string>);
+    return reply.code(r.created ? 201 : 200).send(r);
+  });
+  // 비밀번호 재설정: 가입 여부와 상관없이 같은 응답
+  app.post('/api/v1/auth/password/forgot', async (req, reply) => {
+    await auth.forgotPassword((req.body ?? {}) as Record<string, string>);
+    return reply.code(202).send({ sent: true });
+  });
+  app.post('/api/v1/auth/password/reset', async (req) => auth.resetPassword((req.body ?? {}) as Record<string, string>));
+  // 비밀번호 바꾸기: 새 토큰을 돌려주므로 멱등성 저장소에 남지 않는 /auth/ 아래에 둔다
+  app.post('/api/v1/auth/password/change', async (req) => auth.changePassword(userOf(req), (req.body ?? {}) as Record<string, string>));
+  // 개발 모드: 보낸 메일 보기 (실제 메일 발송 연동 전 테스트용)
+  if (!production && mailer instanceof DevMailer)
+    app.get('/api/v1/auth/dev/mail', async (req) => {
+      const to = String((req.query as { to?: string }).to ?? '').toLowerCase();
+      return { items: mailer.sent.filter((m) => !to || m.to === to).reverse() };
+    });
+
+  app.get('/api/v1/me/login-methods', async (req) => auth.loginMethods(uid(req)));
+  app.post('/api/v1/me/identities', async (req) => auth.linkIdentity(uid(req), (req.body ?? {}) as Record<string, string>));
+  app.delete('/api/v1/me/identities/:provider', async (req) => auth.unlinkIdentity(uid(req), (req.params as { provider: string }).provider));
 
   app.get('/api/v1/me', async (req) => {
     const u = uid(req);

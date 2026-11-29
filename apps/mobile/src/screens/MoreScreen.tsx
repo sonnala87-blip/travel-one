@@ -12,7 +12,10 @@ export function MoreScreen() {
   const review = l.summary().needsReviewCount;
   const wallets = l.wallets.list();
   const items: Array<{ to: keyof RootStack; icon: string; title: string; subtitle?: string }> = [
-    { to: 'Account', icon: '👤', title: user ? user.name : '로그인·가입', subtitle: user ? user.email : '로그인하지 않음 · 이 기기에만 저장 중' },
+    { to: 'Account', icon: '👤', title: user ? user.name : '로그인·가입', subtitle: user ? (user.email ?? '소셜 로그인') : '로그인하지 않음 · 이 기기에만 저장 중' },
+    { to: 'Trips', icon: '🧳', title: '내 여행', subtitle: '여행 바꾸기 · 새 여행 만들기' },
+    { to: 'TripSetup', icon: '✏️', title: '여행 정보', subtitle: `${l.trip.days}일 · 동행 ${l.trip.members.length}명` },
+    { to: 'Itinerary', icon: '📅', title: '일정', subtitle: `${l.itinerary.length}개 일정` },
     { to: 'CardAlerts', icon: '🔔', title: '카드 결제 알림', subtitle: '알림을 읽어 자동 등록 · 문구 붙여넣기' },
     { to: 'StatementImport', icon: '📑', title: '명세서 올리기', subtitle: 'CSV·엑셀로 확정 금액 반영' },
     { to: 'BookingInbox', icon: '✉️', title: '예약 메일 전달', subtitle: '항공권·숙소 예약 메일을 전달해 등록' },
@@ -29,7 +32,7 @@ export function MoreScreen() {
     <Screen>
       <Card style={{ paddingVertical: 4 }}>
         {items.map((it) => (
-          <ListItem key={it.to} icon={it.icon} title={it.title} subtitle={it.subtitle} onPress={() => nav.navigate(it.to as never)} testID={`more-${it.to}`} />
+          <ListItem key={it.to} icon={it.icon} title={it.title} subtitle={it.subtitle} onPress={() => (it.to === 'TripSetup' ? nav.navigate('TripSetup', { edit: true }) : nav.navigate(it.to as never))} testID={`more-${it.to}`} />
         ))}
       </Card>
       <Sub>Travel One v0.3 · {l.trip.name}</Sub>

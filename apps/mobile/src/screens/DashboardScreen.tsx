@@ -2,6 +2,7 @@
 import React from 'react';
 import { Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
+import { tripPhase } from '@travel-one/core';
 import { useApp } from '../store';
 import { won, timeLabel } from '../format';
 import { Banner, Bar, Card, H, Progress, Row, Screen, Sub, s } from '../ui/kit';
@@ -15,11 +16,13 @@ export function DashboardScreen() {
   const today = ledger.today;
   const todayLimit = ledger.budget.daily[ledger.dayIso(today)] ?? ledger.budget.defaultDaily;
   const todaySpent = sm.byDay[today] ?? 0;
+  const ph = tripPhase(ledger.trip, ledger.now());
+  const when = ph.phase === 'before' ? `출발 D-${ph.daysUntil}` : ph.phase === 'after' ? '여행 끝' : `${today + 1}일차`;
 
   return (
     <Screen>
       <Card testID="free-card">
-        <Sub>{ledger.trip.name} · {today + 1}일차</Sub>
+        <Sub>{ledger.trip.name} · {when}</Sub>
         <Text style={[s.sub, { marginTop: 10 }]}>자유 사용 가능 예산</Text>
         <Text style={[s.big, sm.freeToSpend < 0 && { color: C.spent }]} accessibilityLabel={`자유 사용 가능 예산 ${won(sm.freeToSpend)}`}>
           {won(sm.freeToSpend)}

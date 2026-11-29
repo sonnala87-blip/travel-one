@@ -1,6 +1,6 @@
-/** S-05 수동 지출 추가 (3탭 이내 저장 목표: 금액 → 이름 → 저장) */
+/** S-05 수동 지출 추가 (3탭 이내 저장 목표: 금액 → 이름 → 저장). 영수증 사진을 붙이면 영수증 결제로 넣는다. */
 import React, { useMemo, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Image, Pressable, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { DEFAULT_CATEGORIES, classifyCategory, toMinor, type PaymentSignal } from '@travel-one/core';
 import { useApp } from '../store';
@@ -8,6 +8,7 @@ import { money, won } from '../format';
 import { Button, Card, Field, Screen, Segmented, Sub, Toggle, s } from '../ui/kit';
 import { C } from '../ui/theme';
 import type { Nav } from '../navigation';
+import { pickReceiptPhoto, saveReceiptPhoto } from '../receiptPhoto';
 
 type Method = 'cash' | 'card' | 'transit_card';
 
@@ -21,6 +22,20 @@ export function AddExpenseScreen() {
   const [method, setMethod] = useState<Method>('cash');
   const [cat, setCat] = useState<string | null>(null);
   const [shared, setShared] = useState(false);
+  const [photo, setPhoto] = useState<string | null>(null);
+  const [items, setItems] = useState('');
+  const [photoErr, setPhotoErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const pick = async (from: 'camera' | 'library') => {
+    setPhotoErr(null);
+    try {
+      const uri = await pickReceiptPhoto(from);
+      if (uri) setPhoto(uri);
+    } catch (e) {
+      setPhotoErr(e instanceof Error ? e.message : '사진을 가져오지 못했어요');
+    }
+  };
 
   const amount = toMinor(Number(amountText.replace(/[^\d.]/g, '')) || 0, currency);
   const suggested = name ? classifyCategory(name, l.categoryRules) : '기타';
@@ -29,9 +44,22 @@ export function AddExpenseScreen() {
   const walletShort = method !== 'card' && (!wallet || wallet.balance < amount);
   const rate = currency === l.trip.baseCurrency ? 1 : l.fx.rate(currency, l.trip.baseCurrency);
 
-  const save = () => {
+  const save = async () => {
+    setBusy(true);
+    let rawRef: string | undefined;
+    try {
+      if (photo) rawRef = await saveReceiptPhoto(photo);
+    } catch {
+      setPhotoErr('사진을 저장하지 못했어요. 사진 없이 저장하려면 사진을 빼 주세요');
+      setBusy(false);
+      return;
+    }
+    setBusy(false);
+    const lineItems = items.split(/[,\n]/).map((x) => x.trim()).filter(Boolean).slice(0, 50);
     const base: Omit<PaymentSignal, 'kind'> = {
-      source: 'manual',
+      source: photo ? 'receipt' : 'manual',
+      ...(rawRef ? { rawRef } : {}),
+      ...(lineItems.length ? { lineItems } : {}),
       merchantName: name.trim() || category,
       amount,
       currency,
@@ -47,11 +75,35 @@ export function AddExpenseScreen() {
     setName('');
     setCat(null);
     setShared(false);
+    setPhoto(null);
+    setItems('');
     if (r.transaction) nav.navigate('TxDetail', { id: r.transaction.transactionId });
   };
 
   return (
     <Screen>
+      <Card>
+        <Text style={s.label}>영수증 사진 (선택)</Text>
+        {photo ? (
+          <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+            <Image source={{ uri: photo }} style={{ width: 72, height: 96, borderRadius: 8, backgroundColor: '#eef1f5' }} resizeMode="cover" testID="receipt-thumb" />
+            <View style={{ flex: 1, gap: 6 }}>
+              <Sub>사진은 이 휴대폰에만 저장돼요. 사진을 보며 금액과 가게 이름을 적어 주세요. 카드 결제 알림과 같은 결제면 하나로 합쳐요.</Sub>
+              <Button small kind="ghost" title="사진 빼기" onPress={() => setPhoto(null)} />
+            </View>
+          </View>
+        ) : (
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <View style={{ flex: 1 }}>
+              <Button small kind="secondary" title="📷 찍기" onPress={() => pick('camera')} testID="receipt-camera" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Button small kind="secondary" title="🖼 사진에서 고르기" onPress={() => pick('library')} testID="receipt-library" />
+            </View>
+          </View>
+        )}
+        {photoErr ? <Sub style={{ color: C.spent, marginTop: 4 }}>{photoErr}</Sub> : null}
+      </Card>
       <Card>
         <Segmented
           value={currency}
@@ -88,10 +140,11 @@ export function AddExpenseScreen() {
             </Pressable>
           ))}
         </View>
+        {photo ? <Field label="품목 (쉼표로 나눠서, 선택)" value={items} onChangeText={setItems} placeholder="예: 오니기리, 녹차" testID="receipt-items" /> : null}
         <Toggle label="공동 경비" hint="동행자와 나눠 낼 지출" value={shared} onChange={setShared} />
       </Card>
-      <Button title="저장" onPress={save} disabled={amount <= 0 || walletShort} testID="save-expense" />
-      <Sub>영수증 촬영(OCR)은 1단계에서 카메라와 함께 붙여요.</Sub>
+      <Button title={photo ? '영수증으로 저장' : '저장'} onPress={save} disabled={amount <= 0 || walletShort || busy} testID="save-expense" />
+      <Sub>사진 속 글자 자동 읽기는 출시 전에 붙여요. 지금은 사진과 함께 직접 적어 저장해요.</Sub>
     </Screen>
   );
 }

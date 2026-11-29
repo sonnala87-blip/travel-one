@@ -17,3 +17,5 @@ export * from './connections.js';
 export * from './fixtures.js';
 export * from './statement.js';
 export * from './bookingEmail.js';
+export * from './tripSetup.js';
+export * from './tripShare.js';

@@ -50,7 +50,7 @@ function ToastView() {
 
 /** 저장된 데이터·로그인 확인 → 로그인 화면 또는 앱 */
 function Gate() {
-  const { hydrated, authChecked, user, guest } = useApp();
+  const { hydrated, authChecked, user, guest, hasTrips } = useApp();
   if (!hydrated || !authChecked)
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: C.bg }}>
@@ -59,7 +59,8 @@ function Gate() {
     );
   if (!user && !guest) return <LoginScreen />;
   return (
-    <NavigationContainer ref={navRef} theme={theme}>
+    // 첫 여행을 만들면 화면 묶음이 통째로 바뀌므로 내비게이션 상태도 새로 시작한다
+    <NavigationContainer key={hasTrips ? 'app' : 'welcome'} ref={navRef} theme={theme}>
       <RootNavigator />
     </NavigationContainer>
   );

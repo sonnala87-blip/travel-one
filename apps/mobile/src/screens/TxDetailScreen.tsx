@@ -1,6 +1,6 @@
 /** S-04 거래 상세·편집 */
 import React, { useEffect, useState } from 'react';
-import { Linking, Pressable, Text, View } from 'react-native';
+import { Image, Linking, Pressable, Text, View } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { DEFAULT_CATEGORIES, refundGuide } from '@travel-one/core';
 import { useApp } from '../store';
@@ -9,6 +9,35 @@ import { Button, Card, Chip, Field, H, Row, Screen, Sub, Toggle, s } from '../ui
 import { C } from '../ui/theme';
 import { statusChips } from './TransactionsScreen';
 import type { Nav, RootStack } from '../navigation';
+import { isReceiptPhotoRef, receiptPhotoUri } from '../receiptPhoto';
+
+function ReceiptPhotos({ refs }: { refs: string[] }) {
+  const [uris, setUris] = useState<string[] | null>(null);
+  const key = refs.join(',');
+  useEffect(() => {
+    let alive = true;
+    Promise.all(refs.map(receiptPhotoUri)).then((u) => alive && setUris(u.filter((x): x is string => !!x)));
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  if (!refs.length) return null;
+  return (
+    <Card>
+      <H>영수증 사진</H>
+      {uris?.length ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {uris.map((u) => (
+            <Image key={u.slice(0, 80)} source={{ uri: u }} style={{ width: 120, height: 160, borderRadius: 8, backgroundColor: '#eef1f5' }} resizeMode="cover" testID="tx-receipt-photo" />
+          ))}
+        </View>
+      ) : uris ? (
+        <Sub>사진은 찍은 사람의 휴대폰에만 있어요.</Sub>
+      ) : null}
+    </Card>
+  );
+}
 
 function KV({ k, v, edited }: { k: string; v: string; edited?: boolean }) {
   return (
@@ -48,6 +77,14 @@ export function TxDetailScreen() {
   const guide = refundGuide(t, connections.catalog(), connections.list(), l.merchantOf(t));
   const canRefund = !t.refundOf && t.transactionType === 'purchase' && !['voided', 'refunded', 'excluded'].includes(t.paymentStatus);
   const signals = l.storedSignals().filter((g) => t.signalIds.includes(g.id));
+  const parts = t.deletedAt ? [] : l.mergedParts(t.transactionId);
+  const photoRefs = [...new Set([t.originalDataReference, ...signals.filter((g) => g.source === 'receipt').map((g) => g.rawRef)].filter(isReceiptPhotoRef))];
+
+  const split = (signalId: string) => {
+    const out = l.splitMerged(t.transactionId, signalId, { actorId: l.userId });
+    refresh();
+    showToast({ text: `따로 나눴어요: ${l.merchantOf(out)} ${money(out.originalAmount, out.originalCurrency)}` });
+  };
 
   const save = () => {
     const n = amount.trim() === '' ? undefined : Number(amount.replace(/[^\d]/g, ''));
@@ -86,6 +123,23 @@ export function TxDetailScreen() {
             {dup ? <Button kind="secondary" title={`${l.merchantOf(dup)}와 같은 결제로 합치기`} onPress={() => (l.mergeManually(dup.transactionId, t.transactionId), nav.goBack())} /> : null}
             <Button kind="secondary" title="여행과 무관 · 제외" onPress={() => (l.exclude(t.transactionId), refresh())} />
           </View>
+        </Card>
+      ) : null}
+
+      <ReceiptPhotos refs={photoRefs} />
+
+      {parts.length ? (
+        <Card>
+          <H>하나로 합쳐진 결제</H>
+          <Sub>다른 결제인데 같은 결제로 합쳐졌다면 따로 나누세요. 같은 금액의 결제가 하나 더 생겨요.</Sub>
+          {parts.map((p) => (
+            <Row key={p.signalId} style={{ borderTopWidth: 1, borderTopColor: C.line, paddingVertical: 8, marginTop: 6 }}>
+              <Text style={[s.body, { flex: 1 }]}>
+                {SOURCE_ICON[p.source]} {p.mergedTransactionId ? `직접 합친 결제 (${SOURCE_LABEL[p.source]})` : SOURCE_LABEL[p.source]} · {timeLabel(p.receivedAt, off)}
+              </Text>
+              <Button small kind="secondary" title="따로 나누기" onPress={() => split(p.signalId)} testID={`split-${p.signalId}`} />
+            </Row>
+          ))}
         </Card>
       ) : null}
 

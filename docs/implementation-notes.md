@@ -209,7 +209,7 @@ Travel One은 각 사이트·서비스로 가는 연결의 편의만 제공한�
 ## 휴대폰 테스트 (안드로이드 테스트 앱 + 테스트 서버)
 
 - 테스트 서버: `render.yaml`(Render 무료 웹 서비스 + PostgreSQL). `NODE_ENV=production`이라 개발용 `dev-` 토큰·개발용 메일함은 닫혀 있고, `TEST_SERVER=1`로 테스트용 소셜 로그인만 연다. 실제 출시 서버에서는 `TEST_SERVER`를 켜지 않는다. 재설정 메일은 메일 발송 연동 전이라 ‘준비 중’(503).
-- 테스트 앱: GitHub Actions ‘Android test app’을 수동 실행하면(서버 주소 입력 또는 저장소 변수 `TEST_API_URL`) `expo prebuild` → `gradlew assembleRelease`로 APK를 만들어 GitHub Release(사전 출시)에 올린다. 디버그 키로 서명한 테스트용이라 스토어에 올릴 수 없다. 작업 브랜치에 올리면 만들어지는지만 확인한다.
+- 테스트 앱: GitHub Actions ‘Android test app’을 수동 실행하면(서버 주소 입력 또는 저장소 변수 `TEST_API_URL`) `expo prebuild` → `gradlew assembleRelease`로 APK를 만들어 GitHub Release(사전 출시)에 올린다. 디버그 키로 서명한 테스트용이라 스토어에 올릴 수 없다. 알림 접근을 요청하는 앱은 Play 프로텍트(사기 방지)가 스토어 밖 설치를 막으므로, 테스트 앱은 기본으로 카드 결제 알림 읽기를 빼고 만든다(`notification_reading` 입력으로 켤 수 있음). 이 기능은 Play 스토어 내부 테스트 트랙으로 시험한다. 작업 브랜치에 올리면 만들어지는지만 확인한다.
 - 웹 미리보기(로그인 없이 둘러보기만): 웹으로 내보낸 앱을 한 파일로 묶어 Claude 미리보기 페이지로 올렸다.
 
 ## 앱 화면 (apps/mobile)

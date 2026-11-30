@@ -234,6 +234,19 @@ export interface TripBudget {
   defaultDaily: number;
   /** 하루 계획 재량 지출 (일정에 없던 지출 예상치). */
   plannedDailyDiscretionary: number;
+  /**
+   * 예산을 어떻게 입력했는지. personal = 내 몫만, group = 일행 전체 금액.
+   * total 등 나머지 값은 항상 "내 몫" 기준이다 (group이면 amount ÷ members, 내림).
+   */
+  entry?: BudgetEntry;
+}
+
+export interface BudgetEntry {
+  mode: 'personal' | 'group';
+  /** 입력한 금액 그대로 (group이면 일행 전체). */
+  amount: number;
+  /** 입력할 때 인원 수. */
+  members: number;
 }
 
 export interface ItineraryItem {
@@ -255,6 +268,12 @@ export interface ItineraryItem {
   satisfactionLoss?: number;
   /** 재설계로 바뀌었으면 원래 값. */
   original?: { title: string; estimatedCost: number };
+  /** 시작 시각 'HH:MM' (현지). 없으면 그날 맨 뒤에 놓인다. */
+  time?: string;
+  /** 어디서 (장소·주소 메모). */
+  place?: string;
+  /** 어떻게 가는지 (예: 지하철, 신칸센, 도보). */
+  transport?: string;
 }
 
 export interface ReplanOption {
@@ -306,6 +325,21 @@ export interface Trip {
   members: TripMember[];
   /** 카드 해외 결제 수수료율 (예: 0.0125). 카드 끝 4자리 → 수수료율, 기본값은 'default'. */
   foreignFeeRates: Record<string, number>;
+  /**
+   * 들르는 도시 순서 (첫 도시 → 경유지 …). 없으면 예전 여행 (도시 구분 없음).
+   * startDay는 그 도시에 도착하는 일차 (0부터), nights는 그 도시에서 자는 밤 수.
+   */
+  stops?: TripStop[];
+}
+
+export interface TripStop {
+  id: string;
+  /** DESTINATIONS의 code. */
+  country: string;
+  city: string;
+  startDay: number;
+  nights: number;
+  utcOffsetMinutes: number;
 }
 
 export type ConsentSettings = Record<PaymentSource, boolean>;

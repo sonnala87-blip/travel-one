@@ -327,8 +327,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const createTrip = useCallback(
     (input: Omit<NewTripInput, 'userId'>) => {
-      const { trip, budget } = buildTrip({ ...input, userId: ME });
-      const l = new TripLedger({ trip, budget, userId: ME, fx: sampleFxRates(trip.baseCurrency), now: realNow });
+      const { trip, budget, itinerary } = buildTrip({ ...input, userId: ME });
+      const l = new TripLedger({ trip, budget, itinerary, userId: ME, fx: sampleFxRates(trip.baseCurrency), now: realNow });
       ledgers.current.set(trip.tripId, { ledger: l, sample: false });
       setActiveId(trip.tripId);
       setTripsVersion((v) => v + 1);

@@ -24,6 +24,7 @@ import {
 } from './reconcile.js';
 import { equalSplit, scaleSplits, settle, type SettlementResult } from './settlement.js';
 import { TransactionStateMachine } from './stateMachine.js';
+import { layoutStops } from './tripSetup.js';
 import {
   ASSET_MOVEMENT_TYPES,
   HOLD_TYPES,
@@ -1179,11 +1180,15 @@ export class TripLedger {
   // ───────── 여행·일정 편집 ─────────
 
   /** 여행 이름·날짜·시간대·방문 통화 바꾸기. 이미 있는 거래는 그대로 두고 날짜 계산만 새 기간으로 한다. */
-  updateTrip(patch: Partial<Pick<Trip, 'name' | 'startDate' | 'days' | 'utcOffsetMinutes' | 'localCurrencies' | 'foreignFeeRates'>>): Trip {
+  updateTrip(patch: Partial<Pick<Trip, 'name' | 'startDate' | 'days' | 'utcOffsetMinutes' | 'localCurrencies' | 'foreignFeeRates' | 'stops'>>): Trip {
     if (patch.days != null && (!Number.isInteger(patch.days) || patch.days < 1)) throw new Error('여행 기간은 1일 이상이어야 합니다');
     Object.assign(this.trip, patch);
-    // 기간이 줄면 범위를 벗어난 일정은 마지막 날로
+    // 기간이 줄면 범위를 벗어난 일정은 마지막 날로, 도시 일정은 다시 배치 (자리 없는 경유지는 빠진다)
     for (const it of this.itinerary) if (it.day >= this.trip.days) it.day = this.trip.days - 1;
+    if (this.trip.stops?.length) {
+      this.trip.stops = layoutStops(this.trip.stops, this.trip.days);
+      this.trip.utcOffsetMinutes = this.trip.stops[0].utcOffsetMinutes;
+    }
     this.emit('budget.changed');
     return this.trip;
   }
@@ -1216,9 +1221,10 @@ export class TripLedger {
     this.emit('budget.changed');
   }
 
-  addItineraryItem(input: { day: number; title: string; category: string; estimatedCost: number; essential?: boolean; isPaid?: boolean; isUserLocked?: boolean; alternative?: ItineraryItem['alternative'] }): ItineraryItem {
+  addItineraryItem(input: { day: number; title: string; category: string; estimatedCost: number; essential?: boolean; isPaid?: boolean; isUserLocked?: boolean; alternative?: ItineraryItem['alternative']; time?: string; place?: string; transport?: string }): ItineraryItem {
     if (!input.title.trim()) throw new Error('일정 이름을 입력해 주세요');
     if (!Number.isInteger(input.estimatedCost) || input.estimatedCost < 0) throw new Error('예상 비용은 0 이상의 정수여야 합니다');
+    checkItineraryTime(input.time);
     let n = this.itinerary.length + 1;
     while (this.itinerary.some((x) => x.id === `it${n}`)) n++;
     const item: ItineraryItem = {
@@ -1231,20 +1237,38 @@ export class TripLedger {
       isPaid: input.isPaid ?? false,
       isUserLocked: input.isUserLocked ?? false,
       alternative: input.alternative,
+      ...itineraryDetail(input),
     };
     this.itinerary.push(item);
     this.emit('budget.changed');
     return item;
   }
 
-  updateItineraryItem(id: string, patch: Partial<Pick<ItineraryItem, 'day' | 'title' | 'category' | 'estimatedCost' | 'essential' | 'isPaid' | 'isUserLocked' | 'alternative'>>): ItineraryItem {
+  updateItineraryItem(id: string, patch: Partial<Pick<ItineraryItem, 'day' | 'title' | 'category' | 'estimatedCost' | 'essential' | 'isPaid' | 'isUserLocked' | 'alternative' | 'time' | 'place' | 'transport'>>): ItineraryItem {
     const it = this.itinerary.find((x) => x.id === id);
     if (!it) throw new NotFoundError(`일정 없음: ${id}`);
     if (patch.estimatedCost != null && (!Number.isInteger(patch.estimatedCost) || patch.estimatedCost < 0)) throw new Error('예상 비용은 0 이상의 정수여야 합니다');
-    Object.assign(it, patch);
+    checkItineraryTime(patch.time);
+    const { time, place, transport, ...rest } = patch;
+    Object.assign(it, rest);
+    // 시간·장소·이동 수단은 빈 값이면 지운다
+    for (const [k, v] of Object.entries({ time, place, transport }) as Array<['time' | 'place' | 'transport', string | undefined]>) {
+      if (!(k in patch)) continue;
+      const d = itineraryDetail({ [k]: v });
+      if (d[k] != null) it[k] = d[k];
+      else delete it[k];
+    }
     if (patch.day != null) it.day = Math.max(0, Math.min(this.trip.days - 1, Math.floor(patch.day)));
     this.emit('budget.changed');
     return it;
+  }
+
+  /** 날짜·시간 순 일정 (시간 없는 일정은 그날 맨 뒤, 같으면 넣은 순서). */
+  timeline(): ItineraryItem[] {
+    return this.itinerary
+      .map((it, i) => ({ it, i }))
+      .sort((a, b) => a.it.day - b.it.day || (a.it.time ?? '99:99').localeCompare(b.it.time ?? '99:99') || a.i - b.i)
+      .map((x) => x.it);
   }
 
   removeItineraryItem(id: string): void {
@@ -1433,4 +1457,24 @@ export class TripLedger {
   localDateOf(t: Transaction): string {
     return localDate(this.trip, this.dateOf(t));
   }
+}
+
+function checkItineraryTime(t: string | undefined): void {
+  if (t == null || t === '') return;
+  const m = /^(\d{1,2}):(\d{2})$/.exec(t.trim());
+  if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) throw new Error('시간은 09:30처럼 넣어 주세요');
+}
+
+function itineraryDetail(input: { time?: string; place?: string; transport?: string }): Pick<ItineraryItem, 'time' | 'place' | 'transport'> {
+  const out: Pick<ItineraryItem, 'time' | 'place' | 'transport'> = {};
+  const t = input.time?.trim();
+  if (t) {
+    const [h, mm] = t.split(':');
+    out.time = `${h.padStart(2, '0')}:${mm}`;
+  }
+  const p = input.place?.trim().slice(0, 60);
+  if (p) out.place = p;
+  const tr = input.transport?.trim().slice(0, 30);
+  if (tr) out.transport = tr;
+  return out;
 }

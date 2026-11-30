@@ -21,6 +21,10 @@ export const TOKYO_TRIP: Trip = {
     { id: 'junho', name: '준호' },
   ],
   foreignFeeRates: { default: 0.0125 },
+  stops: [
+    { id: 's1', country: 'JP', city: '도쿄', startDay: 0, nights: 3, utcOffsetMinutes: 540 },
+    { id: 's2', country: 'JP', city: '하코네', startDay: 3, nights: 1, utcOffsetMinutes: 540 },
+  ],
 };
 
 export const TOKYO_BUDGET: TripBudget = {
@@ -34,14 +38,14 @@ export const TOKYO_BUDGET: TripBudget = {
 
 export function tokyoItinerary(): ItineraryItem[] {
   return [
-    { id: 'i1', day: 1, title: '츠키지 시장 점심', category: '식비', estimatedCost: 45_000, isPaid: false, isUserLocked: false, alternative: { title: '회전초밥 체인 점심', estimatedCost: 22_000 } },
-    { id: 'i2', day: 1, title: '도쿄 타워 전망대', category: '관광', estimatedCost: 30_000, isPaid: false, isUserLocked: false, alternative: { title: '도쿄도청 무료 전망대', estimatedCost: 0 } },
-    { id: 'i8', day: 2, title: '팀랩 입장', category: '관광', estimatedCost: 38_000, isPaid: false, isUserLocked: false },
-    { id: 'i3', day: 2, title: '시부야 스카이', category: '관광', estimatedCost: 25_000, isPaid: false, isUserLocked: true, alternative: { title: '무료 전망 데크', estimatedCost: 0 } },
-    { id: 'i4', day: 2, title: '가이세키 저녁', category: '식비', estimatedCost: 140_000, isPaid: false, isUserLocked: false, satisfactionLoss: 2, alternative: { title: '이자카야 저녁', estimatedCost: 50_000 }, upgrade: { title: '스시 오마카세 저녁', estimatedCost: 220_000 } },
-    { id: 'i5', day: 3, title: '하코네 왕복 특급열차', category: '교통', estimatedCost: 70_000, isPaid: false, isUserLocked: false, alternative: { title: '일반 열차 + 프리패스', estimatedCost: 52_000, requiresBookingChange: true }, upgrade: { title: '특급 그린석 업그레이드', estimatedCost: 98_000, requiresBookingChange: true } },
-    { id: 'i6', day: 3, title: '료칸 온천 입욕', category: '관광', estimatedCost: 30_000, isPaid: false, isUserLocked: false, alternative: { title: '마을 공중 온천', estimatedCost: 9_000 } },
-    { id: 'i7', day: 4, title: '공항 리무진 버스', category: '교통', estimatedCost: 28_000, isPaid: false, isUserLocked: false, alternative: { title: '전철 환승으로 공항 이동', estimatedCost: 12_000 }, upgrade: { title: '공항 택시', estimatedCost: 95_000 } },
+    { id: 'i1', time: '12:00', place: '츠키지 장외시장', transport: '지하철', day: 1, title: '츠키지 시장 점심', category: '식비', estimatedCost: 45_000, isPaid: false, isUserLocked: false, alternative: { title: '회전초밥 체인 점심', estimatedCost: 22_000 } },
+    { id: 'i2', time: '16:30', place: '도쿄 타워', transport: '지하철', day: 1, title: '도쿄 타워 전망대', category: '관광', estimatedCost: 30_000, isPaid: false, isUserLocked: false, alternative: { title: '도쿄도청 무료 전망대', estimatedCost: 0 } },
+    { id: 'i8', time: '10:00', place: '팀랩 플래닛 (도요스)', transport: '유리카모메', day: 2, title: '팀랩 입장', category: '관광', estimatedCost: 38_000, isPaid: false, isUserLocked: false },
+    { id: 'i3', time: '17:30', place: '시부야 스크램블 스퀘어', transport: '지하철', day: 2, title: '시부야 스카이', category: '관광', estimatedCost: 25_000, isPaid: false, isUserLocked: true, alternative: { title: '무료 전망 데크', estimatedCost: 0 } },
+    { id: 'i4', time: '19:30', place: '긴자', transport: '택시', day: 2, title: '가이세키 저녁', category: '식비', estimatedCost: 140_000, isPaid: false, isUserLocked: false, satisfactionLoss: 2, alternative: { title: '이자카야 저녁', estimatedCost: 50_000 }, upgrade: { title: '스시 오마카세 저녁', estimatedCost: 220_000 } },
+    { id: 'i5', time: '08:30', place: '신주쿠역 → 하코네유모토', transport: '특급열차', day: 3, title: '하코네 왕복 특급열차', category: '교통', estimatedCost: 70_000, isPaid: false, isUserLocked: false, alternative: { title: '일반 열차 + 프리패스', estimatedCost: 52_000, requiresBookingChange: true }, upgrade: { title: '특급 그린석 업그레이드', estimatedCost: 98_000, requiresBookingChange: true } },
+    { id: 'i6', time: '15:00', place: '하코네 료칸', transport: '도보', day: 3, title: '료칸 온천 입욕', category: '관광', estimatedCost: 30_000, isPaid: false, isUserLocked: false, alternative: { title: '마을 공중 온천', estimatedCost: 9_000 } },
+    { id: 'i7', time: '10:00', place: '하코네 → 나리타 공항', transport: '리무진 버스', day: 4, title: '공항 리무진 버스', category: '교통', estimatedCost: 28_000, isPaid: false, isUserLocked: false, alternative: { title: '전철 환승으로 공항 이동', estimatedCost: 12_000 }, upgrade: { title: '공항 택시', estimatedCost: 95_000 } },
   ];
 }
 

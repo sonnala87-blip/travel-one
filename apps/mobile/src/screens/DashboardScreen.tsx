@@ -1,12 +1,11 @@
-/** S-01 예산 대시보드 */
-import React, { useState } from 'react';
+/** 예산 탭: 자유 사용 가능 예산, 예상 최종 비용, 오늘 예산, 카테고리별 */
+import React from 'react';
 import { Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { stopForDay, transferOnDay, tripPhase, type TripLedger } from '@travel-one/core';
+import { tripPhase } from '@travel-one/core';
 import { useApp } from '../store';
 import { won, timeLabel } from '../format';
 import { Banner, Bar, Button, Card, H, Progress, Row, Screen, Sub, s } from '../ui/kit';
-import { itineraryMeta } from './ItineraryScreen';
 import { C } from '../ui/theme';
 import type { Nav } from '../navigation';
 
@@ -85,10 +84,11 @@ export function DashboardScreen() {
         <Sub style={{ marginTop: 6 }}>오늘 남은 금액 {won(todayLimit - todaySpent)}</Sub>
       </Card>
 
-      <TripTimeline ledger={ledger} fromDay={ph.phase === 'during' ? today : 0} onOpen={() => nav.navigate('Itinerary')} />
-
       <Card>
-        <H>카테고리별</H>
+        <Row>
+          <H>카테고리별</H>
+          <Button small kind="ghost" title="예산 설정" onPress={() => nav.navigate('Budget')} testID="money-budget-edit" />
+        </Row>
         {Object.entries(ledger.budget.categories).map(([cat, lim]) => {
           const v = sm.byCategory[cat] ?? 0;
           return (
@@ -119,70 +119,3 @@ export function DashboardScreen() {
   );
 }
 
-const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
-const dateLabel = (iso: string) => `${iso.slice(5).replace('-', '/')} (${WEEK[new Date(`${iso}T00:00:00Z`).getUTCDay()]})`;
-
-/** 날짜 → 시간 순 여행 일정: 어느 도시에서, 몇 시에, 어디를 어떻게 가고, 얼마 쓰는지. */
-function TripTimeline({ ledger: l, fromDay, onOpen }: { ledger: TripLedger; fromDay: number; onOpen: () => void }) {
-  const [all, setAll] = useState(false);
-  const timeline = l.timeline();
-  const plan = l.dailyPlan();
-  const stops = l.trip.stops ?? [];
-  const first = all ? 0 : fromDay;
-  const last = all ? l.trip.days : Math.min(l.trip.days, fromDay + 3);
-  const shown = Array.from({ length: last - first }, (_, k) => first + k);
-
-  return (
-    <Card testID="home-timeline">
-      <Row>
-        <H>여행 일정</H>
-        <Button small kind="ghost" title="일정 짜기" onPress={onOpen} testID="home-timeline-edit" />
-      </Row>
-      {stops.length ? (
-        <Sub style={{ marginBottom: 6 }}>
-          {stops.map((x) => `${x.city}${x.nights ? ` ${x.nights}박` : ''}`).join(' → ')}
-        </Sub>
-      ) : null}
-      {!timeline.length ? <Sub>아직 일정이 없어요. 날짜별로 어디를 어떻게 갈지, 얼마 쓸지 적어 두면 여기 날짜·시간 순으로 보여요.</Sub> : null}
-      {timeline.length
-        ? shown.map((d) => {
-            const items = timeline.filter((i) => i.day === d);
-            const move = transferOnDay(l.trip, d);
-            const city = stopForDay(l.trip, d)?.city;
-            const p = plan[d];
-            return (
-              <View key={d} style={{ marginTop: 8 }} testID={`home-day-${d}`}>
-                <Row style={{ backgroundColor: '#f4f5f7', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 5 }}>
-                  <Text style={[s.sub, { fontWeight: '700', color: C.ink, flex: 1 }]}>
-                    {d + 1}일차 · {dateLabel(l.dayIso(d))}
-                    {move ? ` · ${move[0].city} → ${move[1].city}` : city ? ` · ${city}` : ''}
-                  </Text>
-                  <Sub>
-                    {p && p.planned ? `예정 ${won(p.planned)}` : ''}
-                    {p && p.spent ? `${p.planned ? ' · ' : ''}쓴 돈 ${won(p.spent)}` : ''}
-                  </Sub>
-                </Row>
-                {!items.length ? <Sub style={{ paddingHorizontal: 8, paddingTop: 4 }}>계획 없음</Sub> : null}
-                {items.map((i) => (
-                  <View key={i.id} style={{ flexDirection: 'row', paddingHorizontal: 8, paddingTop: 6, gap: 8 }} testID="home-item">
-                    <Text style={[s.sub, s.num, { width: 44, color: i.time ? C.ink : C.mute }]}>{i.time ?? '—'}</Text>
-                    <View style={{ flex: 1 }}>
-                      <Text style={[s.body, i.isPaid && { color: C.mute }]}>{i.title}</Text>
-                      <Sub>{itineraryMeta(i)}</Sub>
-                    </View>
-                    <Text style={[s.sub, s.num, { color: i.isPaid ? C.mute : C.ink }]}>{i.isPaid ? '낸 돈' : i.estimatedCost ? won(i.estimatedCost) : ''}</Text>
-                  </View>
-                ))}
-              </View>
-            );
-          })
-        : null}
-      {timeline.length && (first > 0 || last < l.trip.days) ? (
-        <View style={{ marginTop: 8 }}>
-          <Button small kind="secondary" title={`전체 ${l.trip.days}일 일정 보기`} onPress={() => setAll(true)} testID="home-timeline-all" />
-        </View>
-      ) : null}
-      {all ? <Button small kind="ghost" title="접기" onPress={() => setAll(false)} /> : null}
-    </Card>
-  );
-}

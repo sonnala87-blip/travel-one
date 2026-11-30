@@ -15,7 +15,7 @@ export function MoreScreen() {
     { to: 'Account', icon: '👤', title: user ? user.name : '로그인·가입', subtitle: user ? (user.email ?? '소셜 로그인') : '로그인하지 않음 · 이 기기에만 저장 중' },
     { to: 'Trips', icon: '🧳', title: '내 여행', subtitle: '여행 바꾸기 · 새 여행 만들기' },
     { to: 'TripSetup', icon: '✏️', title: '여행 정보', subtitle: `${l.trip.days}일 · 동행 ${l.trip.members.length}명` },
-    { to: 'Itinerary', icon: '📅', title: '일정', subtitle: `${l.itinerary.length}개 일정` },
+    { to: 'Add', icon: '➕', title: '결제 직접 추가', subtitle: '현금·영수증 사진·수동 입력' },
     { to: 'CardAlerts', icon: '🔔', title: '카드 결제 알림', subtitle: '알림을 읽어 자동 등록 · 문구 붙여넣기' },
     { to: 'StatementImport', icon: '📑', title: '명세서 올리기', subtitle: 'CSV·엑셀로 확정 금액 반영' },
     { to: 'BookingInbox', icon: '✉️', title: '예약 메일 전달', subtitle: '항공권·숙소 예약 메일을 전달해 등록' },

@@ -3,6 +3,7 @@ import { Pressable, Text } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator, type NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { DashboardScreen } from './screens/DashboardScreen';
+import { HomeScreen } from './screens/HomeScreen';
 import { TransactionsScreen } from './screens/TransactionsScreen';
 import { AddExpenseScreen } from './screens/AddExpenseScreen';
 import { SettlementScreen } from './screens/SettlementScreen';
@@ -45,7 +46,8 @@ export type RootStack = {
   Trips: undefined;
   /** edit: 지금 여행 고치기. 없으면 새 여행 만들기. */
   TripSetup: { edit?: boolean } | undefined;
-  Itinerary: undefined;
+  /** 결제 직접 추가 */
+  Add: undefined;
 };
 
 export type Nav = NativeStackNavigationProp<RootStack>;
@@ -58,6 +60,14 @@ const icon = (e: string) =>
     return <Text style={{ fontSize: 20, opacity: focused ? 1 : 0.5 }}>{e}</Text>;
   };
 
+function HeaderLink({ label, onPress, testID }: { label: string; onPress: () => void; testID?: string }) {
+  return (
+    <Pressable onPress={onPress} hitSlop={8} style={{ paddingHorizontal: 16 }} accessibilityRole="button" testID={testID}>
+      <Text style={{ color: C.accent, fontWeight: '700' }}>{label}</Text>
+    </Pressable>
+  );
+}
+
 function Tabs() {
   const { ledger } = useApp();
   const review = ledger.summary().needsReviewCount;
@@ -65,9 +75,9 @@ function Tabs() {
     <Tab.Navigator screenOptions={{ tabBarActiveTintColor: C.ink, tabBarInactiveTintColor: C.mute, headerTitleStyle: { fontWeight: '800' } }}>
       <Tab.Screen
         name="Home"
-        component={DashboardScreen}
+        component={HomeScreen}
         options={({ navigation }) => ({
-          title: ledger.trip.name,
+          title: 'Travel One',
           tabBarLabel: '홈',
           tabBarIcon: icon('🏠'),
           headerRight: () => (
@@ -77,8 +87,28 @@ function Tabs() {
           ),
         })}
       />
-      <Tab.Screen name="Transactions" component={TransactionsScreen} options={{ title: '결제 내역', tabBarLabel: '내역', tabBarIcon: icon('🧾'), tabBarBadge: review || undefined }} />
-      <Tab.Screen name="Add" component={AddExpenseScreen} options={{ title: '직접 추가', tabBarLabel: '추가', tabBarIcon: icon('➕') }} />
+      <Tab.Screen name="Plan" component={ItineraryScreen} options={{ title: '일정', tabBarLabel: '일정', tabBarIcon: icon('📅') }} />
+      <Tab.Screen
+        name="Money"
+        component={DashboardScreen}
+        options={({ navigation }) => ({
+          title: '예산',
+          tabBarLabel: '예산',
+          tabBarIcon: icon('💰'),
+          headerRight: () => <HeaderLink label="+ 결제 추가" onPress={() => navigation.navigate('Add')} testID="header-add" />,
+        })}
+      />
+      <Tab.Screen
+        name="Transactions"
+        component={TransactionsScreen}
+        options={({ navigation }) => ({
+          title: '결제 내역',
+          tabBarLabel: '내역',
+          tabBarIcon: icon('🧾'),
+          tabBarBadge: review || undefined,
+          headerRight: () => <HeaderLink label="+ 추가" onPress={() => navigation.navigate('Add')} testID="header-add-tx" />,
+        })}
+      />
       <Tab.Screen name="Settlement" component={SettlementScreen} options={{ title: '동행·정산', tabBarLabel: '정산', tabBarIcon: icon('👥') }} />
       <Tab.Screen name="More" component={MoreScreen} options={{ title: '더보기', tabBarLabel: '더보기', tabBarIcon: icon('☰') }} />
     </Tab.Navigator>
@@ -101,7 +131,7 @@ export function RootNavigator() {
       <Stack.Screen name="Tabs" component={Tabs} options={{ headerShown: false }} />
       <Stack.Screen name="Trips" component={TripsScreen} options={{ title: '내 여행' }} />
       <Stack.Screen name="TripSetup" component={TripSetupScreen} options={({ route }) => ({ title: route.params?.edit ? '여행 정보' : '새 여행' })} />
-      <Stack.Screen name="Itinerary" component={ItineraryScreen} options={{ title: '일정' }} />
+      <Stack.Screen name="Add" component={AddExpenseScreen} options={{ title: '결제 직접 추가' }} />
       <Stack.Screen name="TxDetail" component={TxDetailScreen} options={{ title: '결제 상세' }} />
       <Stack.Screen name="Replan" component={ReplanScreen} options={{ title: '일정 재설계' }} />
       <Stack.Screen name="Review" component={ReviewScreen} options={{ title: '확인 필요' }} />

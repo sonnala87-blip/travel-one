@@ -1,0 +1,12 @@
+{
+  "search": [
+    { "kind": "video", "q": "Sapporo snow filetype:video" },
+    { "kind": "video", "q": "Sapporo snowfall filetype:video" },
+    { "kind": "video", "q": "Hokkaido snow falling filetype:video" },
+    { "kind": "video", "q": "Odori Park winter filetype:video" },
+    { "kind": "audio", "q": "warm piano filetype:audio" },
+    { "kind": "audio", "q": "calm acoustic guitar filetype:audio" },
+    { "kind": "audio", "q": "lullaby piano cc0 filetype:audio" }
+  ],
+  "fetch": []
+}

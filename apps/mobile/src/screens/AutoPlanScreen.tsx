@@ -162,6 +162,19 @@ export function AutoPlanScreen() {
 
   const back = () => setStep(step === 'courses' ? 'hotels' : step === 'hotels' ? 'flights' : 'input');
 
+  // 화면 위 ← 버튼, 안드로이드 뒤로, 브라우저 뒤로: 코스 → 호텔 → 항공 → 입력 순으로 한 단계씩 돌아간다
+  useEffect(
+    () =>
+      nav.addListener('beforeRemove', (e) => {
+        const t = e.data.action.type;
+        if (step === 'input' || (t !== 'GO_BACK' && t !== 'POP')) return;
+        e.preventDefault();
+        setError(null);
+        setStep((cur) => (cur === 'courses' ? 'hotels' : cur === 'hotels' ? 'flights' : 'input'));
+      }),
+    [nav, step],
+  );
+
   return (
     <Screen>
       {step !== 'input' && req ? (

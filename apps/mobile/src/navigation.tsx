@@ -71,11 +71,29 @@ function HeaderLink({ label, onPress, testID }: { label: string; onPress: () => 
   );
 }
 
+/** 탭 화면의 뒤로 버튼: 이전에 보던 탭으로, 없으면 홈으로. */
+function TabBack({ navigation }: { navigation: { canGoBack: () => boolean; goBack: () => void; navigate: (n: string) => void } }) {
+  return (
+    <Pressable onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Home'))} hitSlop={10} style={{ paddingHorizontal: 14 }} accessibilityRole="button" accessibilityLabel="뒤로" testID="tab-back">
+      <Text style={{ fontSize: 22, color: C.ink }}>←</Text>
+    </Pressable>
+  );
+}
+
 function Tabs() {
   const { ledger } = useApp();
   const review = ledger.summary().needsReviewCount;
   return (
-    <Tab.Navigator screenOptions={{ tabBarActiveTintColor: C.ink, tabBarInactiveTintColor: C.mute, headerTitleStyle: { fontWeight: '800' } }}>
+    <Tab.Navigator
+      backBehavior="history"
+      screenOptions={({ navigation, route }) => ({
+        tabBarActiveTintColor: C.ink,
+        tabBarInactiveTintColor: C.mute,
+        headerTitleStyle: { fontWeight: '800' },
+        // 홈이 아닌 탭에는 뒤로 버튼 (이전에 보던 탭 → 홈)
+        ...(route.name !== 'Home' ? { headerLeft: () => <TabBack navigation={navigation} /> } : {}),
+      })}
+    >
       <Tab.Screen
         name="Home"
         component={HomeScreen}

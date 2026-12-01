@@ -8,6 +8,7 @@ import React from 'react';
 import { Image, Linking, Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { directionsUrl, mapUrl, streetViewUrl, type CourseStop, type Travel } from '@travel-one/core';
 import { won } from '../format';
+import { useBackHandler } from '../backNav';
 import { Button, Card, H, Row, Sub, s } from './kit';
 import { C } from './theme';
 
@@ -36,6 +37,8 @@ const open = (url: string) => {
 };
 
 export function PlaceDetail({ target, onClose }: { target: PlaceDetailTarget | null; onClose: () => void }) {
+  // 웹 브라우저 뒤로 가기로도 닫힌다 (안드로이드 뒤로 버튼은 onRequestClose)
+  useBackHandler(!!target, onClose);
   return (
     <Modal visible={!!target} animationType="slide" onRequestClose={onClose} presentationStyle="pageSheet">
       {target ? <Body t={target} onClose={onClose} /> : null}

@@ -1031,8 +1031,11 @@ export function stopAlternatives(course: Course, day: number, index: number, pla
   if (!d || !st) return [];
   const used = new Set(course.days.flatMap((x) => x.stops.map((s) => s.placeId)));
   const wantMeal = !!st.meal;
-  return places
-    .filter((p) => !used.has(p.id) && (wantMeal ? isMealPlace(p) || p.kind === 'cafe' : !isMealPlace(p) && (p.kind !== 'cafe' || st.kind === 'cafe')))
+  const kindOk = (p: Place, strict: boolean) => (wantMeal ? isMealPlace(p) || p.kind === 'cafe' : !isMealPlace(p) && (!strict || p.kind !== 'cafe' || st.kind === 'cafe'));
+  // 명소 자리엔 명소 먼저, 모자라면 카페도
+  let pool = places.filter((p) => !used.has(p.id) && kindOk(p, true));
+  if (pool.length < 4) pool = places.filter((p) => !used.has(p.id) && kindOk(p, false));
+  return pool
     .map((p) => ({ p, s: haversineKm(st, p) - p.popularity * 0.3 - (p.rating ?? 0) * 0.2 }))
     .sort((a, b) => a.s - b.s)
     .slice(0, limit)

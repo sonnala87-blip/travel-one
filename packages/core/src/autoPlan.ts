@@ -13,11 +13,11 @@
  * 실제 API(예: Amadeus 항공·호텔, Google Places)는 키가 생기면 서버 쪽 Provider로 붙인다.
  * 금액은 모두 원(KRW).
  */
-import { CITY_INFO, CITY_PLACES, type CityInfo, type Place, type PlaceKind } from './autoPlanData.js';
+import { CITY_INFO, CITY_PLACES, SAMPLE_MENUS, type CityInfo, type MenuItem, type Place, type PlaceKind } from './autoPlanData.js';
 import { findDestination, isIsoDate, tripDayCount } from './tripSetup.js';
 
-export type { CityInfo, Place, PlaceKind } from './autoPlanData.js';
-export { CITY_INFO, CITY_PLACES } from './autoPlanData.js';
+export type { CityInfo, MenuItem, Place, PlaceKind } from './autoPlanData.js';
+export { CITY_INFO, CITY_PLACES, SAMPLE_MENUS } from './autoPlanData.js';
 
 export class AutoPlanError extends Error {}
 
@@ -272,9 +272,44 @@ export function cityInfoFor(country: string, city: string): CityInfo {
   return CITY_INFO[city] ?? syntheticCityInfo(country, city);
 }
 
+/**
+ * 도시의 장소 목록 (예시 데이터). 대표 메뉴와 동네 수준의 대략적인 주소를 붙인다.
+ * 연락처·이메일·사진은 실제 장소 API(Google Places 등)가 붙어야 채워진다.
+ */
 export function placesFor(country: string, city: string): Place[] {
-  return CITY_PLACES[city] ?? syntheticPlaces(city, cityInfoFor(country, city));
+  const info = cityInfoFor(country, city);
+  const prefix = info.addressPrefix ?? `${findDestination(country)?.name ?? ''} ${city}`.trim();
+  return (CITY_PLACES[city] ?? syntheticPlaces(city, info)).map((p) => ({
+    ...p,
+    ...(p.address ? {} : { address: `${prefix} ${p.area} 일대`, approximateAddress: true }),
+    ...(p.menu || !SAMPLE_MENUS[p.id] ? {} : { menu: SAMPLE_MENUS[p.id] }),
+  }));
 }
+
+// ───────────────────────── 지도·거리뷰·길찾기 링크 (키 없이 열리는 Google 지도 URL) ─────────────────────────
+
+type LatLng = { lat: number; lng: number };
+const ll = (p: LatLng) => `${p.lat.toFixed(6)},${p.lng.toFixed(6)}`;
+
+/** 지도에서 장소 보기. 이름(예: '오사카성 오사카')을 주면 가게 정보·사진·리뷰까지 나오고, 좌표만 주면 그 자리에 핀을 꽂는다. */
+export function mapUrl(q: string | LatLng): string {
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(typeof q === 'string' ? q : ll(q))}`;
+}
+
+/** 그 자리의 거리뷰 (가게 간판·건물 모습). */
+export function streetViewUrl(p: LatLng): string {
+  return `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${ll(p)}`;
+}
+
+/** 앞 장소에서 이 장소까지 길찾기 (내비). */
+export function directionsUrl(from: LatLng | string, to: LatLng | string, mode: Travel['mode'] | '항공' = '대중교통'): string {
+  const travelmode = mode === '도보' ? 'walking' : mode === '택시' ? 'driving' : 'transit';
+  const enc = (x: LatLng | string) => encodeURIComponent(typeof x === 'string' ? x : ll(x));
+  return `https://www.google.com/maps/dir/?api=1&origin=${enc(from)}&destination=${enc(to)}&travelmode=${travelmode}`;
+}
+
+/** 웹 검색 (교통 패스·날씨 등). */
+export const searchUrl = (q: string) => `https://www.google.com/search?q=${encodeURIComponent(q)}`;
 
 /** 예시 데이터가 실제 장소로 준비된 도시. 나머지는 가상 장소로 코스를 만든다. */
 export const SAMPLE_PLAN_CITIES = Object.keys(CITY_PLACES);
@@ -476,6 +511,24 @@ export interface CourseStop {
   rating?: number;
   /** 앞 장소(또는 호텔)에서 오는 길. */
   travel?: Travel;
+  lat: number;
+  lng: number;
+  address?: string;
+  approximateAddress?: boolean;
+  phone?: string;
+  email?: string;
+  website?: string;
+  photoUrl?: string;
+  menu?: MenuItem[];
+}
+
+/** 여행 정보 한 줄. 누르면 detail과 링크를 보여 준다. */
+export interface CourseTip {
+  icon: string;
+  title: string;
+  text: string;
+  detail?: string[];
+  links?: Array<{ label: string; url: string }>;
 }
 
 export interface CourseDay {
@@ -511,7 +564,7 @@ export interface Course {
   /** 코스에 들어간 맛집 (중복 없이). */
   restaurants: CourseStop[];
   /** 추가 정보: 교통 패스·전압·팁·날씨 등. */
-  tips: string[];
+  tips: CourseTip[];
 }
 
 export interface PlanBudget {
@@ -671,6 +724,15 @@ function toStop(p: Place, start: number, travel: Travel | undefined, meal?: Cour
     ...(p.hours ? { hours: p.hours } : {}),
     ...(p.rating != null ? { rating: p.rating } : {}),
     ...(travel ? { travel } : {}),
+    lat: p.lat,
+    lng: p.lng,
+    ...(p.address ? { address: p.address } : {}),
+    ...(p.approximateAddress ? { approximateAddress: true } : {}),
+    ...(p.phone ? { phone: p.phone } : {}),
+    ...(p.email ? { email: p.email } : {}),
+    ...(p.website ? { website: p.website } : {}),
+    ...(p.photoUrl ? { photoUrl: p.photoUrl } : {}),
+    ...(p.menu ? { menu: p.menu } : {}),
   };
 }
 
@@ -859,15 +921,23 @@ export function buildCourse(theme: CourseTheme, req: PlanRequest, flight: Flight
     totalDistanceKm: Math.round(days.reduce((a, d) => a + d.distanceKm, 0) * 10) / 10,
     highlights,
     restaurants,
-    tips: cityTips(info, allStops),
+    tips: cityTips(req.city, info, allStops, hotel),
   };
 }
 
-function cityTips(info: CityInfo, stops: CourseStop[]): string[] {
-  const tips = [`🚇 ${info.transitTip}`, `✈️ 공항 이동: ${info.airportTransfer}`, `🌤️ ${info.weather}`, `🔌 ${info.plug}`, `💁 ${info.tipping}`, `🚨 긴급 연락: ${info.emergency}`];
-  if (info.phrases.length) tips.push(`🗣️ ${info.phrases.join(' · ')}`);
+function cityTips(city: string, info: CityInfo, stops: CourseStop[], hotel: Pick<HotelOffer, 'lat' | 'lng' | 'name'>): CourseTip[] {
+  const plugOk = /220V|230V/.test(info.plug) && !/어댑터/.test(info.plug);
+  const tips: CourseTip[] = [
+    { icon: '🚇', title: '교통·패스', text: info.transitTip, detail: [`대중교통 1회 평균 약 ${info.transitFare.toLocaleString('ko-KR')}원으로 계산했어요.`, '코스의 장소를 누르면 앞 장소에서 가는 길을 지도 앱으로 열 수 있어요.'], links: [{ label: `${city} 교통 패스 찾아보기`, url: searchUrl(`${city} 교통 패스`) }] },
+    { icon: '✈️', title: '공항 → 호텔', text: info.airportTransfer, detail: [`${info.airportName}에서 ${hotel.name}까지 약 ${info.airportTransferMin}분으로 잡았어요.`, '도착 날은 입국 심사·짐 찾기 40분과 체크인 30분을 더해 일정을 시작해요.'], links: [{ label: '공항에서 호텔까지 길찾기', url: directionsUrl(info.airportName, hotel, '대중교통') }] },
+    { icon: '🌤️', title: '날씨·옷차림', text: info.weather, links: [{ label: `${city} 날씨 예보 보기`, url: searchUrl(`${city} 날씨`) }] },
+    { icon: '🔌', title: '전압·플러그', text: info.plug, detail: [plugOk ? '한국 충전기를 그대로 쓸 수 있어요.' : '휴대폰·노트북 충전기는 대부분 100~240V를 지원해 어댑터만 있으면 돼요. 드라이기·고데기는 전압을 꼭 확인하세요.'] },
+    { icon: '💁', title: '팁 문화', text: info.tipping },
+    { icon: '🚨', title: '긴급 연락', text: info.emergency, detail: ['여권 분실·사고 등은 외교부 영사콜센터(24시간)로 연락하세요: +82-2-3210-0404'], links: [{ label: '영사콜센터 전화', url: 'tel:+82232100404' }] },
+  ];
+  if (info.phrases.length) tips.push({ icon: '🗣️', title: '쓸 만한 현지 말', text: info.phrases[0], detail: info.phrases });
   const taxi = stops.filter((s) => s.travel?.mode === '택시');
-  if (taxi.length) tips.push(`🚕 ${taxi.map((s) => s.name).join(', ')}은(는) 멀어서 택시·투어 차량이 편해요.`);
+  if (taxi.length) tips.push({ icon: '🚕', title: '멀리 가는 곳', text: `${taxi.map((s) => s.name).join(', ')}은(는) 멀어서 택시·투어 차량이 편해요.` });
   return tips;
 }
 

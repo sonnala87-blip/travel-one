@@ -15,6 +15,9 @@ import {
   searchHotels,
   suggestCourses,
   validatePlanRequest,
+  directionsUrl,
+  mapUrl,
+  streetViewUrl,
   type FlightOffer,
   type PlanRequest,
 } from '../src/index.js';
@@ -107,7 +110,7 @@ describe('코스', () => {
     for (const c of courses) {
       expect(c.days).toHaveLength(4);
       expect(c.highlights.length).toBeGreaterThan(0);
-      expect(c.tips.some((t) => t.includes('플러그') || t.includes('V'))).toBe(true);
+      expect(c.tips.some((t) => t.title.includes('플러그'))).toBe(true);
       expect(c.totalCost).toBe(c.perPersonCost * 2);
     }
   });
@@ -192,5 +195,41 @@ describe('예산과 일정', () => {
       expect(i.day).toBeLessThan(4);
       if (i.time) expect(i.time).toMatch(/^\d{2}:\d{2}$/);
     }
+  });
+});
+
+describe('장소 상세', () => {
+  it('코스 장소마다 좌표·대략 주소가 있고, 맛집은 대표 메뉴가 있다', async () => {
+    const [f] = await searchFlights(osaka);
+    const [h] = await searchHotels(osaka, f);
+    const [c] = await suggestCourses(osaka, f, h);
+    const stops = c.days.flatMap((d) => d.stops).filter((s) => !s.placeId?.startsWith('generic-'));
+    for (const s of stops) {
+      expect(Number.isFinite(s.lat) && Number.isFinite(s.lng)).toBe(true);
+      expect(s.address).toContain('오사카');
+      expect(s.approximateAddress).toBe(true);
+    }
+    expect(c.restaurants.filter((r) => r.meal !== 'snack').every((r) => (r.menu?.length ?? 0) > 0)).toBe(true);
+    // 연락처는 실제 장소 API 전에는 지어내지 않는다
+    expect(stops.every((s) => !s.phone && !s.email)).toBe(true);
+  });
+
+  it('여행 정보는 제목·설명과 열어 볼 링크를 준다', async () => {
+    const [f] = await searchFlights(osaka);
+    const [h] = await searchHotels(osaka, f);
+    const [c] = await suggestCourses(osaka, f, h);
+    const airport = c.tips.find((t) => t.title.includes('공항'))!;
+    expect(airport.links?.[0].url).toContain('/maps/dir/');
+    expect(c.tips.every((t) => t.icon && t.title && t.text)).toBe(true);
+  });
+
+  it('지도·거리뷰·길찾기 링크는 키 없이 여는 Google 지도 주소', () => {
+    const a = { lat: 34.6873, lng: 135.5262 };
+    const b = { lat: 34.6687, lng: 135.5013 };
+    expect(mapUrl('오사카성 오사카')).toBe('https://www.google.com/maps/search/?api=1&query=%EC%98%A4%EC%82%AC%EC%B9%B4%EC%84%B1%20%EC%98%A4%EC%82%AC%EC%B9%B4');
+    expect(streetViewUrl(a)).toBe('https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=34.687300,135.526200');
+    expect(directionsUrl(a, b, '도보')).toBe('https://www.google.com/maps/dir/?api=1&origin=34.687300%2C135.526200&destination=34.668700%2C135.501300&travelmode=walking');
+    expect(directionsUrl(a, b, '대중교통')).toContain('travelmode=transit');
+    expect(directionsUrl(a, b, '택시')).toContain('travelmode=driving');
   });
 });

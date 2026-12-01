@@ -246,6 +246,8 @@ Travel One은 각 사이트·서비스로 가는 연결의 편의만 제공한�
   - 항공편·호텔: Amadeus Self-Service API (`AMADEUS_CLIENT_ID`, `AMADEUS_CLIENT_SECRET`; Flight Offers Search, Hotel List + Hotel Search) 또는 Duffel·Skyscanner 제휴
   - 관광지·맛집: Google Places API (`GOOGLE_MAPS_API_KEY`; 평점·영업시간·좌표). 국내는 카카오 로컬 API (`KAKAO_REST_API_KEY`)도 가능
   - 실제 이동 시간이 필요하면 Google Routes API (같은 키)
+- **장소 상세** (Son 요청 2026-12-01, `apps/mobile/src/ui/PlaceDetail.tsx`): 코스의 장소·맛집을 누르면 사진 자리(거리뷰 열기), 주소·운영 시간·연락처·이메일, 대표 메뉴, 그날 동선 지도(좌표 비율 그대로 그린 미니 지도, 키 없음), 앞 장소 → 이 장소 가는 방법과 길찾기(다음 장소 길찾기 포함)를 보여 준다. 여행 정보 항목도 눌러서 자세한 설명과 링크(공항 → 호텔 길찾기, 교통 패스·날씨 검색, 영사콜센터 전화)를 연다. 지도·거리뷰·길찾기는 키 없이 열리는 Google 지도 URL(`mapUrl`·`streetViewUrl`·`directionsUrl`).
+  - 지금 예시 데이터에는 동네 수준의 대략적인 주소와 대표 메뉴(예시 가격)만 있다. **연락처·이메일·가게 사진·정확한 주소는 지어내지 않고** '장소 API 연결 후 표시'로 둔다. Google Places API(Place Details: `formattedAddress`, `nationalPhoneNumber`, `websiteUri`, `photos`)를 붙이면 `Place.phone`·`website`·`photoUrl`·`address`가 채워져 화면에 바로 나온다. 이메일은 Places API에도 없어 가게 웹사이트에서만 얻을 수 있다.
 - 아직: 여러 도시를 도는 여행은 한 도시씩만 추천한다 (지금 여행에 적용하면 고른 도시 하나로 바뀐다). 요일별 휴무·실시간 영업 여부는 실제 장소 API가 붙어야 반영된다.
 
 ## 앱 화면 (apps/mobile)

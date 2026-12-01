@@ -6,7 +6,7 @@
  * 지금은 예시 데이터(mockTravelProviders)로 동작한다. 실제 항공·호텔·장소 API가 붙으면 providers만 바꾼다.
  */
 import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, Text, View } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import {
   DESTINATIONS,
@@ -22,7 +22,9 @@ import {
   tripDayCount,
   validatePlanRequest,
   type Course,
+  type CourseDay,
   type CourseStop,
+  type CourseTip,
   type FlightOffer,
   type HotelOffer,
   type PlanRequest,
@@ -32,6 +34,7 @@ import { useApp } from '../store';
 import { won } from '../format';
 import { Banner, Button, Card, Chip, Field, H, Row, Screen, Sub, s } from '../ui/kit';
 import { ChoiceChip } from '../ui/StopsEditor';
+import { PlaceDetail, type PlaceDetailTarget } from '../ui/PlaceDetail';
 import { C } from '../ui/theme';
 import type { Nav, RootStack } from '../navigation';
 
@@ -374,8 +377,32 @@ function Leg({ label, leg }: { label: string; leg: FlightOffer['outbound'] }) {
 function CourseCard({ c, req, flight, hotel, open, onToggle, onChoose, fromTrip }: { c: Course; req: PlanRequest; flight: FlightOffer; hotel: HotelOffer; open: boolean; onToggle: () => void; onChoose: () => void; fromTrip: boolean }) {
   const b = planBudget(req, flight, hotel, c);
   const [tab, setTab] = useState<'days' | 'food' | 'info'>('days');
+  const [detail, setDetail] = useState<PlaceDetailTarget | null>(null);
+  const [openTip, setOpenTip] = useState<string | null>(null);
+  const hotelPt = { lat: hotel.lat, lng: hotel.lng, name: hotel.name, emoji: '🏨' };
+  const showStop = (d: CourseDay, i: number) => {
+    const st = d.stops[i];
+    const pt = (x: CourseStop) => ({ lat: x.lat, lng: x.lng, name: x.name, emoji: x.emoji });
+    const nx = d.stops[i + 1];
+    setDetail({
+      stop: st,
+      from: i > 0 ? pt(d.stops[i - 1]) : hotelPt,
+      next: nx ? { ...pt(nx), travel: nx.travel } : { ...hotelPt, travel: d.backToHotel },
+      route: d.stops.map(pt),
+      hotel: hotelPt,
+      label: `${d.day + 1}일차 ${i + 1}번째`,
+      city: req.city,
+    });
+  };
+  const showPlace = (placeId?: string) => {
+    for (const d of c.days) {
+      const i = d.stops.findIndex((x) => x.placeId === placeId);
+      if (i >= 0) return showStop(d, i);
+    }
+  };
   return (
     <Card testID={`course-${c.theme}`}>
+      <PlaceDetail target={detail} onClose={() => setDetail(null)} />
       <Pressable onPress={onToggle} accessibilityRole="button">
         <Row>
           <Text style={[s.body, { fontWeight: '800', fontSize: 17, flex: 1 }]}>
@@ -424,7 +451,7 @@ function CourseCard({ c, req, flight, hotel, open, onToggle, onChoose, fromTrip 
                             {st.travel.cost ? ` · ${won(st.travel.cost)}` : ''}
                           </Sub>
                         ) : null}
-                        <Row style={{ alignItems: 'flex-start', gap: 8, paddingVertical: 4 }}>
+                        <Pressable onPress={() => showStop(d, i)} accessibilityRole="button" testID={`stop-${c.theme}-${d.day}-${i}`} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingVertical: 4, borderRadius: 8 }, pressed && { backgroundColor: '#f1f4f8' }]}>
                           <Text style={[s.sub, s.num, { width: 44, color: C.ink }]}>{st.start}</Text>
                           <View style={{ flex: 1 }}>
                             <Text style={[s.body, { fontWeight: '700' }]}>
@@ -436,7 +463,8 @@ function CourseCard({ c, req, flight, hotel, open, onToggle, onChoose, fromTrip 
                             </Sub>
                             {st.tip ? <Sub style={{ color: C.accent }}>💡 {st.tip}</Sub> : null}
                           </View>
-                        </Row>
+                          <Text style={[s.sub, { alignSelf: 'center' }]}>›</Text>
+                        </Pressable>
                       </View>
                     );
                   })}
@@ -453,15 +481,18 @@ function CourseCard({ c, req, flight, hotel, open, onToggle, onChoose, fromTrip 
             <View style={{ marginTop: 8 }}>
               {c.restaurants.length === 0 ? <Sub>이 도시는 아직 맛집 정보가 없어요. 근처 식당 예상 비용만 넣었어요.</Sub> : null}
               {c.restaurants.map((r) => (
-                <Row key={r.placeId} style={{ alignItems: 'flex-start', gap: 10, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#eef1f5' }}>
+                <Pressable key={r.placeId} onPress={() => showPlace(r.placeId)} accessibilityRole="button" testID={`food-${c.theme}-${r.placeId}`} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#eef1f5' }}>
                   <Text style={{ fontSize: 24 }}>{r.emoji}</Text>
                   <View style={{ flex: 1 }}>
                     <Text style={[s.body, { fontWeight: '700' }]}>{r.name}</Text>
                     <Sub>{[r.note, r.area, r.rating ? `★ ${r.rating}` : '', r.hours ? `🕘 ${r.hours}` : ''].filter(Boolean).join(' · ')}</Sub>
                     {r.tip ? <Sub style={{ color: C.accent }}>💡 {r.tip}</Sub> : null}
                   </View>
-                  <Text style={[s.sub, s.num, { color: C.ink }]}>1인 {won(r.cost)}</Text>
-                </Row>
+                  <View style={{ alignItems: 'flex-end' }}>
+                    <Text style={[s.sub, s.num, { color: C.ink }]}>1인 {won(r.cost)}</Text>
+                    {r.menu?.length ? <Sub>메뉴 {r.menu.length} ›</Sub> : <Sub>›</Sub>}
+                  </View>
+                </Pressable>
               ))}
             </View>
           ) : null}
@@ -469,9 +500,7 @@ function CourseCard({ c, req, flight, hotel, open, onToggle, onChoose, fromTrip 
           {tab === 'info' ? (
             <View style={{ marginTop: 8, gap: 6 }}>
               {c.tips.map((t) => (
-                <Text key={t} style={s.body}>
-                  {t}
-                </Text>
+                <TipRow key={t.title} t={t} open={openTip === t.title} onToggle={() => setOpenTip(openTip === t.title ? null : t.title)} theme={c.theme} />
               ))}
             </View>
           ) : null}
@@ -483,6 +512,34 @@ function CourseCard({ c, req, flight, hotel, open, onToggle, onChoose, fromTrip 
         </View>
       ) : null}
     </Card>
+  );
+}
+
+function TipRow({ t, open, onToggle, theme }: { t: CourseTip; open: boolean; onToggle: () => void; theme: string }) {
+  return (
+    <Pressable onPress={onToggle} accessibilityRole="button" testID={`tip-${theme}-${t.title}`} style={{ paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#eef1f5' }}>
+      <Row style={{ alignItems: 'flex-start', gap: 8 }}>
+        <Text style={{ fontSize: 18, width: 24 }}>{t.icon}</Text>
+        <View style={{ flex: 1 }}>
+          <Text style={[s.body, { fontWeight: '700' }]}>{t.title}</Text>
+          <Text style={s.body}>{t.text}</Text>
+        </View>
+        <Text style={s.sub}>{open ? '▲' : '▼'}</Text>
+      </Row>
+      {open ? (
+        <View style={{ marginLeft: 32, marginTop: 6, gap: 4 }}>
+          {(t.detail ?? []).map((x) => (
+            <Sub key={x}>• {x}</Sub>
+          ))}
+          {(t.links ?? []).map((l) => (
+            <Pressable key={l.url} onPress={() => Linking.openURL(l.url).catch(() => {})} accessibilityRole="link">
+              <Text style={[s.body, { color: C.accent, fontWeight: '700' }]}>{l.label} ›</Text>
+            </Pressable>
+          ))}
+          {!t.detail?.length && !t.links?.length ? <Sub>더 알려 드릴 내용이 없어요.</Sub> : null}
+        </View>
+      ) : null}
+    </Pressable>
   );
 }
 

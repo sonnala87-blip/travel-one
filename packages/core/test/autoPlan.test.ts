@@ -16,6 +16,8 @@ import {
   suggestCourses,
   validatePlanRequest,
   stopAlternatives,
+  routeSteps,
+  bearingName,
   editCourseStop,
   directionsUrl,
   mapUrl,
@@ -280,5 +282,20 @@ describe('코스 고치기', () => {
     const del = editCourseStop(course, d.day, i, { type: 'delete' }, ctx);
     expect(del.days.find((x) => x.day === d.day)!.stops.length).toBe(d.stops.length - 1);
     expect(del.days.flatMap((x) => x.stops).some((s) => s.placeId === d.stops[i].placeId && s.start === d.stops[i].start)).toBe(false);
+  });
+});
+
+describe('가는 방법 자세히', () => {
+  it('방향과 이동 수단별 단계를 만든다 (노선·출구는 지어내지 않는다)', () => {
+    const a = { name: 'A', lat: 35.0, lng: 139.0 };
+    const b = { name: 'B', lat: 35.01, lng: 139.01 };
+    expect(bearingName(a, b)).toBe('북동');
+    const walk = routeSteps(a, b, { mode: '도보', minutes: 10, km: 0.8, cost: 0 });
+    expect(walk.map((s) => s.title).join()).toMatch(/걸어서 약 10분/);
+    const tr = routeSteps(a, b, { mode: '대중교통', minutes: 30, km: 9, cost: 2000 });
+    expect(tr.length).toBe(5);
+    expect(tr.some((s) => /한 번 갈아탈/.test(s.text))).toBe(true);
+    expect(tr.some((s) => /길찾기/.test(s.text))).toBe(true);
+    expect(routeSteps(a, b, { mode: '택시', minutes: 20, km: 15, cost: 9000 })[0].icon).toBe('🚕');
   });
 });

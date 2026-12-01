@@ -17,7 +17,7 @@ import { DayList, range } from './MyTripsScreen';
 export function PastTripScreen() {
   const { params } = useRoute<RouteProp<RootStack, 'PastTrip'>>();
   const nav = useNavigation();
-  const { recordOf, memoriesOf, addMemory, deleteMemory, deleteRecord, uriOf } = useMemories();
+  const { recordOf, memoriesOf, addMemory, deleteMemory, deleteRecord, uriOf, placesOf } = useMemories();
   const { showToast } = useApp();
   const r = recordOf(params.id);
   const [text, setText] = useState('');
@@ -137,7 +137,7 @@ export function PastTripScreen() {
           ) : (
             <Sub>직접 만든 일정이에요.</Sub>
           )}
-          <DayList items={r.final} startDate={r.startDate} days={r.days} mark={(i) => (added.has(placeNameOf(i.title)) ? '직접 넣음' : null)} />
+          <DayList items={r.final} startDate={r.startDate} days={r.days} mark={(i) => (added.has(placeNameOf(i.title)) ? '직접 넣음' : null)} place={{ country: r.country, city: r.city, snap: placesOf(r.tripId) }} />
         </Card>
       </CoachSpot>
 

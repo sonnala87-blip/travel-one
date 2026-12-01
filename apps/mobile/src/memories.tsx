@@ -9,7 +9,7 @@ import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as FS from 'expo-file-system/legacy';
 import * as ImagePicker from 'expo-image-picker';
-import { learnPreferences, sampleTripRecord, tripPhase, type PlannedItem, type RecordItem, type TravelPreferences, type TripRecord } from '@travel-one/core';
+import { learnPreferences, type CourseStop, sampleTripRecord, tripPhase, type PlannedItem, type RecordItem, type TravelPreferences, type TripRecord } from '@travel-one/core';
 import { useApp } from './store';
 
 const KEY = 'travel-one/memories/v1';
@@ -40,6 +40,15 @@ interface Stored {
   planned: Record<string, RecordItem[]>;
   /** 지운 기록 (다시 만들지 않는다). */
   deleted: string[];
+  /** 여행 계획하기로 만든 여행: 장소 좌표·주소·메뉴 등 (일정 상세·길 안내용). */
+  places?: Record<string, TripPlaces>;
+}
+
+export interface TripPlaces {
+  country: string;
+  city: string;
+  hotel: { name: string; lat: number; lng: number };
+  stops: Array<CourseStop & { day: number }>;
 }
 
 const empty: Stored = { records: {}, memories: [], planned: {}, deleted: [] };
@@ -62,6 +71,8 @@ interface MemoryState {
   /** 보여 줄 주소 (없으면 null). */
   uriOf: (m: MemoryMedia) => string | null;
   savePlanned: (tripId: string, items: PlannedItem[]) => void;
+  savePlaces: (tripId: string, p: TripPlaces) => void;
+  placesOf: (tripId: string) => TripPlaces | undefined;
   addMemory: (tripId: string, text: string, media: PickedMedia[]) => Promise<void>;
   deleteMemory: (id: string) => void;
   deleteRecord: (tripId: string) => void;
@@ -153,6 +164,8 @@ export function MemoryProvider({ children }: { children: React.ReactNode }) {
 
   const savePlanned = useCallback((tripId: string, items: PlannedItem[]) => setSt((s) => ({ ...s, planned: { ...s.planned, [tripId]: toRecordItems(items) } })), []);
 
+  const savePlaces = useCallback((tripId: string, p: TripPlaces) => setSt((s) => ({ ...s, places: { ...(s.places ?? {}), [tripId]: p } })), []);
+
   const addMemory = useCallback(
     async (tripId: string, text: string, picked: PickedMedia[]) => {
       const media: MemoryMedia[] = [];
@@ -203,7 +216,7 @@ export function MemoryProvider({ children }: { children: React.ReactNode }) {
         dropMedia(s.memories.filter((m) => m.tripId === tripId).flatMap((m) => m.media));
         const { [tripId]: _r, ...records } = s.records;
         const { [tripId]: _p, ...planned } = s.planned;
-        return { records, planned, memories: s.memories.filter((m) => m.tripId !== tripId), deleted: [...new Set([...s.deleted, tripId])] };
+        return { ...s, records, planned, memories: s.memories.filter((m) => m.tripId !== tripId), deleted: [...new Set([...s.deleted, tripId])] };
       });
       // 기기에 남아 있는 여행(결제 기록)도 같이 지운다
       if (ledgerOf(tripId)) deleteTrip(tripId);
@@ -227,6 +240,8 @@ export function MemoryProvider({ children }: { children: React.ReactNode }) {
     prefs,
     uriOf,
     savePlanned,
+    savePlaces,
+    placesOf: (id) => st.places?.[id],
     addMemory,
     deleteMemory,
     deleteRecord,

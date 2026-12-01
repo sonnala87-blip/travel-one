@@ -42,6 +42,7 @@ import { ChoiceChip } from '../ui/StopsEditor';
 import { PlaceDetail, type PlaceDetailTarget } from '../ui/PlaceDetail';
 import { EditStopSheet, type EditTarget } from '../ui/EditStop';
 import { C } from '../ui/theme';
+import { DateField } from '../ui/DateField';
 import { CoachSpot, useCoachVariant } from '../ui/Coach';
 import { useMemories } from '../memories';
 import type { Nav, RootStack } from '../navigation';
@@ -61,7 +62,7 @@ export function AutoPlanScreen() {
   const route = useRoute<RouteProp<RootStack, 'AutoPlan'>>();
   const fromTrip = !!route.params?.fromTrip;
   const { ledger: l, hasTrips, createTrip, refresh, showToast } = useApp();
-  const { records, savePlanned, prefs } = useMemories();
+  const { records, savePlanned, savePlaces, prefs } = useMemories();
   const nav = useNavigation<Nav>();
 
   // 지금 여행에서 시작하면 그 여행의 첫 도시·날짜·인원·예산을 채워 둔다
@@ -169,6 +170,7 @@ export function AutoPlanScreen() {
       for (const it of items) target.addItineraryItem(it);
       // 앱이 짜 준 일정을 남겨 두면, 여행이 끝난 뒤 유저가 바꾼 곳을 배워 다음 계획에 쓴다
       savePlanned(target.trip.tripId, items);
+      savePlaces(target.trip.tripId, { country: req.country, city: req.city, hotel: { name: hotel.name, lat: hotel.lat, lng: hotel.lng }, stops: c.days.flatMap((d) => d.stops.map((x) => ({ ...x, day: d.day }))) });
       refresh();
       showToast({ text: `${c.title} 코스로 일정을 만들었어요 (${items.length}개)` });
       if (fromTrip || hasTrips) (nav.reset as unknown as (s: object) => void)({ index: 0, routes: [{ name: 'Tabs', state: { routes: [{ name: 'Plan' }] } }] });
@@ -263,10 +265,10 @@ export function AutoPlanScreen() {
             <H>언제 가요?</H>
             <Row style={{ gap: 10, alignItems: 'flex-start' }}>
               <View style={{ flex: 1 }}>
-                <Field label="출발일" value={start} onChangeText={setStart} placeholder="2026-12-10" autoCapitalize="none" testID="auto-start" />
+                <DateField label="출발일" value={start} onChange={(v) => (setStart(v), setEnd(addDays(v, Math.max(1, days || 4) - 1)))} min={todayIso()} testID="auto-start" />
               </View>
               <View style={{ flex: 1 }}>
-                <Field label="돌아오는 날" value={end} onChangeText={setEnd} placeholder="2026-12-14" autoCapitalize="none" testID="auto-end" />
+                <DateField label="돌아오는 날" value={end} onChange={setEnd} min={isIsoDate(start) ? start : todayIso()} testID="auto-end" />
               </View>
             </Row>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>

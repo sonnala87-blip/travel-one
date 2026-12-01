@@ -1099,3 +1099,54 @@ export function editCourseStop(course: Course, day: number, index: number, edit:
     highlights: course.highlights.filter((h) => names.has(h)),
   };
 }
+
+// ───────────────────────── 6. 가는 방법 자세히 ─────────────────────────
+
+export interface RouteStep {
+  icon: string;
+  title: string;
+  text: string;
+}
+
+const DIRS = ['북', '북동', '동', '남동', '남', '남서', '서', '북서'];
+/** a에서 b로 가는 방향 (8방위). */
+export function bearingName(a: LatLng, b: LatLng): string {
+  const toR = Math.PI / 180;
+  const y = Math.sin((b.lng - a.lng) * toR) * Math.cos(b.lat * toR);
+  const x = Math.cos(a.lat * toR) * Math.sin(b.lat * toR) - Math.sin(a.lat * toR) * Math.cos(b.lat * toR) * Math.cos((b.lng - a.lng) * toR);
+  const deg = ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+  return DIRS[Math.round(deg / 45) % 8];
+}
+
+/**
+ * 앞 장소 → 이 장소 단계별 안내. 거리·방향·시간·요금은 좌표로 계산한 추정이고,
+ * 실제 노선 이름·역 출구·환승역은 경로 API(Google Routes) 연결 전이라 길찾기 링크에서 확인하게 한다 (지어내지 않는다).
+ */
+export function routeSteps(from: LatLng & { name: string }, to: LatLng & { name: string }, travel: Travel, info?: Pick<CityInfo, 'transitTip' | 'transitFare'>): RouteStep[] {
+  const dir = bearingName(from, to);
+  const m = Math.round(travel.km * 1000);
+  const dist = m >= 1000 ? `${travel.km}km` : `${Math.max(50, Math.round(m / 10) * 10)}m`;
+  if (travel.mode === '도보') {
+    return [
+      { icon: '🚪', title: `${from.name}에서 출발`, text: `${dir}쪽으로 나와요.` },
+      { icon: '🚶', title: `걸어서 약 ${travel.minutes}분`, text: `${dir}쪽으로 약 ${dist}. 큰길을 따라가면 돼요.` },
+      { icon: '📍', title: `${to.name} 도착`, text: '입구·간판은 아래 사진과 거리뷰로 미리 확인해 두세요.' },
+    ];
+  }
+  if (travel.mode === '대중교통') {
+    const ride = Math.max(4, travel.minutes - 12);
+    const transfer = travel.km >= 8;
+    return [
+      { icon: '🚶', title: '가까운 역까지 걸어가기', text: `${from.name}에서 가장 가까운 역까지 도보 약 5분.` },
+      { icon: '🎫', title: '표 사기·교통카드 찍기', text: `1인 약 ${travel.cost.toLocaleString('ko-KR')}원. ${info?.transitTip ?? '교통카드가 있으면 갈아탈 때도 편해요.'}` },
+      { icon: '🚇', title: `지하철·전철 약 ${ride}분`, text: `${dir}쪽으로 약 ${travel.km}km.${transfer ? ' 거리가 있어 한 번 갈아탈 수 있어요.' : ' 갈아타지 않고 가는 경우가 많아요.'}` },
+      { icon: '🚶', title: '내려서 걸어가기', text: `${to.name}에 가까운 출구로 나와 도보 약 5분.` },
+      { icon: 'ℹ️', title: '노선·출구·환승역', text: '정확한 노선 이름, 출구 번호, 환승역은 아래 길찾기(구글 지도 대중교통)에서 실시간으로 확인해요.' },
+    ];
+  }
+  return [
+    { icon: '🚕', title: '택시 타기', text: `${from.name} 앞 택시 승강장이나 택시 앱으로 불러요.` },
+    { icon: '🗺️', title: `약 ${travel.minutes}분 · ${travel.km}km`, text: `${dir}쪽으로 가요. 1인 약 ${travel.cost.toLocaleString('ko-KR')}원 (일행이 나눠 낸 기준).` },
+    { icon: '📱', title: '목적지 보여 주기', text: `기사님께 '${to.name}' 이름이나 지도 화면을 보여 주면 편해요.` },
+  ];
+}

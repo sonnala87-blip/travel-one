@@ -6,7 +6,8 @@
  */
 import React from 'react';
 import { Image, Linking, Modal, Pressable, ScrollView, Text, View } from 'react-native';
-import { directionsUrl, mapUrl, streetViewUrl, type CourseStop, type Travel } from '@travel-one/core';
+import { directionsUrl, estimateTravel, mapUrl, routeSteps, streetViewUrl, type CityInfo, type CourseStop, type Travel } from '@travel-one/core';
+import { RefPhoto, usePhoto } from './RefPhoto';
 import { won } from '../format';
 import { useBackHandler } from '../backNav';
 import { Button, Card, H, Row, Sub, s } from './kit';
@@ -26,6 +27,8 @@ export interface PlaceDetailTarget {
   /** 몇 일차 몇 번째인지. */
   label: string;
   city: string;
+  /** 단계별 안내에 쓰는 도시 교통 정보. */
+  info?: Pick<CityInfo, 'transitTip' | 'transitFare'>;
 }
 
 const MODE_ICON: Record<Travel['mode'], string> = { 도보: '🚶', 대중교통: '🚇', 택시: '🚕' };
@@ -61,15 +64,11 @@ function Body({ t, onClose }: { t: PlaceDetailTarget; onClose: () => void }) {
         </Pressable>
       </Row>
       <ScrollView contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 48 }}>
-        {/* 사진: 실제 장소 API가 붙으면 photoUrl(가게 간판·거리뷰 사진)을 보여 준다 */}
+        {/* 사진: 실제 장소 API가 붙으면 photoUrl(가게 간판·거리뷰 사진), 없으면 위키백과 대표 사진, 그것도 없으면 거리뷰 */}
         {st.photoUrl ? (
           <Image source={{ uri: st.photoUrl }} style={{ width: '100%', height: 200, borderRadius: 12 }} resizeMode="cover" />
         ) : (
-          <Pressable onPress={() => open(streetViewUrl(st))} accessibilityRole="button" testID="detail-streetview" style={{ height: 180, borderRadius: 12, backgroundColor: '#e9eef6', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
-            <Text style={{ fontSize: 56 }}>{st.emoji}</Text>
-            <Text style={[s.body, { fontWeight: '700', color: C.accent }]}>📷 거리뷰로 간판·건물 보기 ›</Text>
-            <Sub>가게 사진은 장소 API 연결 후 이 자리에 바로 보여요</Sub>
-          </Pressable>
+          <TopPhoto st={st} city={t.city} />
         )}
 
         <Card>
@@ -119,11 +118,46 @@ function Body({ t, onClose }: { t: PlaceDetailTarget; onClose: () => void }) {
           <Text style={[s.body, { fontWeight: '700' }]}>
             {t.from.emoji ?? '📍'} {t.from.name} → {st.emoji} {st.name}
           </Text>
-          {tr ? (
-            <Sub>
-              {MODE_ICON[tr.mode]} {tr.mode} 약 {tr.minutes}분 · {tr.km}km{tr.cost ? ` · 1인 약 ${won(tr.cost)}` : ''}
-            </Sub>
-          ) : null}
+          {(() => {
+            const leg = tr ?? (t.from.lat !== st.lat || t.from.lng !== st.lng ? estimateTravel(t.from, st, t.info ?? { transitFare: 2000 }) : undefined);
+            if (!leg) return <Sub>앞 일정과 같은 곳이에요.</Sub>;
+            return (
+              <>
+                <Sub>
+                  {MODE_ICON[leg.mode]} {leg.mode} 약 {leg.minutes}분 · {leg.km}km{leg.cost ? ` · 1인 약 ${won(leg.cost)}` : ''}
+                </Sub>
+                <View style={{ marginTop: 10 }} testID="detail-steps">
+                  {routeSteps(t.from, st, leg, t.info).map((x, i, all) => (
+                    <View key={i} style={{ flexDirection: 'row', gap: 10 }}>
+                      <View style={{ alignItems: 'center', width: 28 }}>
+                        <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: '#eef2f8', alignItems: 'center', justifyContent: 'center' }}>
+                          <Text style={{ fontSize: 14 }}>{x.icon}</Text>
+                        </View>
+                        {i < all.length - 1 ? <View style={{ width: 2, flex: 1, minHeight: 10, backgroundColor: C.line }} /> : null}
+                      </View>
+                      <View style={{ flex: 1, paddingBottom: 12 }}>
+                        <Text style={[s.body, { fontWeight: '700' }]}>
+                          {i + 1}. {x.title}
+                        </Text>
+                        <Sub>{x.text}</Sub>
+                      </View>
+                    </View>
+                  ))}
+                </View>
+              </>
+            );
+          })()}
+          <Text style={[s.sub, { fontWeight: '700', color: C.ink, marginTop: 4, marginBottom: 6 }]}>참고 사진</Text>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <View style={{ flex: 1 }}>
+              <RefPhoto name={t.from.name} city={t.city} height={110} caption={`출발 · ${t.from.name}`} />
+              <Button small kind="ghost" title="출발지 거리뷰" onPress={() => open(streetViewUrl(t.from))} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <RefPhoto name={st.name} city={t.city} height={110} caption={`도착 · ${st.name}`} />
+              <Button small kind="ghost" title="도착지 거리뷰" onPress={() => open(streetViewUrl(st))} testID="detail-arrive-sv" />
+            </View>
+          </View>
           <View style={{ marginTop: 8 }}>
             <Button small title={`🧭 길찾기 (${tr?.mode ?? '대중교통'})`} onPress={() => open(directionsUrl(t.from, st, tr?.mode ?? '대중교통'))} testID="detail-nav" />
           </View>
@@ -139,6 +173,24 @@ function Body({ t, onClose }: { t: PlaceDetailTarget; onClose: () => void }) {
         </Card>
       </ScrollView>
     </View>
+  );
+}
+
+function TopPhoto({ st, city }: { st: CourseStop; city: string }) {
+  const p = usePhoto(st.name, city);
+  if (p)
+    return (
+      <View>
+        <RefPhoto name={st.name} city={city} height={200} testID="detail-photo" />
+        <Button small kind="ghost" title="📷 거리뷰로 간판·건물 보기" onPress={() => open(streetViewUrl(st))} testID="detail-streetview" />
+      </View>
+    );
+  return (
+    <Pressable onPress={() => open(streetViewUrl(st))} accessibilityRole="button" testID="detail-streetview" style={{ height: 180, borderRadius: 12, backgroundColor: '#e9eef6', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+      <Text style={{ fontSize: 56 }}>{st.emoji}</Text>
+      <Text style={[s.body, { fontWeight: '700', color: C.accent }]}>📷 거리뷰로 간판·건물 보기 ›</Text>
+      <Sub>{p === undefined ? '사진 찾는 중…' : '가게 사진은 장소 API 연결 후 이 자리에 바로 보여요'}</Sub>
+    </Pressable>
   );
 }
 

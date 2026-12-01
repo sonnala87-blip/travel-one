@@ -4,9 +4,11 @@
 import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
-import { recordChanges, tripPhase, type RecordItem } from '@travel-one/core';
+import { estimateTravel, recordChanges, tripPhase, type RecordItem } from '@travel-one/core';
 import { useApp, type TripSummary } from '../store';
-import { useMemories } from '../memories';
+import { useMemories, type TripPlaces } from '../memories';
+import { detailTargets } from '../tripStops';
+import { PlaceDetail, type PlaceDetailTarget } from '../ui/PlaceDetail';
 import { won } from '../format';
 import { Button, Card, Chip, H, Row, Screen, Sub, s } from '../ui/kit';
 import { C } from '../ui/theme';
@@ -19,14 +21,17 @@ export const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T0
 export const md = (iso: string) => `${Number(iso.slice(5, 7))}월 ${Number(iso.slice(8, 10))}일`;
 export const range = (start: string, days: number) => `${md(start)} ~ ${md(addDays(start, days - 1))} · ${days - 1}박 ${days}일`;
 
-/** 날짜별로 묶은 일정 (읽기 전용). */
-export function DayList({ items, startDate, days, mark }: { items: RecordItem[]; startDate: string; days: number; mark?: (i: RecordItem) => string | null }) {
+/** 날짜별로 묶은 일정: 시간대마다 한 칸씩 카드. 누르면 상세(사진·주소·연락처·메뉴·지도·가는 방법). */
+export function DayList({ items, startDate, days, mark, place }: { items: RecordItem[]; startDate: string; days: number; mark?: (i: RecordItem) => string | null; place?: { country?: string; city?: string; snap?: TripPlaces } }) {
+  const [detail, setDetail] = useState<PlaceDetailTarget | null>(null);
   return (
     <View>
+      <PlaceDetail target={detail} onClose={() => setDetail(null)} />
       {Array.from({ length: days }, (_, d) => {
         const list = items.filter((i) => i.day === d);
+        const targets = place ? detailTargets(items, d, place) : [];
         return (
-          <View key={d} style={{ marginTop: 10 }}>
+          <View key={d} style={{ marginTop: 12 }}>
             <View style={{ backgroundColor: '#f4f5f7', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 5 }}>
               <Text style={[s.sub, { fontWeight: '700', color: C.ink }]}>
                 {d + 1}일차 · {md(addDays(startDate, d))}
@@ -35,19 +40,39 @@ export function DayList({ items, startDate, days, mark }: { items: RecordItem[];
             {list.length ? (
               list.map((i, k) => {
                 const tag = mark?.(i);
+                const t = targets[k];
+                const prevName = k > 0 ? targets[k - 1]?.stop.name : undefined;
+                const leg = t && !t.flight && (k > 0 || t.from.name !== t.hotel.name) && (t.from.lat !== t.stop.lat || t.from.lng !== t.stop.lng) ? (t.stop.travel ?? estimateTravel(t.from, t.stop, t.info ?? { transitFare: 2000 })) : undefined;
                 return (
-                  <Row key={k} style={{ paddingVertical: 6, paddingHorizontal: 4, gap: 8, alignItems: 'flex-start' }}>
-                    <Text style={[s.sub, { width: 44, color: C.ink, fontWeight: '700' }]}>{i.time ?? ''}</Text>
-                    <View style={{ flex: 1 }}>
-                      <Text style={s.body}>{i.title}</Text>
-                      <Sub>
-                        {i.category}
-                        {i.place ? ` · ${i.place}` : ''}
-                        {i.estimatedCost ? ` · ${won(i.estimatedCost)}` : ''}
+                  <View key={k}>
+                    {leg ? (
+                      <Sub style={{ marginLeft: 62, marginTop: 6 }}>
+                        ┆ {t && t.from.name !== prevName ? `${t.from.emoji ?? '📍'} ${t.from.name}에서 ` : ''}{MODE_ICON[leg.mode]} {leg.mode} 약 {leg.minutes}분 · {leg.km}km
                       </Sub>
-                    </View>
-                    {tag ? <Chip label={tag} tone="asset" /> : null}
-                  </Row>
+                    ) : null}
+                    <Pressable
+                      disabled={!t || t.flight}
+                      onPress={() => t && !t.flight && setDetail(t)}
+                      accessibilityRole="button"
+                      testID={`plan-item-${d}-${k}`}
+                      style={({ pressed }) => ({ flexDirection: 'row', gap: 10, marginTop: 6, padding: 10, borderRadius: 12, borderWidth: 1, borderColor: C.line, backgroundColor: pressed ? '#f1f4f8' : '#fbfcfd', alignItems: 'center' })}
+                    >
+                      <Text style={[s.body, s.num, { width: 52, fontWeight: '800', color: C.ink, textAlign: 'center' }]}>{i.time ?? '–'}</Text>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[s.body, { fontWeight: '700' }]}>
+                          {t ? `${t.stop.emoji} ` : ''}
+                          {i.title}
+                        </Text>
+                        <Sub>
+                          {i.category}
+                          {i.place ? ` · ${i.place}` : ''}
+                          {i.estimatedCost ? ` · ${won(i.estimatedCost)}` : ''}
+                        </Sub>
+                      </View>
+                      {tag ? <Chip label={tag} tone="asset" /> : null}
+                      {t && !t.flight ? <Text style={[s.sub, { alignSelf: 'center' }]}>›</Text> : null}
+                    </Pressable>
+                  </View>
                 );
               })
             ) : (
@@ -60,8 +85,11 @@ export function DayList({ items, startDate, days, mark }: { items: RecordItem[];
   );
 }
 
+const MODE_ICON: Record<string, string> = { 도보: '🚶', 대중교통: '🚇', 택시: '🚕' };
+
 function UpcomingCard({ t, now }: { t: TripSummary; now: string }) {
   const { ledgerOf, switchTrip } = useApp();
+  const { placesOf } = useMemories();
   const nav = useNavigation();
   const go: Go = (name, params) => (nav.navigate as unknown as Go)(name, params);
   const [open, setOpen] = useState(false);
@@ -88,7 +116,8 @@ function UpcomingCard({ t, now }: { t: TripSummary; now: string }) {
       </Row>
       {open ? (
         <View>
-          <DayList items={items} startDate={t.startDate} days={t.days} />
+          <Sub style={{ marginTop: 8 }}>일정을 누르면 사진·주소·연락처·메뉴·지도와 앞 일정에서 가는 방법이 자세히 나와요.</Sub>
+          <DayList items={items} startDate={t.startDate} days={t.days} place={{ country: l?.trip.stops?.[0]?.country, city: l?.trip.stops?.[0]?.city, snap: placesOf(t.id) }} />
           <Row style={{ gap: 8, marginTop: 12 }}>
             <View style={{ flex: 1 }}>
               <Button small kind="secondary" title="일정 고치기" onPress={() => (switchTrip(t.id), go('Tabs', { screen: 'Plan' }))} testID={`upcoming-edit-${t.id}`} />

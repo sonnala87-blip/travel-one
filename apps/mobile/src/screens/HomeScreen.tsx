@@ -36,7 +36,7 @@ export function HomeScreen() {
 
   const steps = [
     { done: true, title: '여행 만들기', text: '나라·도시, 날짜, 동행자', to: 'TripSetup', params: { edit: true } },
-    { done: l.itinerary.some((i) => i.time || i.estimatedCost > 0), title: '도시별 일정 짜기', text: '날짜·시간마다 어디를 어떻게 가고 얼마 쓰는지', to: 'Plan' },
+    { done: l.itinerary.some((i) => i.time || i.estimatedCost > 0), title: '도시별 일정 고르기', text: '앱이 항공·호텔·맛집 코스를 짜 주면 골라요', to: 'AutoPlan', params: { fromTrip: true } },
     { done: l.budget.total > 0, title: '예산 정하기', text: '개인 예산 또는 일행 전체 예산', to: 'Budget' },
     { done: l.list({}).length > 0, title: '결제 모으기', text: '카드 알림·명세서·예약 메일·영수증·직접 입력', to: 'Add' },
     { done: l.trip.members.length > 1, title: '동행자와 정산하기', text: '초대 코드로 함께 기록하고 나누기', to: 'Settlement' },

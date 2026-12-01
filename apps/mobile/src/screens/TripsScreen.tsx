@@ -30,7 +30,10 @@ export function TripsScreen() {
 
   return (
     <Screen>
-      <Button title="새 여행 만들기" onPress={() => nav.navigate('TripSetup', {})} testID="trips-new" />
+      <Button title="✨ 앱이 여행 짜 주기" onPress={() => nav.navigate('AutoPlan', {})} testID="trips-auto" />
+      <Sub style={{ marginTop: 6 }}>예산·날짜·도시·인원만 넣으면 항공편 → 호텔 → 코스를 찾아 드려요.</Sub>
+      <View style={{ height: 8 }} />
+      <Button kind="secondary" title="직접 만들기" onPress={() => nav.navigate('TripSetup', {})} testID="trips-new" />
       <View style={{ height: 12 }} />
       {trips.map((t) => {
         const ph = phaseLabel(t, now);
@@ -93,9 +96,10 @@ export function WelcomeScreen() {
       </Card>
       <Card>
         <H>첫 여행 만들기</H>
-        <Sub>여행지, 날짜, 동행자, 예산만 넣으면 돼요.</Sub>
-        <View style={{ marginTop: 12 }}>
-          <Button title="새 여행 만들기" onPress={() => nav.navigate('TripSetup', {})} testID="welcome-new" />
+        <Sub>예산, 날짜, 나라·도시, 인원만 넣으면 항공편부터 호텔, 맛집이 들어간 코스까지 앱이 찾아 드려요. 보고 고르기만 하면 돼요.</Sub>
+        <View style={{ marginTop: 12, gap: 8 }}>
+          <Button title="✨ 앱이 여행 짜 주기" onPress={() => nav.navigate('AutoPlan', {})} testID="welcome-auto" />
+          <Button kind="secondary" title="직접 만들기" onPress={() => nav.navigate('TripSetup', {})} testID="welcome-new" />
         </View>
       </Card>
       <Card>

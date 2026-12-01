@@ -1,5 +1,5 @@
 /**
- * 앱이 여행 짜 주기: 예산·날짜·나라·도시·인원만 넣으면
+ * 여행 계획하기: 예산·날짜·나라·도시·인원만 넣으면
  *   1) 항공편을 찾아 보여 주고 → 2) 고른 항공편 날짜로 호텔을 찾고 → 3) 호텔 기준 최적 경로 코스를 여러 개 만들어
  * 사용자는 보고 고르기만 한다. 고른 코스는 날짜·시간 순 일정으로 저장된다.
  *
@@ -36,6 +36,8 @@ import { Banner, Button, Card, Chip, Field, H, Row, Screen, Sub, s } from '../ui
 import { ChoiceChip } from '../ui/StopsEditor';
 import { PlaceDetail, type PlaceDetailTarget } from '../ui/PlaceDetail';
 import { C } from '../ui/theme';
+import { CoachSpot, useCoachVariant } from '../ui/Coach';
+import { useMemories } from '../memories';
 import type { Nav, RootStack } from '../navigation';
 
 const providers = mockTravelProviders();
@@ -53,6 +55,7 @@ export function AutoPlanScreen() {
   const route = useRoute<RouteProp<RootStack, 'AutoPlan'>>();
   const fromTrip = !!route.params?.fromTrip;
   const { ledger: l, hasTrips, createTrip, refresh, showToast } = useApp();
+  const { records, savePlanned, prefs } = useMemories();
   const nav = useNavigation<Nav>();
 
   // 지금 여행에서 시작하면 그 여행의 첫 도시·날짜·인원·예산을 채워 둔다
@@ -78,9 +81,10 @@ export function AutoPlanScreen() {
   const [openCourse, setOpenCourse] = useState<string | null>(null);
 
   useEffect(() => {
-    nav.setOptions({ title: { input: '앱이 여행 짜 주기', flights: '1. 항공편 고르기', hotels: '2. 호텔 고르기', courses: '3. 코스 고르기' }[step] });
+    nav.setOptions({ title: { input: '여행 계획하기', flights: '1. 항공편 고르기', hotels: '2. 호텔 고르기', courses: '3. 코스 고르기' }[step] });
   }, [nav, step]);
 
+  useCoachVariant(step === 'input' ? null : step);
   const dest = country ? findDestination(country) : undefined;
   const days = isIsoDate(start) && isIsoDate(end) ? tripDayCount(start, end) : 0;
   const draft: PlanRequest | null = country && city ? { country, city, startDate: start, endDate: end, travelers, budget: num(budget) } : null;
@@ -128,7 +132,7 @@ export function AutoPlanScreen() {
     run(async () => {
       if (!req || !flight) return;
       setHotel(h);
-      const list = await suggestCourses(req, flight, h, providers);
+      const list = await suggestCourses(req, flight, h, providers, records);
       setCourses(list);
       setOpenCourse(list[0]?.id ?? null);
       setStep('courses');
@@ -152,6 +156,8 @@ export function AutoPlanScreen() {
       // 이미 낸 일정·고정한 일정은 두고 나머지를 코스로 바꾼다
       for (const it of [...target.itinerary]) if (!it.isPaid && !it.isUserLocked) target.removeItineraryItem(it.id);
       for (const it of items) target.addItineraryItem(it);
+      // 앱이 짜 준 일정을 남겨 두면, 여행이 끝난 뒤 유저가 바꾼 곳을 배워 다음 계획에 쓴다
+      savePlanned(target.trip.tripId, items);
       refresh();
       showToast({ text: `${c.title} 코스로 일정을 만들었어요 (${items.length}개)` });
       if (fromTrip || hasTrips) (nav.reset as unknown as (s: object) => void)({ index: 0, routes: [{ name: 'Tabs', state: { routes: [{ name: 'Plan' }] } }] });
@@ -202,6 +208,8 @@ export function AutoPlanScreen() {
       {step === 'input' ? (
         <>
           {fromTrip && (l.trip.stops?.length ?? 0) > 1 ? <Banner tone="review" text={`지금은 한 도시씩 추천해요. 코스를 고르면 이 여행은 고른 도시 하나로 바뀌어요 (지금: ${l.trip.stops!.map((x) => x.city).join(' → ')}).`} /> : null}
+          {prefs ? <Banner tone="review" text={`지난 여행 ${prefs.trips}번의 기록을 반영해 코스를 짜요 (하루 평균 ${prefs.stopsPerDay}곳${prefs.avoid.length ? `, 지난번에 뺀 곳 ${prefs.avoid.length}곳 제외` : ''}).`} /> : null}
+          <CoachSpot id="form">
           <Card>
             <H>어디로 가요?</H>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
@@ -238,6 +246,7 @@ export function AutoPlanScreen() {
               </>
             ) : null}
           </Card>
+          </CoachSpot>
 
           <Card>
             <H>언제 가요?</H>
@@ -272,7 +281,9 @@ export function AutoPlanScreen() {
           </Card>
 
           {draftError ? <Sub style={{ color: C.spent }}>{draftError}</Sub> : null}
-          <Button title="✈️ 항공편부터 찾아 줘" onPress={findFlights} disabled={!draft || !!draftError || busy} testID="auto-find" />
+          <CoachSpot id="search">
+            <Button title="✈️ 항공편부터 찾아 줘" onPress={findFlights} disabled={!draft || !!draftError || busy} testID="auto-find" />
+          </CoachSpot>
           <Sub>항공편을 고르면 그 날짜로 호텔을 찾고, 호텔에서 출발하는 최적 경로 코스를 여러 개 만들어 드려요. 지금은 예시 데이터예요 (실제 예약·가격 아님).</Sub>
         </>
       ) : null}
@@ -280,8 +291,9 @@ export function AutoPlanScreen() {
       {step === 'flights' && req ? (
         <>
           <Sub>왕복 항공편 {flights.length}개 · 추천순 (가격과 현지에서 보낼 수 있는 시간을 함께 봤어요)</Sub>
-          {flights.map((f) => (
-            <Card key={f.id} onPress={() => pickFlight(f)} testID={`flight-${f.id}`}>
+          {flights.map((f, fi) => (
+            <Spot key={f.id} on={fi === 0}>
+            <Card onPress={() => pickFlight(f)} testID={`flight-${f.id}`}>
               <Row>
                 <Text style={[s.body, { fontWeight: '800', flex: 1 }]}>{f.airline}</Text>
                 {f.tags.map((t) => (
@@ -300,6 +312,7 @@ export function AutoPlanScreen() {
                 </Text>
               </Row>
             </Card>
+            </Spot>
           ))}
         </>
       ) : null}
@@ -310,8 +323,9 @@ export function AutoPlanScreen() {
             {md(hotels[0]?.checkIn ?? req.startDate)} 체크인 ~ {md(hotels[0]?.checkOut ?? req.endDate)} 체크아웃 · {hotels[0]?.nights ?? 0}박 · 객실 {Math.ceil(req.travelers / 2)}개. 항공권을 빼고 남은 예산 {won(req.budget - flight.totalPrice)}의 절반 안이면 &apos;예산 안&apos;이에요.
           </Sub>
           {hotels.length === 0 ? <Banner text="이 항공편은 현지에서 묵는 밤이 없어요. 다른 항공편을 골라 주세요." /> : null}
-          {hotels.map((h) => (
-            <Card key={h.id} onPress={() => pickHotel(h)} testID={`hotel-${h.id}`}>
+          {hotels.map((h, hi) => (
+            <Spot key={h.id} on={hi === 0}>
+            <Card onPress={() => pickHotel(h)} testID={`hotel-${h.id}`}>
               <Row style={{ alignItems: 'flex-start', gap: 10 }}>
                 <Text style={{ fontSize: 28 }}>{h.emoji}</Text>
                 <View style={{ flex: 1 }}>
@@ -337,6 +351,7 @@ export function AutoPlanScreen() {
                 <Text style={[s.body, s.num]}>{won(h.totalPrice)}</Text>
               </Row>
             </Card>
+            </Spot>
           ))}
         </>
       ) : null}
@@ -344,13 +359,20 @@ export function AutoPlanScreen() {
       {step === 'courses' && req && flight && hotel ? (
         <>
           <Sub>{hotel.name}에서 출발해 가까운 곳끼리 묶고 이동이 가장 짧은 순서로 짰어요. 마음에 드는 코스를 골라 주세요.</Sub>
-          {courses.map((c) => (
-            <CourseCard key={c.id} c={c} req={req} flight={flight} hotel={hotel} open={openCourse === c.id} onToggle={() => setOpenCourse(openCourse === c.id ? null : c.id)} onChoose={() => chooseCourse(c)} fromTrip={fromTrip} />
+          {courses.map((c, ci) => (
+            <Spot key={c.id} on={ci === 0}>
+            <CourseCard first={ci === 0} c={c} req={req} flight={flight} hotel={hotel} open={openCourse === c.id} onToggle={() => setOpenCourse(openCourse === c.id ? null : c.id)} onChoose={() => chooseCourse(c)} fromTrip={fromTrip} />
+            </Spot>
           ))}
         </>
       ) : null}
     </Screen>
   );
+}
+
+/** 사용법이 가리킬 첫 항목만 감싼다. */
+function Spot({ on, id = 'list', children }: { on: boolean; id?: string; children: React.ReactNode }) {
+  return on ? <CoachSpot id={id}>{children}</CoachSpot> : <>{children}</>;
 }
 
 function StepDots({ step }: { step: Step }) {
@@ -387,7 +409,7 @@ function Leg({ label, leg }: { label: string; leg: FlightOffer['outbound'] }) {
   );
 }
 
-function CourseCard({ c, req, flight, hotel, open, onToggle, onChoose, fromTrip }: { c: Course; req: PlanRequest; flight: FlightOffer; hotel: HotelOffer; open: boolean; onToggle: () => void; onChoose: () => void; fromTrip: boolean }) {
+function CourseCard({ c, req, flight, hotel, open, onToggle, onChoose, fromTrip, first }: { first?: boolean; c: Course; req: PlanRequest; flight: FlightOffer; hotel: HotelOffer; open: boolean; onToggle: () => void; onChoose: () => void; fromTrip: boolean }) {
   const b = planBudget(req, flight, hotel, c);
   const [tab, setTab] = useState<'days' | 'food' | 'info'>('days');
   const [detail, setDetail] = useState<PlaceDetailTarget | null>(null);
@@ -423,6 +445,7 @@ function CourseCard({ c, req, flight, hotel, open, onToggle, onChoose, fromTrip 
           </Text>
           <Chip label={b.fits ? `예산 안 · ${won(b.remaining)} 남음` : `${won(-b.remaining)} 초과`} tone={b.fits ? 'ok' : 'warn'} />
         </Row>
+        {c.recommended ? <Text style={[s.sub, { color: C.free, fontWeight: '700', marginTop: 2 }]}>⭐ {c.recommended}</Text> : null}
         <Sub>{c.summary}</Sub>
         <Sub style={{ marginTop: 4 }}>📍 {c.highlights.join(' · ')}</Sub>
         <Row style={{ marginTop: 8, gap: 8 }}>
@@ -519,7 +542,9 @@ function CourseCard({ c, req, flight, hotel, open, onToggle, onChoose, fromTrip 
           ) : null}
 
           <View style={{ marginTop: 12 }}>
-            <Button title={fromTrip ? '이 코스로 일정 바꾸기' : '이 코스로 여행 만들기'} onPress={onChoose} testID={`course-choose-${c.theme}`} />
+            <Spot on={!!first} id="choose">
+              <Button title={fromTrip ? '이 코스로 일정 바꾸기' : '이 코스로 여행 만들기'} onPress={onChoose} testID={`course-choose-${c.theme}`} />
+            </Spot>
           </View>
           <Sub style={{ marginTop: 6 }}>{fromTrip ? '이미 낸 일정과 고정한 일정은 그대로 두고 나머지를 이 코스로 바꿔요.' : '항공·호텔·코스가 날짜·시간 순 일정으로 들어가요. 예약은 각 사이트에서 해 주세요.'}</Sub>
         </View>

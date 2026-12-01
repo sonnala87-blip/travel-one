@@ -56,6 +56,8 @@ interface AppState {
   activeTripId: string | null;
   hasTrips: boolean;
   switchTrip: (id: string) => void;
+  /** 여행 id → 원장 (지금 보는 여행이 아니어도). */
+  ledgerOf: (id: string) => TripLedger | undefined;
   createTrip: (input: Omit<NewTripInput, 'userId'>) => TripLedger;
   deleteTrip: (id: string) => void;
   /** 체험용 도쿄 여행을 (다시) 만들고 그 여행으로 바꾼다. */
@@ -371,6 +373,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     activeTripId: activeId,
     hasTrips: trips.length > 0,
     switchTrip,
+    ledgerOf: (id) => ledgers.current.get(id)?.ledger,
     createTrip,
     deleteTrip,
     addSampleTrip,

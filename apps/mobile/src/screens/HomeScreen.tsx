@@ -1,5 +1,5 @@
 /**
- * 홈: 지금 여행 한눈에, 앱 사용법 안내·소개, 여행지·숙박·패키지 추천 (광고 자리).
+ * 지금 여행 (예전 홈): 지금 여행 한눈에, 앱 사용법 안내·소개, 여행지·숙박·패키지 추천 (광고 자리).
  * 예산은 '예산' 탭, 날짜·시간 순 일정은 '일정' 탭에 있다.
  */
 import React, { useMemo, useState } from 'react';
@@ -24,7 +24,9 @@ const TIPS: Array<{ emoji: string; title: string; text: string; to: string }> = 
 export function HomeScreen() {
   const { ledger: l, forecast: f, refresh, showToast } = useApp();
   const nav = useNavigation();
-  const go: Go = (name, params) => (nav.navigate as unknown as Go)(name, params);
+  // 이 화면은 탭 밖(스택)에 있으니 탭 화면은 'Tabs' 안으로 간다
+  const TABS = ['Home', 'Plan', 'Money', 'Transactions', 'Settlement', 'More'];
+  const go: Go = (name, params) => (nav.navigate as unknown as Go)(...((TABS.includes(name) ? ['Tabs', { screen: name, params }] : [name, params]) as [string, object?]));
   const [guideOpen, setGuideOpen] = useState(true);
   const [openOffer, setOpenOffer] = useState<string | null>(null);
 

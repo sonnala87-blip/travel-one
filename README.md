@@ -18,9 +18,9 @@ docs/                              설계 문서와 구현 노트
 
 앱은 React Native + TypeScript(Expo SDK 54)로 만들고 `@travel-one/core`를 그대로 쓴다. 화면 S-01~S-12와 결제 시뮬레이터가 들어 있고, 결제 원장은 기기 안에서 돈다(오프라인 우선). OS별 수집(Android 알림, iOS 공유 확장 등)은 네이티브 모듈이 `PaymentSourceAdapter`를 구현한다.
 
-## 앱이 여행 짜 주기
+## 여행 계획하기
 
-예산·날짜·나라·도시·인원을 넣으면 항공편 → 호텔 → 맛집이 들어간 최적 경로 코스(여러 개)를 차례로 보여 주고, 사용자는 고르기만 한다 (`packages/core/src/autoPlan.ts`, `apps/mobile/src/screens/AutoPlanScreen.tsx`). 지금은 예시 데이터이고, 실제 연동에 필요한 API 키는 구현 노트의 '앱이 여행 짜 주기'에 정리했다.
+예산·날짜·나라·도시·인원을 넣으면 항공편 → 호텔 → 맛집이 들어간 최적 경로 코스(여러 개)를 차례로 보여 주고, 사용자는 고르기만 한다 (`packages/core/src/autoPlan.ts`, `apps/mobile/src/screens/AutoPlanScreen.tsx`). 지금은 예시 데이터이고, 실제 연동에 필요한 API 키는 구현 노트의 '여행 계획하기'에 정리했다.
 
 ## 처리 흐름
 

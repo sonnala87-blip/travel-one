@@ -7,6 +7,8 @@ import { AppProvider, useApp } from './store';
 import { RootNavigator, type RootStack } from './navigation';
 import { LoginScreen } from './screens/LoginScreen';
 import { installSystemBack } from './backNav';
+import { MemoryProvider } from './memories';
+import { CoachProvider } from './ui/Coach';
 
 const navRef = createNavigationContainerRef<RootStack>();
 import { C } from './ui/theme';
@@ -75,7 +77,11 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <AppProvider>
-        <Gate />
+        <MemoryProvider>
+          <CoachProvider>
+            <Gate />
+          </CoachProvider>
+        </MemoryProvider>
         <ToastView />
         <StatusBar style="dark" />
       </AppProvider>

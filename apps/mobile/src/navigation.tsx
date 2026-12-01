@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, Text } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator, type NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { DashboardScreen } from './screens/DashboardScreen';
@@ -22,7 +22,12 @@ import { CardAlertsScreen } from './screens/CardAlertsScreen';
 import { StatementImportScreen } from './screens/StatementImportScreen';
 import { BookingInboxScreen } from './screens/BookingInboxScreen';
 import { TripSetupScreen } from './screens/TripSetupScreen';
-import { TripsScreen, WelcomeScreen } from './screens/TripsScreen';
+import { TripsScreen } from './screens/TripsScreen';
+import { LandingScreen } from './screens/LandingScreen';
+import { MyTripsScreen } from './screens/MyTripsScreen';
+import { PastTripScreen } from './screens/PastTripScreen';
+import { GalleryScreen } from './screens/GalleryScreen';
+import { CoachScreen, CoachSpot, HelpButton } from './ui/Coach';
 import { ItineraryScreen } from './screens/ItineraryScreen';
 import { AutoPlanScreen } from './screens/AutoPlanScreen';
 import { useApp } from './store';
@@ -49,8 +54,16 @@ export type RootStack = {
   TripSetup: { edit?: boolean } | undefined;
   /** 결제 직접 추가 */
   Add: undefined;
-  /** 앱이 여행 짜 주기 (항공 → 호텔 → 코스). fromTrip: 지금 여행의 일정을 바꾼다. 없으면 새 여행. */
+  /** 여행 계획하기 (항공 → 호텔 → 코스). fromTrip: 지금 여행의 일정을 바꾼다. 없으면 새 여행. */
   AutoPlan: { fromTrip?: boolean } | undefined;
+  /** 지금 여행 한눈에 (예전 홈). */
+  TripHome: undefined;
+  /** 내 일정 관리: 다가오는 일정 | 지나간 추억. */
+  MyTrips: { seg?: 'upcoming' | 'past' } | undefined;
+  /** 지나간 여행 하나 (기록·Memory). */
+  PastTrip: { id: string };
+  /** 내 갤러리. */
+  Gallery: undefined;
 };
 
 export type Nav = NativeStackNavigationProp<RootStack>;
@@ -65,20 +78,47 @@ const icon = (e: string) =>
 
 function HeaderLink({ label, onPress, testID }: { label: string; onPress: () => void; testID?: string }) {
   return (
-    <Pressable onPress={onPress} hitSlop={8} style={{ paddingHorizontal: 16 }} accessibilityRole="button" testID={testID}>
+    <Pressable onPress={onPress} hitSlop={8} style={{ paddingLeft: 12 }} accessibilityRole="button" testID={testID}>
       <Text style={{ color: C.accent, fontWeight: '700' }}>{label}</Text>
     </Pressable>
   );
 }
 
-/** 탭 화면의 뒤로 버튼: 이전에 보던 탭으로, 없으면 홈으로. */
-function TabBack({ navigation }: { navigation: { canGoBack: () => boolean; goBack: () => void; navigate: (n: string) => void } }) {
+/** 화면 위 '‹ 뒤로' 버튼 (모든 화면에 같은 모양으로 잘 보이게). */
+export function BackPill({ onPress, scope }: { onPress: () => void; scope?: string }) {
   return (
-    <Pressable onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Home'))} hitSlop={10} style={{ paddingHorizontal: 14 }} accessibilityRole="button" accessibilityLabel="뒤로" testID="tab-back">
-      <Text style={{ fontSize: 22, color: C.ink }}>←</Text>
-    </Pressable>
+    <CoachSpot id="back" scope={scope}>
+      <Pressable
+        onPress={onPress}
+        hitSlop={10}
+        accessibilityRole="button"
+        accessibilityLabel="뒤로"
+        testID="header-back"
+        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', marginLeft: 8, marginRight: 8, paddingLeft: 8, paddingRight: 12, height: 34, borderRadius: 17, backgroundColor: pressed ? '#dfe6f3' : '#eef2f8', borderWidth: 1, borderColor: '#d5dce6' })}
+      >
+        <Text style={{ fontSize: 22, lineHeight: 24, color: C.ink, fontWeight: '700', marginTop: -2 }}>‹</Text>
+        <Text style={{ fontSize: 15, color: C.ink, fontWeight: '800', marginLeft: 4 }}>뒤로</Text>
+      </Pressable>
+    </CoachSpot>
   );
 }
+
+const withHelp = (scope: string, right?: React.ReactNode) =>
+  function HeaderRight() {
+    return (
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        {right}
+        <HelpButton scope={scope} />
+      </View>
+    );
+  };
+
+/** 화면마다 사용법을 붙인다 (처음 들어가면 한 번, 그 뒤로는 ? 버튼). */
+const coachLayout = ({ children, route, navigation }: { children: React.ReactElement; route: { name: string; key: string }; navigation: unknown }) => (
+  <CoachScreen name={route.name} scope={route.key} navigation={navigation as never}>
+    {children}
+  </CoachScreen>
+);
 
 function Tabs() {
   const { ledger } = useApp();
@@ -86,48 +126,38 @@ function Tabs() {
   return (
     <Tab.Navigator
       backBehavior="history"
+      screenLayout={coachLayout as never}
       screenOptions={({ navigation, route }) => ({
         tabBarActiveTintColor: C.ink,
         tabBarInactiveTintColor: C.mute,
         headerTitleStyle: { fontWeight: '800' },
+        headerTitleAlign: 'center',
         // 홈이 아닌 탭에는 뒤로 버튼 (이전에 보던 탭 → 홈)
-        ...(route.name !== 'Home' ? { headerLeft: () => <TabBack navigation={navigation} /> } : {}),
+        headerLeft: () => <BackPill scope={route.key} onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Home'))} />,
+        headerRight: withHelp(route.key),
       })}
     >
-      <Tab.Screen
-        name="Home"
-        component={HomeScreen}
-        options={({ navigation }) => ({
-          title: 'Travel One',
-          tabBarLabel: '홈',
-          tabBarIcon: icon('🏠'),
-          headerRight: () => (
-            <Pressable onPress={() => navigation.navigate('Trips')} hitSlop={8} style={{ paddingHorizontal: 16 }} accessibilityRole="button" testID="header-trips">
-              <Text style={{ color: C.accent, fontWeight: '700' }}>내 여행</Text>
-            </Pressable>
-          ),
-        })}
-      />
+      <Tab.Screen name="Home" component={LandingScreen} options={{ title: '홈', tabBarLabel: '홈', tabBarIcon: icon('🏠'), headerShown: false }} />
       <Tab.Screen name="Plan" component={ItineraryScreen} options={{ title: '일정', tabBarLabel: '일정', tabBarIcon: icon('📅') }} />
       <Tab.Screen
         name="Money"
         component={DashboardScreen}
-        options={({ navigation }) => ({
+        options={({ navigation, route }) => ({
           title: '예산',
           tabBarLabel: '예산',
           tabBarIcon: icon('💰'),
-          headerRight: () => <HeaderLink label="+ 결제 추가" onPress={() => navigation.navigate('Add')} testID="header-add" />,
+          headerRight: withHelp(route.key, <HeaderLink label="+ 결제" onPress={() => navigation.navigate('Add')} testID="header-add" />),
         })}
       />
       <Tab.Screen
         name="Transactions"
         component={TransactionsScreen}
-        options={({ navigation }) => ({
+        options={({ navigation, route }) => ({
           title: '결제 내역',
           tabBarLabel: '내역',
           tabBarIcon: icon('🧾'),
           tabBarBadge: review || undefined,
-          headerRight: () => <HeaderLink label="+ 추가" onPress={() => navigation.navigate('Add')} testID="header-add-tx" />,
+          headerRight: withHelp(route.key, <HeaderLink label="+ 추가" onPress={() => navigation.navigate('Add')} testID="header-add-tx" />),
         })}
       />
       <Tab.Screen name="Settlement" component={SettlementScreen} options={{ title: '동행·정산', tabBarLabel: '정산', tabBarIcon: icon('👥') }} />
@@ -138,22 +168,38 @@ function Tabs() {
 
 export function RootNavigator() {
   const { hasTrips } = useApp();
-  const opts = { headerBackTitle: '뒤로', headerTitleStyle: { fontWeight: '800' as const }, contentStyle: { backgroundColor: C.bg } };
+  const opts = ({ navigation, route }: { navigation: { goBack: () => void }; route: { key: string } }) => ({
+    headerTitleStyle: { fontWeight: '800' as const },
+    headerTitleAlign: 'center' as const,
+    contentStyle: { backgroundColor: C.bg },
+    // 기본 화살표 대신 눈에 잘 띄는 '‹ 뒤로' (안드로이드·iOS·웹 같은 모양)
+    headerBackVisible: false,
+    headerLeft: ({ canGoBack }: { canGoBack?: boolean }) => (canGoBack ? <BackPill scope={route.key} onPress={() => navigation.goBack()} /> : null),
+    headerRight: withHelp(route.key),
+  });
   // 여행이 하나도 없으면 첫 화면과 여행 만들기만
   if (!hasTrips)
     return (
-      <Stack.Navigator key="welcome" screenOptions={opts}>
-        <Stack.Screen name="Welcome" component={WelcomeScreen} options={{ title: 'Travel One' }} />
+      <Stack.Navigator key="welcome" screenOptions={opts} screenLayout={coachLayout as never}>
+        <Stack.Screen name="Welcome" component={LandingScreen} options={{ title: 'Travel One', headerShown: false }} />
         <Stack.Screen name="TripSetup" component={TripSetupScreen} options={{ title: '새 여행' }} />
-        <Stack.Screen name="AutoPlan" component={AutoPlanScreen} options={{ title: '앱이 여행 짜 주기' }} />
+        <Stack.Screen name="AutoPlan" component={AutoPlanScreen} options={{ title: '여행 계획하기' }} />
+        <Stack.Screen name="MyTrips" component={MyTripsScreen} options={{ title: '내 일정 관리' }} />
+        <Stack.Screen name="PastTrip" component={PastTripScreen} options={{ title: '지나간 추억' }} />
+        <Stack.Screen name="Gallery" component={GalleryScreen} options={{ title: '내 갤러리' }} />
+        <Stack.Screen name="Trips" component={TripsScreen} options={{ title: '내 여행' }} />
       </Stack.Navigator>
     );
   return (
-    <Stack.Navigator key="app" screenOptions={opts}>
+    <Stack.Navigator key="app" screenOptions={opts} screenLayout={coachLayout as never}>
       <Stack.Screen name="Tabs" component={Tabs} options={{ headerShown: false }} />
+      <Stack.Screen name="TripHome" component={HomeScreen} options={{ title: '지금 여행' }} />
+      <Stack.Screen name="MyTrips" component={MyTripsScreen} options={{ title: '내 일정 관리' }} />
+      <Stack.Screen name="PastTrip" component={PastTripScreen} options={{ title: '지나간 추억' }} />
+      <Stack.Screen name="Gallery" component={GalleryScreen} options={{ title: '내 갤러리' }} />
       <Stack.Screen name="Trips" component={TripsScreen} options={{ title: '내 여행' }} />
       <Stack.Screen name="TripSetup" component={TripSetupScreen} options={({ route }) => ({ title: route.params?.edit ? '여행 정보' : '새 여행' })} />
-      <Stack.Screen name="AutoPlan" component={AutoPlanScreen} options={{ title: '앱이 여행 짜 주기' }} />
+      <Stack.Screen name="AutoPlan" component={AutoPlanScreen} options={{ title: '여행 계획하기' }} />
       <Stack.Screen name="Add" component={AddExpenseScreen} options={{ title: '결제 직접 추가' }} />
       <Stack.Screen name="TxDetail" component={TxDetailScreen} options={{ title: '결제 상세' }} />
       <Stack.Screen name="Replan" component={ReplanScreen} options={{ title: '일정 재설계' }} />

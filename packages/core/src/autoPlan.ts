@@ -15,6 +15,7 @@
  */
 import { CITY_INFO, CITY_PLACES, SAMPLE_MENUS, type CityInfo, type MenuItem, type Place, type PlaceKind } from './autoPlanData.js';
 import { findDestination, isIsoDate, tripDayCount } from './tripSetup.js';
+import { learnPreferences, rankCoursesByHistory, type TripRecord } from './tripHistory.js';
 
 export type { CityInfo, MenuItem, Place, PlaceKind } from './autoPlanData.js';
 export { CITY_INFO, CITY_PLACES, SAMPLE_MENUS } from './autoPlanData.js';
@@ -565,6 +566,8 @@ export interface Course {
   restaurants: CourseStop[];
   /** 추가 정보: 교통 패스·전압·팁·날씨 등. */
   tips: CourseTip[];
+  /** 지난 여행 기록으로 추천하는 이유. */
+  recommended?: string;
 }
 
 export interface PlanBudget {
@@ -954,10 +957,14 @@ export function buildCourses(req: PlanRequest, flight: FlightOffer, hotel: Pick<
 }
 
 /** Provider로 장소·도시 정보를 받아 코스를 만든다. */
-export async function suggestCourses(req: PlanRequest, flight: FlightOffer, hotel: HotelOffer, providers: Pick<TravelProviders, 'places'> = mockTravelProviders()): Promise<Course[]> {
+export async function suggestCourses(req: PlanRequest, flight: FlightOffer, hotel: HotelOffer, providers: Pick<TravelProviders, 'places'> = mockTravelProviders(), history: TripRecord[] = []): Promise<Course[]> {
   validatePlanRequest(req);
   const [places, info] = await Promise.all([providers.places.searchPlaces(req), providers.places.cityInfo(req)]);
-  return buildCourses(req, flight, hotel, places, info);
+  // 지난 여행에서 유저가 빼 버린 곳은 다시 넣지 않는다 (장소가 너무 적어지면 그대로 둔다)
+  const prefs = learnPreferences(history);
+  const avoid = new Set(prefs?.avoid ?? []);
+  const kept = places.filter((p) => !avoid.has(p.name));
+  return rankCoursesByHistory(buildCourses(req, flight, hotel, kept.length >= 6 ? kept : places, info), prefs);
 }
 
 /** 항공 + 숙박 + 코스 현지 경비가 예산 안에 드는지. */

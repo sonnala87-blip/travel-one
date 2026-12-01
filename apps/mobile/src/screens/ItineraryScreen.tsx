@@ -164,9 +164,12 @@ export function ItineraryScreen() {
         ) : (
           <Sub>도시를 정하면 날짜마다 어느 도시에 있는지 보여 줘요.</Sub>
         )}
-        <Row style={{ gap: 8, marginTop: 10 }}>
+        <View style={{ marginTop: 10 }}>
+          <Button small title="✨ 앱이 코스 짜 주기" onPress={() => nav.navigate('AutoPlan', { fromTrip: true })} testID="itin-auto" />
+        </View>
+        <Row style={{ gap: 8, marginTop: 8 }}>
           <View style={{ flex: 1 }}>
-            <Button small title="+ 일정 추가" onPress={() => openAdd(startDay, 'top')} testID="itin-add" />
+            <Button small kind="secondary" title="+ 일정 추가" onPress={() => openAdd(startDay, 'top')} testID="itin-add" />
           </View>
           <View style={{ flex: 1 }}>
             <Button small kind="secondary" title={stops.length ? '도시·경유지 고치기' : '도시 정하기'} onPress={() => nav.navigate('TripSetup', { edit: true })} testID="itin-stops" />

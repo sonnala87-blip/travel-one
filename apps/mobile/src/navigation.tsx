@@ -24,6 +24,7 @@ import { BookingInboxScreen } from './screens/BookingInboxScreen';
 import { TripSetupScreen } from './screens/TripSetupScreen';
 import { TripsScreen, WelcomeScreen } from './screens/TripsScreen';
 import { ItineraryScreen } from './screens/ItineraryScreen';
+import { AutoPlanScreen } from './screens/AutoPlanScreen';
 import { useApp } from './store';
 import { C } from './ui/theme';
 
@@ -48,6 +49,8 @@ export type RootStack = {
   TripSetup: { edit?: boolean } | undefined;
   /** 결제 직접 추가 */
   Add: undefined;
+  /** 앱이 여행 짜 주기 (항공 → 호텔 → 코스). fromTrip: 지금 여행의 일정을 바꾼다. 없으면 새 여행. */
+  AutoPlan: { fromTrip?: boolean } | undefined;
 };
 
 export type Nav = NativeStackNavigationProp<RootStack>;
@@ -124,6 +127,7 @@ export function RootNavigator() {
       <Stack.Navigator key="welcome" screenOptions={opts}>
         <Stack.Screen name="Welcome" component={WelcomeScreen} options={{ title: 'Travel One' }} />
         <Stack.Screen name="TripSetup" component={TripSetupScreen} options={{ title: '새 여행' }} />
+        <Stack.Screen name="AutoPlan" component={AutoPlanScreen} options={{ title: '앱이 여행 짜 주기' }} />
       </Stack.Navigator>
     );
   return (
@@ -131,6 +135,7 @@ export function RootNavigator() {
       <Stack.Screen name="Tabs" component={Tabs} options={{ headerShown: false }} />
       <Stack.Screen name="Trips" component={TripsScreen} options={{ title: '내 여행' }} />
       <Stack.Screen name="TripSetup" component={TripSetupScreen} options={({ route }) => ({ title: route.params?.edit ? '여행 정보' : '새 여행' })} />
+      <Stack.Screen name="AutoPlan" component={AutoPlanScreen} options={{ title: '앱이 여행 짜 주기' }} />
       <Stack.Screen name="Add" component={AddExpenseScreen} options={{ title: '결제 직접 추가' }} />
       <Stack.Screen name="TxDetail" component={TxDetailScreen} options={{ title: '결제 상세' }} />
       <Stack.Screen name="Replan" component={ReplanScreen} options={{ title: '일정 재설계' }} />

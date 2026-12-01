@@ -37,6 +37,7 @@ import {
   refundGuide,
   assertConnectionAllowed,
   findSecretFields,
+  parseGoogleTransit,
   allowedAuthMethods,
   preferredAuthMethod,
   SAMPLE_CONNECTORS,
@@ -89,6 +90,10 @@ export interface AppOptions {
   testServer?: boolean;
   /** 비밀번호 재설정 메일 (기본: 개발 모드는 DevMailer, 운영은 없음 = 준비 중). */
   mailer?: Mailer;
+  /** 대중교통 경로 (Google Routes API) 키 (기본: GOOGLE_MAPS_API_KEY). 없으면 /transit은 501로 앱이 예시 경로를 쓴다. */
+  googleMapsKey?: string;
+  /** 바깥 API 호출 (테스트용으로 바꿀 수 있다). */
+  fetch?: typeof fetch;
 }
 
 interface TripState {
@@ -932,6 +937,50 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
     } catch (e) {
       throw new HttpError(404, 'not_found', (e as Error).message);
     }
+  });
+
+  // ───────── 대중교통 상세 경로 (Google Routes) ─────────
+  // 키는 서버에만 둔다. 로그인한 사람만 부를 수 있다 (키 남용 방지).
+  const mapsKey = opts.googleMapsKey ?? process.env.GOOGLE_MAPS_API_KEY ?? '';
+  const doFetch = opts.fetch ?? fetch;
+  app.get('/api/v1/transit', async (req) => {
+    const q = req.query as Record<string, string | undefined>;
+    const num = (k: string) => {
+      const v = Number(q[k]);
+      if (!q[k] || !Number.isFinite(v)) throw new HttpError(400, 'bad_request', `${k}가 필요합니다`);
+      return v;
+    };
+    const from = { lat: num('fromLat'), lng: num('fromLng'), name: (q.fromName ?? '출발').slice(0, 80) };
+    const to = { lat: num('toLat'), lng: num('toLng'), name: (q.toName ?? '도착').slice(0, 80) };
+    if (!mapsKey) throw new HttpError(501, 'transit_not_configured', '대중교통 경로 API 키가 설정되지 않았어요');
+    const departAt = q.departAt && !Number.isNaN(Date.parse(q.departAt)) ? new Date(q.departAt).toISOString() : undefined;
+    const res = await doFetch('https://routes.googleapis.com/directions/v2:computeRoutes', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Goog-Api-Key': mapsKey,
+        'X-Goog-FieldMask': 'routes.duration,routes.travelAdvisory.transitFare,routes.legs.steps.travelMode,routes.legs.steps.staticDuration,routes.legs.steps.distanceMeters,routes.legs.steps.navigationInstruction,routes.legs.steps.transitDetails',
+      },
+      body: JSON.stringify({
+        origin: { location: { latLng: { latitude: from.lat, longitude: from.lng } } },
+        destination: { location: { latLng: { latitude: to.lat, longitude: to.lng } } },
+        travelMode: 'TRANSIT',
+        computeAlternativeRoutes: true,
+        languageCode: 'ko',
+        ...(departAt ? { departureTime: departAt } : {}),
+      }),
+    }).catch(() => null);
+    if (!res || !res.ok) throw new HttpError(502, 'transit_unavailable', '경로 서비스에 연결하지 못했어요');
+    const body = (await res.json()) as Parameters<typeof parseGoogleTransit>[0];
+    const plan = parseGoogleTransit(body, from, to, (amount, currency) => {
+      try {
+        return currency === 'KRW' ? amount : amount * fx.rate(currency, 'KRW');
+      } catch {
+        return 0;
+      }
+    });
+    if (!plan) throw new HttpError(404, 'no_transit_route', '대중교통 경로를 찾지 못했어요');
+    return plan;
   });
 
   // ───────── 4.5 일정 재설계 ─────────

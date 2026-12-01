@@ -9,6 +9,7 @@ import { useApp, type TripSummary } from '../store';
 import { useMemories, type TripPlaces } from '../memories';
 import { detailTargets } from '../tripStops';
 import { PlaceDetail, type PlaceDetailTarget } from '../ui/PlaceDetail';
+import { TransitSheet, type TransitRequest } from '../ui/TransitSheet';
 import { won } from '../format';
 import { Button, Card, Chip, H, Row, Screen, Sub, s } from '../ui/kit';
 import { C } from '../ui/theme';
@@ -24,9 +25,11 @@ export const range = (start: string, days: number) => `${md(start)} ~ ${md(addDa
 /** 날짜별로 묶은 일정: 시간대마다 한 칸씩 카드. 누르면 상세(사진·주소·연락처·메뉴·지도·가는 방법). */
 export function DayList({ items, startDate, days, mark, place }: { items: RecordItem[]; startDate: string; days: number; mark?: (i: RecordItem) => string | null; place?: { country?: string; city?: string; snap?: TripPlaces } }) {
   const [detail, setDetail] = useState<PlaceDetailTarget | null>(null);
+  const [transit, setTransit] = useState<TransitRequest | null>(null);
   return (
     <View>
       <PlaceDetail target={detail} onClose={() => setDetail(null)} />
+      <TransitSheet req={transit} onClose={() => setTransit(null)} />
       {Array.from({ length: days }, (_, d) => {
         const list = items.filter((i) => i.day === d);
         const targets = place ? detailTargets(items, d, place) : [];
@@ -45,10 +48,19 @@ export function DayList({ items, startDate, days, mark, place }: { items: Record
                 const leg = t && !t.flight && (k > 0 || t.from.name !== t.hotel.name) && (t.from.lat !== t.stop.lat || t.from.lng !== t.stop.lng) ? (t.stop.travel ?? estimateTravel(t.from, t.stop, t.info ?? { transitFare: 2000 })) : undefined;
                 return (
                   <View key={k}>
-                    {leg ? (
-                      <Sub style={{ marginLeft: 62, marginTop: 6 }}>
-                        ┆ {t && t.from.name !== prevName ? `${t.from.emoji ?? '📍'} ${t.from.name}에서 ` : ''}{MODE_ICON[leg.mode]} {leg.mode} 약 {leg.minutes}분 · {leg.km}km
-                      </Sub>
+                    {leg && t ? (
+                      <Pressable
+                        onPress={() => setTransit({ from: t.from, to: { lat: t.stop.lat, lng: t.stop.lng, name: t.stop.name, emoji: t.stop.emoji }, travel: leg, city: t.city, fare: t.info?.transitFare, label: t.label })}
+                        accessibilityRole="button"
+                        accessibilityLabel="이동 방법 자세히 보기"
+                        testID={`leg-${d}-${k}`}
+                        style={({ pressed }) => ({ marginLeft: 52, marginTop: 6, paddingVertical: 6, paddingHorizontal: 10, borderRadius: 10, borderWidth: 1, borderStyle: 'dashed', borderColor: '#c9d6ee', backgroundColor: pressed ? '#e8effb' : '#f5f8fe', flexDirection: 'row', alignItems: 'center', gap: 6 })}
+                      >
+                        <Text style={[s.sub, { flex: 1, color: C.ink }]}>
+                          ┆ {t.from.name !== prevName ? `${t.from.emoji ?? '📍'} ${t.from.name}에서 ` : ''}{MODE_ICON[leg.mode]} {leg.mode} 약 {leg.minutes}분 · {leg.km}km
+                        </Text>
+                        <Text style={[s.sub, { color: C.accent, fontWeight: '700' }]}>{leg.mode === '대중교통' ? '타는 곳·요금 ›' : '길·대안 ›'}</Text>
+                      </Pressable>
                     ) : null}
                     <Pressable
                       disabled={!t || t.flight}

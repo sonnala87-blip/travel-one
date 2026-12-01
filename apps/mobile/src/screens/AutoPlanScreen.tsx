@@ -34,12 +34,14 @@ import {
   type StopEdit,
   stopAlternatives,
   editCourseStop,
+  cityInfoFor,
 } from '@travel-one/core';
 import { useApp } from '../store';
 import { won } from '../format';
 import { Banner, Button, Card, Chip, Field, H, Row, Screen, Sub, s } from '../ui/kit';
 import { ChoiceChip } from '../ui/StopsEditor';
 import { PlaceDetail, type PlaceDetailTarget } from '../ui/PlaceDetail';
+import { TransitSheet, type TransitRequest } from '../ui/TransitSheet';
 import { EditStopSheet, type EditTarget } from '../ui/EditStop';
 import { C } from '../ui/theme';
 import { DateField } from '../ui/DateField';
@@ -428,6 +430,7 @@ function CourseCard({ c, req, flight, hotel, open, onToggle, onChoose, fromTrip,
   const [detail, setDetail] = useState<PlaceDetailTarget | null>(null);
   const [openTip, setOpenTip] = useState<string | null>(null);
   const [edit, setEdit] = useState<EditTarget | null>(null);
+  const [transit, setTransit] = useState<TransitRequest | null>(null);
   const hotelPt = { lat: hotel.lat, lng: hotel.lng, name: hotel.name, emoji: '🏨' };
   const showStop = (d: CourseDay, i: number) => {
     const st = d.stops[i];
@@ -452,6 +455,7 @@ function CourseCard({ c, req, flight, hotel, open, onToggle, onChoose, fromTrip,
   return (
     <Card testID={`course-${c.theme}`}>
       <PlaceDetail target={detail} onClose={() => setDetail(null)} />
+      <TransitSheet req={transit} onClose={() => setTransit(null)} />
       <EditStopSheet target={edit} onClose={() => setEdit(null)} onApply={(e) => edit && onEdit(edit.day, edit.index, e)} />
       <Pressable onPress={onToggle} accessibilityRole="button">
         <Row>
@@ -497,10 +501,22 @@ function CourseCard({ c, req, flight, hotel, open, onToggle, onChoose, fromTrip,
                       <View key={`${st.placeId}-${i}`}>
                         {gap >= 90 ? <Sub style={{ marginLeft: 52, fontStyle: 'italic' }}>☕ 자유 시간 {dur(gap)}</Sub> : null}
                         {st.travel ? (
-                          <Sub style={{ marginLeft: 62, marginTop: 6 }}>
-                            ┆ {MODE_ICON[st.travel.mode]} {st.travel.mode} {st.travel.minutes}분{st.travel.km ? ` · ${st.travel.km}km` : ''}
-                            {st.travel.cost ? ` · ${won(st.travel.cost)}` : ''}
-                          </Sub>
+                          <Pressable
+                            onPress={() => {
+                              const from = i > 0 ? d.stops[i - 1] : hotelPt;
+                              setTransit({ from: { lat: from.lat, lng: from.lng, name: from.name, emoji: from.emoji }, to: { lat: st.lat, lng: st.lng, name: st.name, emoji: st.emoji }, travel: st.travel!, city: req.city, fare: cityInfoFor(req.country, req.city).transitFare, label: `${d.day + 1}일차 ${i + 1}번째로 가는 길` });
+                            }}
+                            accessibilityRole="button"
+                            accessibilityLabel="이동 방법 자세히 보기"
+                            testID={`leg-${c.theme}-${d.day}-${i}`}
+                            style={({ pressed }) => ({ marginLeft: 52, marginTop: 6, paddingVertical: 5, paddingHorizontal: 10, borderRadius: 10, borderWidth: 1, borderStyle: 'dashed', borderColor: '#c9d6ee', backgroundColor: pressed ? '#e8effb' : '#f5f8fe', flexDirection: 'row', alignItems: 'center', gap: 6 })}
+                          >
+                            <Text style={[s.sub, { flex: 1, color: C.ink }]}>
+                              ┆ {i === 0 ? '🏨 호텔에서 ' : ''}{MODE_ICON[st.travel.mode]} {st.travel.mode} {st.travel.minutes}분{st.travel.km ? ` · ${st.travel.km}km` : ''}
+                              {st.travel.cost ? ` · ${won(st.travel.cost)}` : ''}
+                            </Text>
+                            <Text style={[s.sub, { color: C.accent, fontWeight: '700' }]}>{st.travel.mode === '대중교통' ? '타는 곳·요금 ›' : '길·대안 ›'}</Text>
+                          </Pressable>
                         ) : null}
                         {/* 시간대마다 한 칸씩 카드로 */}
                         <View style={{ flexDirection: 'row', gap: 10, marginTop: 6, padding: 10, borderRadius: 12, borderWidth: 1, borderColor: C.line, backgroundColor: '#fbfcfd' }} testID={`slot-${c.theme}-${d.day}-${i}`}>

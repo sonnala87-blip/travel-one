@@ -8,6 +8,7 @@ import React from 'react';
 import { Image, Linking, Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { directionsUrl, estimateTravel, mapUrl, routeSteps, streetViewUrl, type CityInfo, type CourseStop, type Travel } from '@travel-one/core';
 import { RefPhoto, usePhoto } from './RefPhoto';
+import { TransitSheet, type TransitRequest } from './TransitSheet';
 import { won } from '../format';
 import { useBackHandler } from '../backNav';
 import { Button, Card, H, Row, Sub, s } from './kit';
@@ -53,8 +54,10 @@ function Body({ t, onClose }: { t: PlaceDetailTarget; onClose: () => void }) {
   const st = t.stop;
   const query = `${st.name} ${t.city}`;
   const tr = st.travel;
+  const [transit, setTransit] = React.useState<TransitRequest | null>(null);
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
+      <TransitSheet req={transit} onClose={() => setTransit(null)} />
       <Row style={{ paddingHorizontal: 16, paddingVertical: 12, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: C.line }}>
         <Text style={[s.body, { fontWeight: '800', flex: 1 }]} numberOfLines={1}>
           {st.name}
@@ -126,6 +129,15 @@ function Body({ t, onClose }: { t: PlaceDetailTarget; onClose: () => void }) {
                 <Sub>
                   {MODE_ICON[leg.mode]} {leg.mode} 약 {leg.minutes}분 · {leg.km}km{leg.cost ? ` · 1인 약 ${won(leg.cost)}` : ''}
                 </Sub>
+                <View style={{ marginTop: 8 }}>
+                  <Button
+                    small
+                    kind="secondary"
+                    title="🚇 타는 곳·노선·출구·요금·대안 자세히"
+                    onPress={() => setTransit({ from: t.from, to: { lat: st.lat, lng: st.lng, name: st.name, emoji: st.emoji }, travel: leg, city: t.city, fare: t.info?.transitFare, label: t.label })}
+                    testID="detail-transit"
+                  />
+                </View>
                 <View style={{ marginTop: 10 }} testID="detail-steps">
                   {routeSteps(t.from, st, leg, t.info).map((x, i, all) => (
                     <View key={i} style={{ flexDirection: 'row', gap: 10 }}>

@@ -22,11 +22,13 @@ const TIPS: Array<{ emoji: string; title: string; text: string; to: string }> = 
 ];
 
 export function HomeScreen() {
-  const { ledger: l, forecast: f, refresh, showToast } = useApp();
+  const { ledger: l, forecast: f, refresh, showToast, activeTripId, deleteTrip } = useApp();
   const nav = useNavigation();
   const go: Go = (name, params) => (nav.navigate as unknown as Go)(name, params);
   const [guideOpen, setGuideOpen] = useState(true);
   const [openOffer, setOpenOffer] = useState<string | null>(null);
+  /** 여행 카드 더보기(⋯): 'menu' 수정·삭제 메뉴, 'delete' 삭제 확인 */
+  const [tripMenu, setTripMenu] = useState<null | 'menu' | 'delete'>(null);
 
   const ph = tripPhase(l.trip, l.now());
   const when = ph.phase === 'before' ? `출발 D-${ph.daysUntil}` : ph.phase === 'after' ? '여행 끝' : `${l.today + 1}일차`;
@@ -56,11 +58,50 @@ export function HomeScreen() {
 
   return (
     <Screen>
-      <Card testID="home-trip">
-        <Sub>
-          {when}
-          {city ? ` · ${city}` : ''}
-        </Sub>
+      <Card testID="home-trip" style={{ zIndex: 2 }}>
+        <Row style={{ alignItems: 'flex-start' }}>
+          <Sub style={{ flex: 1 }}>
+            {when}
+            {city ? ` · ${city}` : ''}
+          </Sub>
+          <Pressable
+            onPress={() => setTripMenu((v) => (v ? null : 'menu'))}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel="여행 더보기"
+            testID="home-trip-more"
+            style={({ pressed }) => ({ paddingHorizontal: 8, paddingVertical: 2, marginRight: -6, marginTop: -4, borderRadius: 8, opacity: pressed ? 0.6 : 1 })}
+          >
+            <Text style={{ fontSize: 20, fontWeight: '800', color: C.mute, letterSpacing: 1 }}>⋯</Text>
+          </Pressable>
+        </Row>
+        {tripMenu === 'menu' ? (
+          <View
+            testID="home-trip-menu"
+            style={{ position: 'absolute', top: 40, right: 12, zIndex: 10, elevation: 6, minWidth: 140, backgroundColor: '#fff', borderRadius: 10, borderWidth: 1, borderColor: C.line, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, overflow: 'hidden' }}
+          >
+            <Pressable
+              onPress={() => {
+                setTripMenu(null);
+                go('TripSetup', { edit: true });
+              }}
+              accessibilityRole="button"
+              testID="home-trip-edit"
+              style={({ pressed }) => ({ paddingVertical: 12, paddingHorizontal: 14, backgroundColor: pressed ? '#f4f5f7' : '#fff' })}
+            >
+              <Text style={[s.body, { fontWeight: '600' }]}>✏️ 수정</Text>
+            </Pressable>
+            <View style={{ height: 1, backgroundColor: '#eef1f5' }} />
+            <Pressable
+              onPress={() => setTripMenu('delete')}
+              accessibilityRole="button"
+              testID="home-trip-delete"
+              style={({ pressed }) => ({ paddingVertical: 12, paddingHorizontal: 14, backgroundColor: pressed ? '#f4f5f7' : '#fff' })}
+            >
+              <Text style={[s.body, { fontWeight: '600', color: C.spent }]}>🗑️ 삭제</Text>
+            </Pressable>
+          </View>
+        ) : null}
         <Text style={[s.body, { fontWeight: '800', fontSize: 20, marginTop: 2 }]}>{l.trip.name}</Text>
         <Row style={{ marginTop: 10 }}>
           <Sub>자유 사용 가능 예산</Sub>
@@ -81,6 +122,29 @@ export function HomeScreen() {
             <Button small kind="secondary" title="💰 예산 보기" onPress={() => go('Money')} testID="home-go-money" />
           </View>
         </Row>
+        {tripMenu === 'delete' ? (
+          <View testID="home-trip-delete-confirm" style={{ marginTop: 10, padding: 12, borderRadius: 8, backgroundColor: '#fdf0f0', gap: 8 }}>
+            <Text style={[s.body, { fontWeight: '700' }]}>'{l.trip.name}' 여행을 지울까요?</Text>
+            <Sub>일정·예산·결제 기록까지 이 기기에서 지워지고 되돌릴 수 없어요.</Sub>
+            <Row style={{ gap: 8 }}>
+              <View style={{ flex: 1 }}>
+                <Button small kind="ghost" title="취소" onPress={() => setTripMenu(null)} testID="home-trip-delete-cancel" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Button
+                  small
+                  kind="danger"
+                  title="삭제"
+                  onPress={() => {
+                    setTripMenu(null);
+                    if (activeTripId) deleteTrip(activeTripId);
+                  }}
+                  testID="home-trip-delete-ok"
+                />
+              </View>
+            </Row>
+          </View>
+        ) : null}
       </Card>
 
       <Card testID="home-guide">

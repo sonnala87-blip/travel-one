@@ -15,6 +15,8 @@ import {
   searchHotels,
   suggestCourses,
   validatePlanRequest,
+  stopAlternatives,
+  editCourseStop,
   directionsUrl,
   mapUrl,
   streetViewUrl,
@@ -231,5 +233,52 @@ describe('장소 상세', () => {
     expect(directionsUrl(a, b, '도보')).toBe('https://www.google.com/maps/dir/?api=1&origin=34.687300%2C135.526200&destination=34.668700%2C135.501300&travelmode=walking');
     expect(directionsUrl(a, b, '대중교통')).toContain('travelmode=transit');
     expect(directionsUrl(a, b, '택시')).toContain('travelmode=driving');
+  });
+});
+
+describe('코스 고치기', () => {
+  const setup = async () => {
+    const [flight] = await searchFlights(osaka);
+    const [hotel] = await searchHotels(osaka, flight);
+    const [course] = await suggestCourses(osaka, flight, hotel);
+    const places = placesFor(osaka.country, osaka.city);
+    const ctx = { hotel, info: cityInfoFor(osaka.country, osaka.city), travelers: osaka.travelers };
+    const d = course.days.find((x) => x.stops.length >= 2)!;
+    return { course, places, ctx, d };
+  };
+
+  it('다른 곳 후보는 같은 종류(식사↔식사, 명소↔명소)이고 코스에 없는 곳', async () => {
+    const { course, places, d } = await setup();
+    const i = d.stops.findIndex((s) => !s.meal);
+    const alts = stopAlternatives(course, d.day, i, places);
+    expect(alts.length).toBeGreaterThan(0);
+    const used = new Set(course.days.flatMap((x) => x.stops.map((s) => s.placeId)));
+    for (const p of alts) {
+      expect(used.has(p.id)).toBe(false);
+      expect(p.kind).not.toBe('food');
+    }
+    const m = d.stops.findIndex((s) => s.meal);
+    if (m >= 0) for (const p of stopAlternatives(course, d.day, m, places)) expect(['food', 'cafe']).toContain(p.kind);
+  });
+
+  it('바꾸기·직접 넣기·지우기 후 길과 합계를 다시 계산한다', async () => {
+    const { course, places, ctx, d } = await setup();
+    const i = d.stops.findIndex((s) => !s.meal);
+    const alt = stopAlternatives(course, d.day, i, places)[0];
+    const r = editCourseStop(course, d.day, i, { type: 'replace', place: alt }, ctx);
+    const nd = r.days.find((x) => x.day === d.day)!;
+    expect(nd.stops[i].name).toBe(alt.name);
+    expect(nd.stops[i].start).toBe(d.stops[i].start);
+    expect(r.perPersonCost).toBe(r.days.reduce((a, x) => a + x.cost, 0));
+
+    const c = editCourseStop(course, d.day, i, { type: 'custom', name: '친구 만나기', minutes: 90, cost: 20000 }, ctx);
+    const cs = c.days.find((x) => x.day === d.day)!.stops[i];
+    expect(cs).toMatchObject({ name: '친구 만나기', cost: 20000, note: '직접 넣음' });
+    const hm = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+    expect(hm(cs.end) - hm(cs.start)).toBe(90);
+
+    const del = editCourseStop(course, d.day, i, { type: 'delete' }, ctx);
+    expect(del.days.find((x) => x.day === d.day)!.stops.length).toBe(d.stops.length - 1);
+    expect(del.days.flatMap((x) => x.stops).some((s) => s.placeId === d.stops[i].placeId && s.start === d.stops[i].start)).toBe(false);
   });
 });

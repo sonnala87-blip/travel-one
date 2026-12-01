@@ -29,12 +29,18 @@ import {
   type HotelOffer,
   type PlanRequest,
   type Travel,
+  type Place,
+  type CityInfo,
+  type StopEdit,
+  stopAlternatives,
+  editCourseStop,
 } from '@travel-one/core';
 import { useApp } from '../store';
 import { won } from '../format';
 import { Banner, Button, Card, Chip, Field, H, Row, Screen, Sub, s } from '../ui/kit';
 import { ChoiceChip } from '../ui/StopsEditor';
 import { PlaceDetail, type PlaceDetailTarget } from '../ui/PlaceDetail';
+import { EditStopSheet, type EditTarget } from '../ui/EditStop';
 import { C } from '../ui/theme';
 import { CoachSpot, useCoachVariant } from '../ui/Coach';
 import { useMemories } from '../memories';
@@ -79,6 +85,9 @@ export function AutoPlanScreen() {
   const [hotel, setHotel] = useState<HotelOffer | null>(null);
   const [courses, setCourses] = useState<Course[]>([]);
   const [openCourse, setOpenCourse] = useState<string | null>(null);
+  /** 코스 고치기에 쓰는 이 도시 장소·정보. */
+  const [cityPlaces, setCityPlaces] = useState<Place[]>([]);
+  const [cityInfo, setCityInfo] = useState<CityInfo | null>(null);
 
   useEffect(() => {
     nav.setOptions({ title: { input: '여행 계획하기', flights: '1. 항공편 고르기', hotels: '2. 호텔 고르기', courses: '3. 코스 고르기' }[step] });
@@ -132,7 +141,9 @@ export function AutoPlanScreen() {
     run(async () => {
       if (!req || !flight) return;
       setHotel(h);
-      const list = await suggestCourses(req, flight, h, providers, records);
+      const [list, pl, info] = await Promise.all([suggestCourses(req, flight, h, providers, records), providers.places.searchPlaces(req), providers.places.cityInfo(req)]);
+      setCityPlaces(pl);
+      setCityInfo(info);
       setCourses(list);
       setOpenCourse(list[0]?.id ?? null);
       setStep('courses');
@@ -361,7 +372,7 @@ export function AutoPlanScreen() {
           <Sub>{hotel.name}에서 출발해 가까운 곳끼리 묶고 이동이 가장 짧은 순서로 짰어요. 마음에 드는 코스를 골라 주세요.</Sub>
           {courses.map((c, ci) => (
             <Spot key={c.id} on={ci === 0}>
-            <CourseCard first={ci === 0} c={c} req={req} flight={flight} hotel={hotel} open={openCourse === c.id} onToggle={() => setOpenCourse(openCourse === c.id ? null : c.id)} onChoose={() => chooseCourse(c)} fromTrip={fromTrip} />
+            <CourseCard first={ci === 0} c={c} req={req} flight={flight} hotel={hotel} open={openCourse === c.id} onToggle={() => setOpenCourse(openCourse === c.id ? null : c.id)} onChoose={() => chooseCourse(c)} fromTrip={fromTrip} places={cityPlaces} onEdit={(day, i, e) => cityInfo && setCourses((cs) => cs.map((x) => (x.id === c.id ? editCourseStop(x, day, i, e, { hotel, info: cityInfo, travelers: req.travelers }) : x)))} />
             </Spot>
           ))}
         </>
@@ -409,11 +420,12 @@ function Leg({ label, leg }: { label: string; leg: FlightOffer['outbound'] }) {
   );
 }
 
-function CourseCard({ c, req, flight, hotel, open, onToggle, onChoose, fromTrip, first }: { first?: boolean; c: Course; req: PlanRequest; flight: FlightOffer; hotel: HotelOffer; open: boolean; onToggle: () => void; onChoose: () => void; fromTrip: boolean }) {
+function CourseCard({ c, req, flight, hotel, open, onToggle, onChoose, fromTrip, first, places, onEdit }: { places: Place[]; onEdit: (day: number, index: number, e: StopEdit) => void; first?: boolean; c: Course; req: PlanRequest; flight: FlightOffer; hotel: HotelOffer; open: boolean; onToggle: () => void; onChoose: () => void; fromTrip: boolean }) {
   const b = planBudget(req, flight, hotel, c);
   const [tab, setTab] = useState<'days' | 'food' | 'info'>('days');
   const [detail, setDetail] = useState<PlaceDetailTarget | null>(null);
   const [openTip, setOpenTip] = useState<string | null>(null);
+  const [edit, setEdit] = useState<EditTarget | null>(null);
   const hotelPt = { lat: hotel.lat, lng: hotel.lng, name: hotel.name, emoji: '🏨' };
   const showStop = (d: CourseDay, i: number) => {
     const st = d.stops[i];
@@ -438,6 +450,7 @@ function CourseCard({ c, req, flight, hotel, open, onToggle, onChoose, fromTrip,
   return (
     <Card testID={`course-${c.theme}`}>
       <PlaceDetail target={detail} onClose={() => setDetail(null)} />
+      <EditStopSheet target={edit} onClose={() => setEdit(null)} onApply={(e) => edit && onEdit(edit.day, edit.index, e)} />
       <Pressable onPress={onToggle} accessibilityRole="button">
         <Row>
           <Text style={[s.body, { fontWeight: '800', fontSize: 17, flex: 1 }]}>
@@ -482,25 +495,35 @@ function CourseCard({ c, req, flight, hotel, open, onToggle, onChoose, fromTrip,
                       <View key={`${st.placeId}-${i}`}>
                         {gap >= 90 ? <Sub style={{ marginLeft: 52, fontStyle: 'italic' }}>☕ 자유 시간 {dur(gap)}</Sub> : null}
                         {st.travel ? (
-                          <Sub style={{ marginLeft: 52 }}>
-                            {MODE_ICON[st.travel.mode]} {st.travel.mode} {st.travel.minutes}분{st.travel.km ? ` · ${st.travel.km}km` : ''}
+                          <Sub style={{ marginLeft: 62, marginTop: 6 }}>
+                            ┆ {MODE_ICON[st.travel.mode]} {st.travel.mode} {st.travel.minutes}분{st.travel.km ? ` · ${st.travel.km}km` : ''}
                             {st.travel.cost ? ` · ${won(st.travel.cost)}` : ''}
                           </Sub>
                         ) : null}
-                        <Pressable onPress={() => showStop(d, i)} accessibilityRole="button" testID={`stop-${c.theme}-${d.day}-${i}`} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingVertical: 4, borderRadius: 8 }, pressed && { backgroundColor: '#f1f4f8' }]}>
-                          <Text style={[s.sub, s.num, { width: 44, color: C.ink }]}>{st.start}</Text>
-                          <View style={{ flex: 1 }}>
-                            <Text style={[s.body, { fontWeight: '700' }]}>
-                              {st.emoji} {st.meal ? `${MEAL[st.meal]} · ` : ''}
-                              {st.name}
-                            </Text>
-                            <Sub>
-                              {[st.area, st.note, st.rating ? `★ ${st.rating}` : '', st.hours ? `🕘 ${st.hours}` : '', st.cost ? `1인 ${won(st.cost)}` : '무료'].filter(Boolean).join(' · ')}
-                            </Sub>
-                            {st.tip ? <Sub style={{ color: C.accent }}>💡 {st.tip}</Sub> : null}
+                        {/* 시간대마다 한 칸씩 카드로 */}
+                        <View style={{ flexDirection: 'row', gap: 10, marginTop: 6, padding: 10, borderRadius: 12, borderWidth: 1, borderColor: C.line, backgroundColor: '#fbfcfd' }} testID={`slot-${c.theme}-${d.day}-${i}`}>
+                          <View style={{ width: 52, alignItems: 'center', gap: 6 }}>
+                            <Text style={[s.body, s.num, { fontWeight: '800', color: C.ink }]}>{st.start}</Text>
+                            <Spot on={!!first && d.stops.length > 0 && i === 0 && d === c.days.find((x) => x.stops.length)} id="edit">
+                            <Pressable onPress={() => setEdit({ stop: st, day: d.day, index: i, label: `${d.day + 1}일차 ${i + 1}번째`, alternatives: stopAlternatives(c, d.day, i, places) })} hitSlop={6} accessibilityRole="button" accessibilityLabel="이 일정 수정" testID={`edit-${c.theme}-${d.day}-${i}`} style={({ pressed }) => ({ paddingHorizontal: 9, paddingVertical: 4, borderRadius: 10, borderWidth: 1, borderColor: C.accent, backgroundColor: pressed ? '#e8f0ff' : '#fff' })}>
+                              <Text style={{ color: C.accent, fontWeight: '800', fontSize: 12 }}>수정</Text>
+                            </Pressable>
+                            </Spot>
                           </View>
-                          <Text style={[s.sub, { alignSelf: 'center' }]}>›</Text>
-                        </Pressable>
+                          <Pressable onPress={() => showStop(d, i)} accessibilityRole="button" testID={`stop-${c.theme}-${d.day}-${i}`} style={({ pressed }) => [{ flex: 1, flexDirection: 'row', alignItems: 'flex-start', gap: 6, borderRadius: 8 }, pressed && { opacity: 0.7 }]}>
+                            <View style={{ flex: 1 }}>
+                              <Text style={[s.body, { fontWeight: '700' }]}>
+                                {st.emoji} {st.meal ? `${MEAL[st.meal]} · ` : ''}
+                                {st.name}
+                              </Text>
+                              <Sub>
+                                {[st.area, st.note, st.rating ? `★ ${st.rating}` : '', st.hours ? `🕘 ${st.hours}` : '', `~${st.end}`, st.cost ? `1인 ${won(st.cost)}` : '무료'].filter(Boolean).join(' · ')}
+                              </Sub>
+                              {st.tip ? <Sub style={{ color: C.accent }}>💡 {st.tip}</Sub> : null}
+                            </View>
+                            <Text style={[s.sub, { alignSelf: 'center' }]}>›</Text>
+                          </Pressable>
+                        </View>
                       </View>
                     );
                   })}

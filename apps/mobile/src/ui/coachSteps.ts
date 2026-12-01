@@ -43,6 +43,7 @@ export const COACH_STEPS: Record<string, CoachStep[]> = {
   ],
   'AutoPlan:courses': [
     { target: 'list', title: '3. 코스 고르기', text: '명소·먹거리·여유 코스를 날짜별로 보여 줘요. 장소·맛집을 누르면 사진·주소·메뉴·지도·가는 길이 나와요.' },
+    { target: 'edit', title: '일정 수정', text: '시간 아래 수정을 누르면 다른 곳으로 바꾸거나(목록에서 선택·직접 입력) 지울 수 있어요.' },
     { target: 'choose', title: '이 코스로 정하기', text: '마음에 드는 코스의 이 버튼을 누르면 일정이 만들어져요.' },
   ],
 

@@ -1013,3 +1013,86 @@ export function courseItinerary(req: PlanRequest, flight: FlightOffer, hotel: Ho
   items.push({ day: dayOf(flight.inbound.departAt), title: `${flight.airline} ${flight.inbound.flightNo} ${flight.inbound.from}→${flight.inbound.to} 귀국`, category: '교통', estimatedCost: 0, time: flight.inbound.departAt.slice(11), place: flight.inbound.from, transport: '항공', essential: false });
   return items;
 }
+
+// ───────────────────────── 5. 코스 고치기 (고르기 전에) ─────────────────────────
+
+/** 'HH:MM' → 분. */
+const clockMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+
+export type StopEdit =
+  | { type: 'replace'; place: Place }
+  | { type: 'custom'; name: string; minutes?: number; cost?: number; area?: string }
+  | { type: 'delete' };
+
+/** 이 자리에 대신 넣을 만한 곳: 식사면 다른 맛집, 아니면 다른 명소. 가까운 순. 코스에 이미 있는 곳은 뺀다. */
+export function stopAlternatives(course: Course, day: number, index: number, places: Place[], limit = 8): Place[] {
+  const d = course.days.find((x) => x.day === day);
+  const st = d?.stops[index];
+  if (!d || !st) return [];
+  const used = new Set(course.days.flatMap((x) => x.stops.map((s) => s.placeId)));
+  const wantMeal = !!st.meal;
+  return places
+    .filter((p) => !used.has(p.id) && (wantMeal ? isMealPlace(p) || p.kind === 'cafe' : !isMealPlace(p) && (p.kind !== 'cafe' || st.kind === 'cafe')))
+    .map((p) => ({ p, s: haversineKm(st, p) - p.popularity * 0.3 - (p.rating ?? 0) * 0.2 }))
+    .sort((a, b) => a.s - b.s)
+    .slice(0, limit)
+    .map((x) => x.p);
+}
+
+/**
+ * 코스의 한 곳을 바꾸거나 지운다. 시작 시각은 그대로 두고, 오는 길·다음 곳으로 가는 길·비용·합계를 다시 계산한다.
+ * 직접 넣은 곳(custom)은 위치를 모르니 원래 자리 위치를 쓴다.
+ */
+export function editCourseStop(course: Course, day: number, index: number, edit: StopEdit, ctx: { hotel: { lat: number; lng: number }; info: Pick<CityInfo, 'transitFare'>; travelers: number }): Course {
+  const days = course.days.map((d) => {
+    if (d.day !== day || !d.stops[index]) return d;
+    const old = d.stops[index];
+    const stops = [...d.stops];
+    const startMin = clockMin(old.start);
+    const oldLen = Math.max(30, clockMin(old.end) - startMin);
+    if (edit.type === 'delete') stops.splice(index, 1);
+    else if (edit.type === 'replace') {
+      const p = edit.place;
+      const len = old.meal ? oldLen : p.durationMin;
+      stops[index] = { ...toStop(p, startMin, undefined, old.meal), end: hhmm(startMin + len) };
+    } else {
+      const len = Math.max(15, Math.min(600, edit.minutes ?? oldLen));
+      stops[index] = { name: edit.name.trim().slice(0, 40) || '직접 넣은 일정', kind: old.kind, emoji: '📝', area: edit.area?.trim() || old.area, start: old.start, end: hhmm(startMin + len), cost: Math.max(0, Math.round(edit.cost ?? 0)), ...(old.meal ? { meal: old.meal } : {}), note: '직접 넣음', lat: old.lat, lng: old.lng };
+    }
+    // 길 다시 계산
+    for (let i = 0; i < stops.length; i++) {
+      const from = i === 0 ? ctx.hotel : stops[i - 1];
+      if (i === 0 && !d.stops[0]?.travel) {
+        stops[i] = { ...stops[i] };
+        delete stops[i].travel;
+        continue;
+      }
+      stops[i] = { ...stops[i], travel: estimateTravel(from, stops[i], ctx.info, ctx.travelers) };
+    }
+    const last = stops[stops.length - 1];
+    const back = d.backToHotel && last ? estimateTravel(last, ctx.hotel, ctx.info, ctx.travelers) : undefined;
+    const legs = [...stops.map((s) => s.travel).filter((x): x is Travel => !!x), ...(back ? [back] : [])];
+    const next: CourseDay = {
+      ...d,
+      stops,
+      distanceKm: Math.round(legs.reduce((a, l) => a + l.km, 0) * 10) / 10,
+      cost: stops.reduce((a, s) => a + s.cost + (s.travel?.cost ?? 0), 0) + (back?.cost ?? 0),
+    };
+    if (back) next.backToHotel = back;
+    else delete next.backToHotel;
+    return next;
+  });
+  const perPersonCost = days.reduce((a, d) => a + d.cost, 0);
+  const restaurants: CourseStop[] = [];
+  for (const s of days.flatMap((d) => d.stops)) if (s.meal && s.placeId && !s.placeId.startsWith('generic-') && !restaurants.some((r) => r.placeId === s.placeId)) restaurants.push(s);
+  const names = new Set(days.flatMap((d) => d.stops.map((s) => s.name)));
+  return {
+    ...course,
+    days,
+    perPersonCost,
+    totalCost: perPersonCost * ctx.travelers,
+    totalDistanceKm: Math.round(days.reduce((a, d) => a + d.distanceKm, 0) * 10) / 10,
+    restaurants,
+    highlights: course.highlights.filter((h) => names.has(h)),
+  };
+}

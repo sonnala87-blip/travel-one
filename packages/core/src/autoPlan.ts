@@ -13,11 +13,12 @@
  * 실제 API(예: Amadeus 항공·호텔, Google Places)는 키가 생기면 서버 쪽 Provider로 붙인다.
  * 금액은 모두 원(KRW).
  */
-import { CITY_INFO, CITY_PLACES, type CityInfo, type Place, type PlaceKind } from './autoPlanData.js';
+import { CITY_INFO, CITY_PLACES, SAMPLE_MENUS, type CityInfo, type MenuItem, type Place, type PlaceKind } from './autoPlanData.js';
 import { findDestination, isIsoDate, tripDayCount } from './tripSetup.js';
+import { learnPreferences, rankCoursesByHistory, type TripRecord } from './tripHistory.js';
 
-export type { CityInfo, Place, PlaceKind } from './autoPlanData.js';
-export { CITY_INFO, CITY_PLACES } from './autoPlanData.js';
+export type { CityInfo, MenuItem, Place, PlaceKind } from './autoPlanData.js';
+export { CITY_INFO, CITY_PLACES, SAMPLE_MENUS } from './autoPlanData.js';
 
 export class AutoPlanError extends Error {}
 
@@ -272,9 +273,44 @@ export function cityInfoFor(country: string, city: string): CityInfo {
   return CITY_INFO[city] ?? syntheticCityInfo(country, city);
 }
 
+/**
+ * 도시의 장소 목록 (예시 데이터). 대표 메뉴와 동네 수준의 대략적인 주소를 붙인다.
+ * 연락처·이메일·사진은 실제 장소 API(Google Places 등)가 붙어야 채워진다.
+ */
 export function placesFor(country: string, city: string): Place[] {
-  return CITY_PLACES[city] ?? syntheticPlaces(city, cityInfoFor(country, city));
+  const info = cityInfoFor(country, city);
+  const prefix = info.addressPrefix ?? `${findDestination(country)?.name ?? ''} ${city}`.trim();
+  return (CITY_PLACES[city] ?? syntheticPlaces(city, info)).map((p) => ({
+    ...p,
+    ...(p.address ? {} : { address: `${prefix} ${p.area} 일대`, approximateAddress: true }),
+    ...(p.menu || !SAMPLE_MENUS[p.id] ? {} : { menu: SAMPLE_MENUS[p.id] }),
+  }));
 }
+
+// ───────────────────────── 지도·거리뷰·길찾기 링크 (키 없이 열리는 Google 지도 URL) ─────────────────────────
+
+type LatLng = { lat: number; lng: number };
+const ll = (p: LatLng) => `${p.lat.toFixed(6)},${p.lng.toFixed(6)}`;
+
+/** 지도에서 장소 보기. 이름(예: '오사카성 오사카')을 주면 가게 정보·사진·리뷰까지 나오고, 좌표만 주면 그 자리에 핀을 꽂는다. */
+export function mapUrl(q: string | LatLng): string {
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(typeof q === 'string' ? q : ll(q))}`;
+}
+
+/** 그 자리의 거리뷰 (가게 간판·건물 모습). */
+export function streetViewUrl(p: LatLng): string {
+  return `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${ll(p)}`;
+}
+
+/** 앞 장소에서 이 장소까지 길찾기 (내비). */
+export function directionsUrl(from: LatLng | string, to: LatLng | string, mode: Travel['mode'] | '항공' = '대중교통'): string {
+  const travelmode = mode === '도보' ? 'walking' : mode === '택시' ? 'driving' : 'transit';
+  const enc = (x: LatLng | string) => encodeURIComponent(typeof x === 'string' ? x : ll(x));
+  return `https://www.google.com/maps/dir/?api=1&origin=${enc(from)}&destination=${enc(to)}&travelmode=${travelmode}`;
+}
+
+/** 웹 검색 (교통 패스·날씨 등). */
+export const searchUrl = (q: string) => `https://www.google.com/search?q=${encodeURIComponent(q)}`;
 
 /** 예시 데이터가 실제 장소로 준비된 도시. 나머지는 가상 장소로 코스를 만든다. */
 export const SAMPLE_PLAN_CITIES = Object.keys(CITY_PLACES);
@@ -476,6 +512,24 @@ export interface CourseStop {
   rating?: number;
   /** 앞 장소(또는 호텔)에서 오는 길. */
   travel?: Travel;
+  lat: number;
+  lng: number;
+  address?: string;
+  approximateAddress?: boolean;
+  phone?: string;
+  email?: string;
+  website?: string;
+  photoUrl?: string;
+  menu?: MenuItem[];
+}
+
+/** 여행 정보 한 줄. 누르면 detail과 링크를 보여 준다. */
+export interface CourseTip {
+  icon: string;
+  title: string;
+  text: string;
+  detail?: string[];
+  links?: Array<{ label: string; url: string }>;
 }
 
 export interface CourseDay {
@@ -511,7 +565,9 @@ export interface Course {
   /** 코스에 들어간 맛집 (중복 없이). */
   restaurants: CourseStop[];
   /** 추가 정보: 교통 패스·전압·팁·날씨 등. */
-  tips: string[];
+  tips: CourseTip[];
+  /** 지난 여행 기록으로 추천하는 이유. */
+  recommended?: string;
 }
 
 export interface PlanBudget {
@@ -671,6 +727,15 @@ function toStop(p: Place, start: number, travel: Travel | undefined, meal?: Cour
     ...(p.hours ? { hours: p.hours } : {}),
     ...(p.rating != null ? { rating: p.rating } : {}),
     ...(travel ? { travel } : {}),
+    lat: p.lat,
+    lng: p.lng,
+    ...(p.address ? { address: p.address } : {}),
+    ...(p.approximateAddress ? { approximateAddress: true } : {}),
+    ...(p.phone ? { phone: p.phone } : {}),
+    ...(p.email ? { email: p.email } : {}),
+    ...(p.website ? { website: p.website } : {}),
+    ...(p.photoUrl ? { photoUrl: p.photoUrl } : {}),
+    ...(p.menu ? { menu: p.menu } : {}),
   };
 }
 
@@ -859,15 +924,23 @@ export function buildCourse(theme: CourseTheme, req: PlanRequest, flight: Flight
     totalDistanceKm: Math.round(days.reduce((a, d) => a + d.distanceKm, 0) * 10) / 10,
     highlights,
     restaurants,
-    tips: cityTips(info, allStops),
+    tips: cityTips(req.city, info, allStops, hotel),
   };
 }
 
-function cityTips(info: CityInfo, stops: CourseStop[]): string[] {
-  const tips = [`🚇 ${info.transitTip}`, `✈️ 공항 이동: ${info.airportTransfer}`, `🌤️ ${info.weather}`, `🔌 ${info.plug}`, `💁 ${info.tipping}`, `🚨 긴급 연락: ${info.emergency}`];
-  if (info.phrases.length) tips.push(`🗣️ ${info.phrases.join(' · ')}`);
+function cityTips(city: string, info: CityInfo, stops: CourseStop[], hotel: Pick<HotelOffer, 'lat' | 'lng' | 'name'>): CourseTip[] {
+  const plugOk = /220V|230V/.test(info.plug) && !/어댑터/.test(info.plug);
+  const tips: CourseTip[] = [
+    { icon: '🚇', title: '교통·패스', text: info.transitTip, detail: [`대중교통 1회 평균 약 ${info.transitFare.toLocaleString('ko-KR')}원으로 계산했어요.`, '코스의 장소를 누르면 앞 장소에서 가는 길을 지도 앱으로 열 수 있어요.'], links: [{ label: `${city} 교통 패스 찾아보기`, url: searchUrl(`${city} 교통 패스`) }] },
+    { icon: '✈️', title: '공항 → 호텔', text: info.airportTransfer, detail: [`${info.airportName}에서 ${hotel.name}까지 약 ${info.airportTransferMin}분으로 잡았어요.`, '도착 날은 입국 심사·짐 찾기 40분과 체크인 30분을 더해 일정을 시작해요.'], links: [{ label: '공항에서 호텔까지 길찾기', url: directionsUrl(info.airportName, hotel, '대중교통') }] },
+    { icon: '🌤️', title: '날씨·옷차림', text: info.weather, links: [{ label: `${city} 날씨 예보 보기`, url: searchUrl(`${city} 날씨`) }] },
+    { icon: '🔌', title: '전압·플러그', text: info.plug, detail: [plugOk ? '한국 충전기를 그대로 쓸 수 있어요.' : '휴대폰·노트북 충전기는 대부분 100~240V를 지원해 어댑터만 있으면 돼요. 드라이기·고데기는 전압을 꼭 확인하세요.'] },
+    { icon: '💁', title: '팁 문화', text: info.tipping },
+    { icon: '🚨', title: '긴급 연락', text: info.emergency, detail: ['여권 분실·사고 등은 외교부 영사콜센터(24시간)로 연락하세요: +82-2-3210-0404'], links: [{ label: '영사콜센터 전화', url: 'tel:+82232100404' }] },
+  ];
+  if (info.phrases.length) tips.push({ icon: '🗣️', title: '쓸 만한 현지 말', text: info.phrases[0], detail: info.phrases });
   const taxi = stops.filter((s) => s.travel?.mode === '택시');
-  if (taxi.length) tips.push(`🚕 ${taxi.map((s) => s.name).join(', ')}은(는) 멀어서 택시·투어 차량이 편해요.`);
+  if (taxi.length) tips.push({ icon: '🚕', title: '멀리 가는 곳', text: `${taxi.map((s) => s.name).join(', ')}은(는) 멀어서 택시·투어 차량이 편해요.` });
   return tips;
 }
 
@@ -884,10 +957,14 @@ export function buildCourses(req: PlanRequest, flight: FlightOffer, hotel: Pick<
 }
 
 /** Provider로 장소·도시 정보를 받아 코스를 만든다. */
-export async function suggestCourses(req: PlanRequest, flight: FlightOffer, hotel: HotelOffer, providers: Pick<TravelProviders, 'places'> = mockTravelProviders()): Promise<Course[]> {
+export async function suggestCourses(req: PlanRequest, flight: FlightOffer, hotel: HotelOffer, providers: Pick<TravelProviders, 'places'> = mockTravelProviders(), history: TripRecord[] = []): Promise<Course[]> {
   validatePlanRequest(req);
   const [places, info] = await Promise.all([providers.places.searchPlaces(req), providers.places.cityInfo(req)]);
-  return buildCourses(req, flight, hotel, places, info);
+  // 지난 여행에서 유저가 빼 버린 곳은 다시 넣지 않는다 (장소가 너무 적어지면 그대로 둔다)
+  const prefs = learnPreferences(history);
+  const avoid = new Set(prefs?.avoid ?? []);
+  const kept = places.filter((p) => !avoid.has(p.name));
+  return rankCoursesByHistory(buildCourses(req, flight, hotel, kept.length >= 6 ? kept : places, info), prefs);
 }
 
 /** 항공 + 숙박 + 코스 현지 경비가 예산 안에 드는지. */
@@ -935,4 +1012,141 @@ export function courseItinerary(req: PlanRequest, flight: FlightOffer, hotel: Ho
       });
   items.push({ day: dayOf(flight.inbound.departAt), title: `${flight.airline} ${flight.inbound.flightNo} ${flight.inbound.from}→${flight.inbound.to} 귀국`, category: '교통', estimatedCost: 0, time: flight.inbound.departAt.slice(11), place: flight.inbound.from, transport: '항공', essential: false });
   return items;
+}
+
+// ───────────────────────── 5. 코스 고치기 (고르기 전에) ─────────────────────────
+
+/** 'HH:MM' → 분. */
+const clockMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+
+export type StopEdit =
+  | { type: 'replace'; place: Place }
+  | { type: 'custom'; name: string; minutes?: number; cost?: number; area?: string }
+  | { type: 'delete' };
+
+/** 이 자리에 대신 넣을 만한 곳: 식사면 다른 맛집, 아니면 다른 명소. 가까운 순. 코스에 이미 있는 곳은 뺀다. */
+export function stopAlternatives(course: Course, day: number, index: number, places: Place[], limit = 8): Place[] {
+  const d = course.days.find((x) => x.day === day);
+  const st = d?.stops[index];
+  if (!d || !st) return [];
+  const used = new Set(course.days.flatMap((x) => x.stops.map((s) => s.placeId)));
+  const wantMeal = !!st.meal;
+  const kindOk = (p: Place, strict: boolean) => (wantMeal ? isMealPlace(p) || p.kind === 'cafe' : !isMealPlace(p) && (!strict || p.kind !== 'cafe' || st.kind === 'cafe'));
+  // 명소 자리엔 명소 먼저, 모자라면 카페도
+  let pool = places.filter((p) => !used.has(p.id) && kindOk(p, true));
+  if (pool.length < 4) pool = places.filter((p) => !used.has(p.id) && kindOk(p, false));
+  return pool
+    .map((p) => ({ p, s: haversineKm(st, p) - p.popularity * 0.3 - (p.rating ?? 0) * 0.2 }))
+    .sort((a, b) => a.s - b.s)
+    .slice(0, limit)
+    .map((x) => x.p);
+}
+
+/**
+ * 코스의 한 곳을 바꾸거나 지운다. 시작 시각은 그대로 두고, 오는 길·다음 곳으로 가는 길·비용·합계를 다시 계산한다.
+ * 직접 넣은 곳(custom)은 위치를 모르니 원래 자리 위치를 쓴다.
+ */
+export function editCourseStop(course: Course, day: number, index: number, edit: StopEdit, ctx: { hotel: { lat: number; lng: number }; info: Pick<CityInfo, 'transitFare'>; travelers: number }): Course {
+  const days = course.days.map((d) => {
+    if (d.day !== day || !d.stops[index]) return d;
+    const old = d.stops[index];
+    const stops = [...d.stops];
+    const startMin = clockMin(old.start);
+    const oldLen = Math.max(30, clockMin(old.end) - startMin);
+    if (edit.type === 'delete') stops.splice(index, 1);
+    else if (edit.type === 'replace') {
+      const p = edit.place;
+      const len = old.meal ? oldLen : p.durationMin;
+      stops[index] = { ...toStop(p, startMin, undefined, old.meal), end: hhmm(startMin + len) };
+    } else {
+      const len = Math.max(15, Math.min(600, edit.minutes ?? oldLen));
+      stops[index] = { name: edit.name.trim().slice(0, 40) || '직접 넣은 일정', kind: old.kind, emoji: '📝', area: edit.area?.trim() || old.area, start: old.start, end: hhmm(startMin + len), cost: Math.max(0, Math.round(edit.cost ?? 0)), ...(old.meal ? { meal: old.meal } : {}), note: '직접 넣음', lat: old.lat, lng: old.lng };
+    }
+    // 길 다시 계산
+    for (let i = 0; i < stops.length; i++) {
+      const from = i === 0 ? ctx.hotel : stops[i - 1];
+      if (i === 0 && !d.stops[0]?.travel) {
+        stops[i] = { ...stops[i] };
+        delete stops[i].travel;
+        continue;
+      }
+      stops[i] = { ...stops[i], travel: estimateTravel(from, stops[i], ctx.info, ctx.travelers) };
+    }
+    const last = stops[stops.length - 1];
+    const back = d.backToHotel && last ? estimateTravel(last, ctx.hotel, ctx.info, ctx.travelers) : undefined;
+    const legs = [...stops.map((s) => s.travel).filter((x): x is Travel => !!x), ...(back ? [back] : [])];
+    const next: CourseDay = {
+      ...d,
+      stops,
+      distanceKm: Math.round(legs.reduce((a, l) => a + l.km, 0) * 10) / 10,
+      cost: stops.reduce((a, s) => a + s.cost + (s.travel?.cost ?? 0), 0) + (back?.cost ?? 0),
+    };
+    if (back) next.backToHotel = back;
+    else delete next.backToHotel;
+    return next;
+  });
+  const perPersonCost = days.reduce((a, d) => a + d.cost, 0);
+  const restaurants: CourseStop[] = [];
+  for (const s of days.flatMap((d) => d.stops)) if (s.meal && s.placeId && !s.placeId.startsWith('generic-') && !restaurants.some((r) => r.placeId === s.placeId)) restaurants.push(s);
+  const names = new Set(days.flatMap((d) => d.stops.map((s) => s.name)));
+  return {
+    ...course,
+    days,
+    perPersonCost,
+    totalCost: perPersonCost * ctx.travelers,
+    totalDistanceKm: Math.round(days.reduce((a, d) => a + d.distanceKm, 0) * 10) / 10,
+    restaurants,
+    highlights: course.highlights.filter((h) => names.has(h)),
+  };
+}
+
+// ───────────────────────── 6. 가는 방법 자세히 ─────────────────────────
+
+export interface RouteStep {
+  icon: string;
+  title: string;
+  text: string;
+}
+
+const DIRS = ['북', '북동', '동', '남동', '남', '남서', '서', '북서'];
+/** a에서 b로 가는 방향 (8방위). */
+export function bearingName(a: LatLng, b: LatLng): string {
+  const toR = Math.PI / 180;
+  const y = Math.sin((b.lng - a.lng) * toR) * Math.cos(b.lat * toR);
+  const x = Math.cos(a.lat * toR) * Math.sin(b.lat * toR) - Math.sin(a.lat * toR) * Math.cos(b.lat * toR) * Math.cos((b.lng - a.lng) * toR);
+  const deg = ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+  return DIRS[Math.round(deg / 45) % 8];
+}
+
+/**
+ * 앞 장소 → 이 장소 단계별 안내. 거리·방향·시간·요금은 좌표로 계산한 추정이고,
+ * 실제 노선 이름·역 출구·환승역은 경로 API(Google Routes) 연결 전이라 길찾기 링크에서 확인하게 한다 (지어내지 않는다).
+ */
+export function routeSteps(from: LatLng & { name: string }, to: LatLng & { name: string }, travel: Travel, info?: Pick<CityInfo, 'transitTip' | 'transitFare'>): RouteStep[] {
+  const dir = bearingName(from, to);
+  const m = Math.round(travel.km * 1000);
+  const dist = m >= 1000 ? `${travel.km}km` : `${Math.max(50, Math.round(m / 10) * 10)}m`;
+  if (travel.mode === '도보') {
+    return [
+      { icon: '🚪', title: `${from.name}에서 출발`, text: `${dir}쪽으로 나와요.` },
+      { icon: '🚶', title: `걸어서 약 ${travel.minutes}분`, text: `${dir}쪽으로 약 ${dist}. 큰길을 따라가면 돼요.` },
+      { icon: '📍', title: `${to.name} 도착`, text: '입구·간판은 아래 사진과 거리뷰로 미리 확인해 두세요.' },
+    ];
+  }
+  if (travel.mode === '대중교통') {
+    const ride = Math.max(4, travel.minutes - 12);
+    const transfer = travel.km >= 8;
+    return [
+      { icon: '🚶', title: '가까운 역까지 걸어가기', text: `${from.name}에서 가장 가까운 역까지 도보 약 5분.` },
+      { icon: '🎫', title: '표 사기·교통카드 찍기', text: `1인 약 ${travel.cost.toLocaleString('ko-KR')}원. ${info?.transitTip ?? '교통카드가 있으면 갈아탈 때도 편해요.'}` },
+      { icon: '🚇', title: `지하철·전철 약 ${ride}분`, text: `${dir}쪽으로 약 ${travel.km}km.${transfer ? ' 거리가 있어 한 번 갈아탈 수 있어요.' : ' 갈아타지 않고 가는 경우가 많아요.'}` },
+      { icon: '🚶', title: '내려서 걸어가기', text: `${to.name}에 가까운 출구로 나와 도보 약 5분.` },
+      { icon: 'ℹ️', title: '노선·출구·환승역', text: '정확한 노선 이름, 출구 번호, 환승역은 아래 길찾기(구글 지도 대중교통)에서 실시간으로 확인해요.' },
+    ];
+  }
+  return [
+    { icon: '🚕', title: '택시 타기', text: `${from.name} 앞 택시 승강장이나 택시 앱으로 불러요.` },
+    { icon: '🗺️', title: `약 ${travel.minutes}분 · ${travel.km}km`, text: `${dir}쪽으로 가요. 1인 약 ${travel.cost.toLocaleString('ko-KR')}원 (일행이 나눠 낸 기준).` },
+    { icon: '📱', title: '목적지 보여 주기', text: `기사님께 '${to.name}' 이름이나 지도 화면을 보여 주면 편해요.` },
+  ];
 }

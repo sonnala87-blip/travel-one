@@ -6,6 +6,9 @@ import { StatusBar } from 'expo-status-bar';
 import { AppProvider, useApp } from './store';
 import { RootNavigator, type RootStack } from './navigation';
 import { LoginScreen } from './screens/LoginScreen';
+import { installSystemBack } from './backNav';
+import { MemoryProvider } from './memories';
+import { CoachProvider } from './ui/Coach';
 
 const navRef = createNavigationContainerRef<RootStack>();
 import { C } from './ui/theme';
@@ -51,6 +54,8 @@ function ToastView() {
 /** 저장된 데이터·로그인 확인 → 로그인 화면 또는 앱 */
 function Gate() {
   const { hydrated, authChecked, user, guest, hasTrips } = useApp();
+  // 안드로이드 뒤로 버튼·브라우저 뒤로 가기 → 앱 안에서 이전 화면으로
+  useEffect(() => installSystemBack(() => (navRef.isReady() ? (navRef as never) : null)), []);
   if (!hydrated || !authChecked)
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: C.bg }}>
@@ -72,7 +77,11 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <AppProvider>
-        <Gate />
+        <MemoryProvider>
+          <CoachProvider>
+            <Gate />
+          </CoachProvider>
+        </MemoryProvider>
         <ToastView />
         <StatusBar style="dark" />
       </AppProvider>

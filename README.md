@@ -18,9 +18,9 @@ docs/                              설계 문서와 구현 노트
 
 앱은 React Native + TypeScript(Expo SDK 54)로 만들고 `@travel-one/core`를 그대로 쓴다. 화면 S-01~S-12와 결제 시뮬레이터가 들어 있고, 결제 원장은 기기 안에서 돈다(오프라인 우선). OS별 수집(Android 알림, iOS 공유 확장 등)은 네이티브 모듈이 `PaymentSourceAdapter`를 구현한다.
 
-## 앱이 여행 짜 주기
+## 여행 계획하기
 
-예산·날짜·나라·도시·인원을 넣으면 항공편 → 호텔 → 맛집이 들어간 최적 경로 코스(여러 개)를 차례로 보여 주고, 사용자는 고르기만 한다 (`packages/core/src/autoPlan.ts`, `apps/mobile/src/screens/AutoPlanScreen.tsx`). 지금은 예시 데이터이고, 실제 연동에 필요한 API 키는 구현 노트의 '앱이 여행 짜 주기'에 정리했다.
+예산·날짜·나라·도시·인원을 넣으면 항공편 → 호텔 → 맛집이 들어간 최적 경로 코스(여러 개)를 차례로 보여 주고, 사용자는 고르기만 한다 (`packages/core/src/autoPlan.ts`, `apps/mobile/src/screens/AutoPlanScreen.tsx`). 지금은 예시 데이터이고, 실제 연동에 필요한 API 키는 구현 노트의 '여행 계획하기'에 정리했다.
 
 ## 처리 흐름
 
@@ -56,6 +56,8 @@ npm run typecheck:mobile
 실제 PostgreSQL로 돌리려면 `docker compose up -d` 후 `DATABASE_URL=postgres://travelone:travelone@localhost:5432/travelone npm run dev:server`. 운영(`NODE_ENV=production`)에서는 `DATABASE_URL`과 `AUTH_SECRET`(32자 이상)이 필수다. 자세한 내용은 구현 노트의 '데이터 저장·로그인'.
 
 예약 메일 전달 주소를 쓰려면 `INBOUND_EMAIL_DOMAIN`(전달 주소 도메인)과 `INBOUND_EMAIL_SECRET`(메일 수신 서비스 웹훅 비밀값)을 넣고, 수신 서비스가 메일을 `POST /api/v1/inbound/email`로 넘기게 한다. 자세한 내용은 구현 노트의 '예약 메일 전달'.
+
+일정의 이동 상세 안내(타는 곳·노선·방면·요금·대안)를 실제 경로로 보여 주려면 서버에 `GOOGLE_MAPS_API_KEY`(Google Cloud에서 Routes API를 켠 키)를 넣는다. 없으면 앱은 예시(도쿄·오사카) / 추정 경로를 그렇다고 밝히고 보여 준다.
 
 휴대폰에서 보려면 `cd apps/mobile && npx expo start` 후 Expo Go로 QR을 찍는다. 앱은 엔진의 빌드 결과(`packages/core/dist`)를 쓰므로 엔진을 바꾸면 `npm run build`를 먼저 한다.
 

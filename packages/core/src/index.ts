@@ -21,3 +21,5 @@ export * from './tripSetup.js';
 export * from './tripShare.js';
 export * from './recommendations.js';
 export * from './autoPlan.js';
+export * from './tripHistory.js';
+export * from './transit.js';

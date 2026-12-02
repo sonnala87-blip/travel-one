@@ -8,6 +8,7 @@ import { won } from '../format';
 import { Button, Card, Field, H, Row, Screen, Segmented, Sub, s } from '../ui/kit';
 import { ChoiceChip, StopsEditor, toStopInput, type StopDraft } from '../ui/StopsEditor';
 import { C } from '../ui/theme';
+import { DateField } from '../ui/DateField';
 import type { Nav, RootStack } from '../navigation';
 
 const num = (v: string) => Number(v.replace(/[^\d]/g, '')) || 0;
@@ -85,10 +86,10 @@ function TripCreate() {
         <H>언제 가요?</H>
         <Row style={{ gap: 10, alignItems: 'flex-start' }}>
           <View style={{ flex: 1 }}>
-            <Field label="출발일" value={start} onChangeText={setStart} placeholder="2026-12-10" autoCapitalize="none" testID="trip-start" />
+            <DateField label="출발일" value={start} onChange={(v) => (setStart(v), setEnd(addDays(v, Math.max(1, days || 4) - 1)))} testID="trip-start" />
           </View>
           <View style={{ flex: 1 }}>
-            <Field label="돌아오는 날" value={end} onChangeText={setEnd} placeholder="2026-12-14" autoCapitalize="none" testID="trip-end" />
+            <DateField label="돌아오는 날" value={end} onChange={setEnd} min={isIsoDate(start) ? start : undefined} testID="trip-end" />
           </View>
         </Row>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
@@ -96,7 +97,7 @@ function TripCreate() {
             <ChoiceChip key={n} label={`${n}박 ${n + 1}일`} on={days === n + 1} onPress={() => isIsoDate(start) && setEnd(addDays(start, n))} />
           ))}
         </View>
-        <Sub style={{ marginTop: 8, color: days < 1 && start && end ? C.spent : C.mute }}>{days >= 1 ? `${days - 1 ? `${days - 1}박 ` : ''}${days}일` : '날짜를 2026-12-10처럼 입력해 주세요'}</Sub>
+        <Sub style={{ marginTop: 8, color: days < 1 && start && end ? C.spent : C.mute }}>{days >= 1 ? `${days - 1 ? `${days - 1}박 ` : ''}${days}일` : '날짜를 골라 주세요'}</Sub>
       </Card>
 
       <Card>
@@ -201,13 +202,13 @@ function TripEdit() {
         <Field label="여행 이름" value={name} onChangeText={setName} testID="edit-name" />
         <Row style={{ gap: 10, alignItems: 'flex-start' }}>
           <View style={{ flex: 1 }}>
-            <Field label="출발일" value={start} onChangeText={setStart} autoCapitalize="none" testID="edit-start" />
+            <DateField label="출발일" value={start} onChange={(v) => (setStart(v), setEnd(addDays(v, Math.max(1, days || 1) - 1)))} testID="edit-start" />
           </View>
           <View style={{ flex: 1 }}>
-            <Field label="돌아오는 날" value={end} onChangeText={setEnd} autoCapitalize="none" testID="edit-end" />
+            <DateField label="돌아오는 날" value={end} onChange={setEnd} min={isIsoDate(start) ? start : undefined} testID="edit-end" />
           </View>
         </Row>
-        <Sub>{days >= 1 ? `${days}일` : '날짜를 2026-12-10처럼 입력해 주세요'}</Sub>
+        <Sub>{days >= 1 ? `${days}일` : '날짜를 골라 주세요'}</Sub>
         {outOfRange ? <Sub style={{ color: C.scheduled }}>기간 밖이 되는 일정 {outOfRange}개는 마지막 날로 옮겨요.</Sub> : null}
         <Text style={[s.label, { marginTop: 12 }]}>도시·경유지</Text>
         <StopsEditor stops={stops} onChange={setStops} totalNights={days >= 1 ? days - 1 : null} />

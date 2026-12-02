@@ -8,6 +8,7 @@ import type { Nav } from '../navigation';
 import { won } from '../format';
 import { Button, Card, Empty, Field, H, Row, Screen, Sub, Toggle, s } from '../ui/kit';
 import { C } from '../ui/theme';
+import { CoachSpot } from '../ui/Coach';
 
 const num = (v: string) => Number(v.replace(/[^\d]/g, '')) || 0;
 const TRANSPORTS = ['도보', '지하철', '버스', '택시', '기차', '항공', '페리', '렌터카'];
@@ -165,7 +166,7 @@ export function ItineraryScreen() {
           <Sub>도시를 정하면 날짜마다 어느 도시에 있는지 보여 줘요.</Sub>
         )}
         <View style={{ marginTop: 10 }}>
-          <Button small title="✨ 앱이 코스 짜 주기" onPress={() => nav.navigate('AutoPlan', { fromTrip: true })} testID="itin-auto" />
+          <Button small title="✈️ 여행 계획하기로 코스 받기" onPress={() => nav.navigate('AutoPlan', { fromTrip: true })} testID="itin-auto" />
         </View>
         <Row style={{ gap: 8, marginTop: 8 }}>
           <View style={{ flex: 1 }}>
@@ -178,6 +179,7 @@ export function ItineraryScreen() {
         {form?.where === 'top' ? formCard : null}
       </Card>
 
+      <CoachSpot id="days">
       <Card>
         <H>날짜·시간 순 일정</H>
         {l.itinerary.length === 0 && form?.where !== 'top' ? <Empty text="아직 일정이 없어요" /> : null}
@@ -243,6 +245,7 @@ export function ItineraryScreen() {
         })}
         <Sub style={{ marginTop: 10 }}>일정을 누르면 고치거나, 이미 낸 일정·꼭 할 일정으로 표시할 수 있어요.</Sub>
       </Card>
+      </CoachSpot>
     </Screen>
   );
 }

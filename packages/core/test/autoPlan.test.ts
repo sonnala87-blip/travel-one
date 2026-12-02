@@ -15,6 +15,13 @@ import {
   searchHotels,
   suggestCourses,
   validatePlanRequest,
+  stopAlternatives,
+  routeSteps,
+  bearingName,
+  editCourseStop,
+  directionsUrl,
+  mapUrl,
+  streetViewUrl,
   type FlightOffer,
   type PlanRequest,
 } from '../src/index.js';
@@ -107,7 +114,7 @@ describe('코스', () => {
     for (const c of courses) {
       expect(c.days).toHaveLength(4);
       expect(c.highlights.length).toBeGreaterThan(0);
-      expect(c.tips.some((t) => t.includes('플러그') || t.includes('V'))).toBe(true);
+      expect(c.tips.some((t) => t.title.includes('플러그'))).toBe(true);
       expect(c.totalCost).toBe(c.perPersonCost * 2);
     }
   });
@@ -192,5 +199,103 @@ describe('예산과 일정', () => {
       expect(i.day).toBeLessThan(4);
       if (i.time) expect(i.time).toMatch(/^\d{2}:\d{2}$/);
     }
+  });
+});
+
+describe('장소 상세', () => {
+  it('코스 장소마다 좌표·대략 주소가 있고, 맛집은 대표 메뉴가 있다', async () => {
+    const [f] = await searchFlights(osaka);
+    const [h] = await searchHotels(osaka, f);
+    const [c] = await suggestCourses(osaka, f, h);
+    const stops = c.days.flatMap((d) => d.stops).filter((s) => !s.placeId?.startsWith('generic-'));
+    for (const s of stops) {
+      expect(Number.isFinite(s.lat) && Number.isFinite(s.lng)).toBe(true);
+      expect(s.address).toContain('오사카');
+      expect(s.approximateAddress).toBe(true);
+    }
+    expect(c.restaurants.filter((r) => r.meal !== 'snack').every((r) => (r.menu?.length ?? 0) > 0)).toBe(true);
+    // 연락처는 실제 장소 API 전에는 지어내지 않는다
+    expect(stops.every((s) => !s.phone && !s.email)).toBe(true);
+  });
+
+  it('여행 정보는 제목·설명과 열어 볼 링크를 준다', async () => {
+    const [f] = await searchFlights(osaka);
+    const [h] = await searchHotels(osaka, f);
+    const [c] = await suggestCourses(osaka, f, h);
+    const airport = c.tips.find((t) => t.title.includes('공항'))!;
+    expect(airport.links?.[0].url).toContain('/maps/dir/');
+    expect(c.tips.every((t) => t.icon && t.title && t.text)).toBe(true);
+  });
+
+  it('지도·거리뷰·길찾기 링크는 키 없이 여는 Google 지도 주소', () => {
+    const a = { lat: 34.6873, lng: 135.5262 };
+    const b = { lat: 34.6687, lng: 135.5013 };
+    expect(mapUrl('오사카성 오사카')).toBe('https://www.google.com/maps/search/?api=1&query=%EC%98%A4%EC%82%AC%EC%B9%B4%EC%84%B1%20%EC%98%A4%EC%82%AC%EC%B9%B4');
+    expect(streetViewUrl(a)).toBe('https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=34.687300,135.526200');
+    expect(directionsUrl(a, b, '도보')).toBe('https://www.google.com/maps/dir/?api=1&origin=34.687300%2C135.526200&destination=34.668700%2C135.501300&travelmode=walking');
+    expect(directionsUrl(a, b, '대중교통')).toContain('travelmode=transit');
+    expect(directionsUrl(a, b, '택시')).toContain('travelmode=driving');
+  });
+});
+
+describe('코스 고치기', () => {
+  const setup = async () => {
+    const [flight] = await searchFlights(osaka);
+    const [hotel] = await searchHotels(osaka, flight);
+    const [course] = await suggestCourses(osaka, flight, hotel);
+    const places = placesFor(osaka.country, osaka.city);
+    const ctx = { hotel, info: cityInfoFor(osaka.country, osaka.city), travelers: osaka.travelers };
+    const d = course.days.find((x) => x.stops.length >= 2)!;
+    return { course, places, ctx, d };
+  };
+
+  it('다른 곳 후보는 같은 종류(식사↔식사, 명소↔명소)이고 코스에 없는 곳', async () => {
+    const { course, places, d } = await setup();
+    const i = d.stops.findIndex((s) => !s.meal);
+    const alts = stopAlternatives(course, d.day, i, places);
+    expect(alts.length).toBeGreaterThan(0);
+    const used = new Set(course.days.flatMap((x) => x.stops.map((s) => s.placeId)));
+    for (const p of alts) {
+      expect(used.has(p.id)).toBe(false);
+      expect(p.kind).not.toBe('food');
+    }
+    const m = d.stops.findIndex((s) => s.meal);
+    if (m >= 0) for (const p of stopAlternatives(course, d.day, m, places)) expect(['food', 'cafe']).toContain(p.kind);
+  });
+
+  it('바꾸기·직접 넣기·지우기 후 길과 합계를 다시 계산한다', async () => {
+    const { course, places, ctx, d } = await setup();
+    const i = d.stops.findIndex((s) => !s.meal);
+    const alt = stopAlternatives(course, d.day, i, places)[0];
+    const r = editCourseStop(course, d.day, i, { type: 'replace', place: alt }, ctx);
+    const nd = r.days.find((x) => x.day === d.day)!;
+    expect(nd.stops[i].name).toBe(alt.name);
+    expect(nd.stops[i].start).toBe(d.stops[i].start);
+    expect(r.perPersonCost).toBe(r.days.reduce((a, x) => a + x.cost, 0));
+
+    const c = editCourseStop(course, d.day, i, { type: 'custom', name: '친구 만나기', minutes: 90, cost: 20000 }, ctx);
+    const cs = c.days.find((x) => x.day === d.day)!.stops[i];
+    expect(cs).toMatchObject({ name: '친구 만나기', cost: 20000, note: '직접 넣음' });
+    const hm = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+    expect(hm(cs.end) - hm(cs.start)).toBe(90);
+
+    const del = editCourseStop(course, d.day, i, { type: 'delete' }, ctx);
+    expect(del.days.find((x) => x.day === d.day)!.stops.length).toBe(d.stops.length - 1);
+    expect(del.days.flatMap((x) => x.stops).some((s) => s.placeId === d.stops[i].placeId && s.start === d.stops[i].start)).toBe(false);
+  });
+});
+
+describe('가는 방법 자세히', () => {
+  it('방향과 이동 수단별 단계를 만든다 (노선·출구는 지어내지 않는다)', () => {
+    const a = { name: 'A', lat: 35.0, lng: 139.0 };
+    const b = { name: 'B', lat: 35.01, lng: 139.01 };
+    expect(bearingName(a, b)).toBe('북동');
+    const walk = routeSteps(a, b, { mode: '도보', minutes: 10, km: 0.8, cost: 0 });
+    expect(walk.map((s) => s.title).join()).toMatch(/걸어서 약 10분/);
+    const tr = routeSteps(a, b, { mode: '대중교통', minutes: 30, km: 9, cost: 2000 });
+    expect(tr.length).toBe(5);
+    expect(tr.some((s) => /한 번 갈아탈/.test(s.text))).toBe(true);
+    expect(tr.some((s) => /길찾기/.test(s.text))).toBe(true);
+    expect(routeSteps(a, b, { mode: '택시', minutes: 20, km: 15, cost: 9000 })[0].icon).toBe('🚕');
   });
 });

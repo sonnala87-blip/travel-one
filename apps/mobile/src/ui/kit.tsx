@@ -1,12 +1,16 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
 import { C, R } from './theme';
+import { CoachSpot } from './Coach';
 
 export function Screen({ children, scroll = true }: { children: React.ReactNode; scroll?: boolean }) {
   if (!scroll) return <View style={s.screen}>{children}</View>;
+  // 사용법이 '이 화면'을 가리킬 때 쓰는 첫 덩어리
+  const [first, ...rest] = React.Children.toArray(children);
   return (
     <ScrollView style={s.screen} contentContainerStyle={s.screenPad} keyboardShouldPersistTaps="handled">
-      {children}
+      {first ? <CoachSpot id="content">{first}</CoachSpot> : null}
+      {rest}
     </ScrollView>
   );
 }

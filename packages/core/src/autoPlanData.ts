@@ -30,9 +30,28 @@ export interface Place {
   tip?: string;
   /** 맛집 평점 (5점 만점). */
   rating?: number;
+  /** 주소. 실제 장소 API가 붙기 전에는 동네 수준의 대략적인 위치. */
+  address?: string;
+  /** 대략적인 위치인지 (정확한 번지가 아님). */
+  approximateAddress?: boolean;
+  phone?: string;
+  email?: string;
+  website?: string;
+  /** 대표 사진 (가게 간판·거리뷰). 실제 장소 API가 붙어야 채워진다. */
+  photoUrl?: string;
+  /** 대표 메뉴 (맛집·카페). */
+  menu?: MenuItem[];
+}
+
+export interface MenuItem {
+  name: string;
+  /** 현지 가격 표기 (예: '¥1,290'). */
+  price: string;
 }
 
 export interface CityInfo {
+  /** 주소 앞부분 (예: '일본 오사카부 오사카시'). */
+  addressPrefix?: string;
   /** 공항 코드 (IATA). */
   airport: string;
   airportName: string;
@@ -69,6 +88,7 @@ const P = (id: string, name: string, kind: PlaceKind, area: string, lat: number,
 
 export const CITY_INFO: Record<string, CityInfo> = {
   오사카: {
+    addressPrefix: '일본 오사카부 오사카시',
     airport: 'KIX',
     airportName: '간사이 국제공항',
     flightMin: 105,
@@ -93,6 +113,7 @@ export const CITY_INFO: Record<string, CityInfo> = {
     baseRoom: 110_000,
   },
   도쿄: {
+    addressPrefix: '일본 도쿄도',
     airport: 'NRT',
     airportName: '나리타 국제공항',
     flightMin: 140,
@@ -117,6 +138,7 @@ export const CITY_INFO: Record<string, CityInfo> = {
     baseRoom: 140_000,
   },
   후쿠오카: {
+    addressPrefix: '일본 후쿠오카현 후쿠오카시',
     airport: 'FUK',
     airportName: '후쿠오카 공항',
     flightMin: 80,
@@ -140,6 +162,7 @@ export const CITY_INFO: Record<string, CityInfo> = {
     baseRoom: 95_000,
   },
   다낭: {
+    addressPrefix: '베트남 다낭',
     airport: 'DAD',
     airportName: '다낭 국제공항',
     flightMin: 290,
@@ -163,6 +186,7 @@ export const CITY_INFO: Record<string, CityInfo> = {
     baseRoom: 90_000,
   },
   방콕: {
+    addressPrefix: '태국 방콕',
     airport: 'BKK',
     airportName: '수완나품 국제공항',
     flightMin: 345,
@@ -186,6 +210,7 @@ export const CITY_INFO: Record<string, CityInfo> = {
     baseRoom: 85_000,
   },
   타이베이: {
+    addressPrefix: '대만 타이베이시',
     airport: 'TPE',
     airportName: '타오위안 국제공항',
     flightMin: 150,
@@ -209,6 +234,7 @@ export const CITY_INFO: Record<string, CityInfo> = {
     baseRoom: 105_000,
   },
   파리: {
+    addressPrefix: '프랑스 파리',
     airport: 'CDG',
     airportName: '샤를 드골 공항',
     flightMin: 840,
@@ -369,4 +395,59 @@ export const CITY_PLACES: Record<string, Place[]> = {
     P('par-f-crepe', '브레즈 카페 크레프', 'food', '마레', 48.8618, 2.3638, 50, 25000, 4, '🥞', { note: '갈레트·크레프', rating: 4.3, hours: '10:00~22:30' }),
     P('par-f-bakery', '뒤 팽 에 데 지데', 'cafe', '10구', 48.8703, 2.3633, 20, 6000, 4, '🥐', { note: '에스카르고 페이스트리', rating: 4.5, hours: '07:15~19:30 (주말 휴무)' }),
   ],
+};
+
+const m = (...items: Array<[string, string]>): MenuItem[] => items.map(([name, price]) => ({ name, price }));
+
+/** 맛집·카페 대표 메뉴 (예시 가격, 실제와 다를 수 있다). */
+export const SAMPLE_MENUS: Record<string, MenuItem[]> = {
+  'osa-f-ichiran': m(['돈코츠 라멘', '¥1,290'], ['면 추가 (카에다마)', '¥210'], ['반숙 달걀', '¥140']),
+  'osa-f-kukuru': m(['문어 다코야키 8개', '¥850'], ['명란 마요 다코야키', '¥950'], ['생맥주', '¥600']),
+  'osa-f-mizuno': m(['야마이모야키', '¥1,850'], ['돼지고기 오코노미야키', '¥1,250'], ['야키소바', '¥1,100']),
+  'osa-f-daruma': m(['원조 쿠시카츠 세트 (9개)', '¥1,650'], ['소고기 쿠시카츠', '¥143'], ['양배추 (무료)', '¥0']),
+  'osa-f-harukoma': m(['참치 뱃살 2점', '¥500'], ['연어 2점', '¥300'], ['장어 2점', '¥400']),
+  'osa-f-rikuro': m(['갓 구운 치즈케이크 (홀)', '¥965'], ['애플파이', '¥450']),
+  'osa-f-kani': m(['대게 런치 코스', '¥5,500'], ['대게 샤부샤부 코스', '¥9,900'], ['대게 초밥', '¥1,650']),
+  'osa-f-kuishinbo': m(['오므라이스', '¥1,100'], ['다코야키 6개', '¥650'], ['카레라이스', '¥980']),
+  'osa-f-umeda-gyu': m(['규카츠 정식 130g', '¥1,930'], ['규카츠 정식 260g', '¥3,080'], ['마 밥 추가', '¥200']),
+  'tyo-f-afuri': m(['유자 시오 라멘', '¥1,390'], ['유자 쇼유 라멘', '¥1,390'], ['차슈 덮밥', '¥450']),
+  'tyo-f-tonkatsu': m(['흑돼지 로스카츠 정식', '¥2,850'], ['히레카츠 정식', '¥2,600'], ['카츠산도', '¥1,000']),
+  'tyo-f-sushi-dai': m(['오마카세 세트', '¥5,500'], ['추가 초밥 1점', '¥500']),
+  'tyo-f-tempura': m(['텐동', '¥680'], ['새우 텐동', '¥890'], ['소바 세트', '¥980']),
+  'tyo-f-monja': m(['명란 떡 치즈 몬자', '¥1,650'], ['해산물 오코노미야키', '¥1,800']),
+  'tyo-f-yakitori': m(['닭꼬치 모둠 5개', '¥1,200'], ['츠쿠네', '¥280'], ['하이볼', '¥550']),
+  'tyo-f-cafe': m(['드립 커피', '¥650'], ['카페 라테', '¥720'], ['와플', '¥600']),
+  'tyo-f-ginza-wagyu': m(['와규 런치 세트', '¥4,800'], ['와규 모둠', '¥6,800'], ['돌솥 비빔밥', '¥1,200']),
+  'fuk-f-shin-shin': m(['하카타 라멘', '¥850'], ['볶음밥', '¥600'], ['교자 6개', '¥450']),
+  'fuk-f-motsunabe': m(['모츠나베 (1인분)', '¥1,980'], ['짬뽕면 추가', '¥300'], ['멘타이코', '¥680']),
+  'fuk-f-mentai': m(['멘타이쥬', '¥1,980'], ['츠케멘', '¥1,680']),
+  'fuk-f-gyoza': m(['철판 교자 8개', '¥580'], ['닭날개', '¥500'], ['생맥주', '¥550']),
+  'fuk-f-ume': m(['우메가에모치 1개', '¥150'], ['말차 세트', '¥500']),
+  'fuk-f-udon': m(['우엉튀김 우동', '¥580'], ['니쿠 우동', '¥650']),
+  'dad-f-madam-lan': m(['미꽝', '60,000₫'], ['분짜', '75,000₫'], ['넴', '55,000₫']),
+  'dad-f-banh-xeo': m(['반쎄오', '35,000₫'], ['넴루이', '60,000₫']),
+  'dad-f-pho': m(['소고기 쌀국수', '45,000₫'], ['소고기 쌀국수 (특)', '55,000₫']),
+  'dad-f-seafood': m(['새우 구이 (1kg)', '450,000₫'], ['가리비 치즈 구이', '120,000₫'], ['모닝글로리 볶음', '50,000₫']),
+  'dad-f-cong': m(['코코넛 커피 스무디', '65,000₫'], ['연유 커피', '45,000₫']),
+  'dad-f-cao-lau': m(['까오러우', '95,000₫'], ['화이트로즈', '85,000₫'], ['반쎄오', '90,000₫']),
+  'dad-f-banhmi': m(['믹스 반미', '35,000₫'], ['치킨 반미', '30,000₫']),
+  'bkk-f-thipsamai': m(['팟타이 (계란 감싼)', '฿120'], ['오렌지 주스', '฿150']),
+  'bkk-f-jayfai': m(['게살 오믈렛', '฿1,500'], ['똠얌꿍', '฿1,000'], ['드렁큰 누들', '฿500']),
+  'bkk-f-somtam': m(['쏨땀 타이', '฿85'], ['까이텃 (닭튀김)', '฿180'], ['찹쌀밥', '฿30']),
+  'bkk-f-krua': m(['게살 커리', '฿450'], ['그린 커리', '฿200'], ['계란말이', '฿150']),
+  'bkk-f-tonglor': m(['새우 구이', '฿350'], ['조개 볶음', '฿200']),
+  'bkk-f-mango': m(['망고 찹쌀밥', '฿190'], ['망고 빙수', '฿220']),
+  'tpe-f-dintai': m(['샤오롱바오 10개', 'NT$250'], ['새우 볶음밥', 'NT$290'], ['게살 샤오롱바오', 'NT$380']),
+  'tpe-f-beef': m(['우육면', 'NT$270'], ['반근 우육면', 'NT$300']),
+  'tpe-f-fuhang': m(['따뜻한 두유', 'NT$40'], ['요우티아오', 'NT$40'], ['허우빙', 'NT$45']),
+  'tpe-f-chicken': m(['대왕 지파이', 'NT$100']),
+  'tpe-f-mango': m(['망고 빙수', 'NT$250'], ['망고 판나코타', 'NT$150']),
+  'tpe-f-ahzong': m(['곱창 국수 (소)', 'NT$65'], ['곱창 국수 (대)', 'NT$80']),
+  'par-f-bouillon': m(['에스카르고 6개', '€7.5'], ['오리 콩피', '€14.5'], ['크렘 브륄레', '€4.5']),
+  'par-f-relais': m(['스테이크 프리트 (단일 메뉴)', '€33'], ['디저트 프로피트롤', '€9']),
+  'par-f-angelina': m(['쇼콜라 쇼 (아프리캥)', '€9.5'], ['몽블랑', '€11']),
+  'par-f-falafel': m(['팔라펠 샌드위치', '€10'], ['샤와르마', '€12']),
+  'par-f-crepe': m(['콩플레트 갈레트', '€13'], ['버터 슈거 크레프', '€7']),
+  'par-f-bakery': m(['에스카르고 페이스트리', '€4.5'], ['크루아상', '€1.7']),
+  'osa-nakazaki': m(['핸드드립 커피', '¥600'], ['계절 케이크', '¥650']),
 };

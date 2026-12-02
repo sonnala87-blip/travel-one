@@ -10,7 +10,7 @@
  *   4. courseItinerary(...)          고른 코스를 여행 일정(ItineraryItem 입력)으로 바꾼다.
  *
  * 항공·호텔·장소 검색은 Provider 인터페이스 뒤에 있다. 지금은 예시 데이터(Mock*Provider)만 있고,
- * 실제 API(예: Amadeus 항공·호텔, Google Places)는 키가 생기면 서버 쪽 Provider로 붙인다.
+ * 실제 검색은 서버가 SerpApi(구글 항공권·호텔·지도)로 하고(serpapi.ts), 앱은 서버를 부르는 Provider를 쓴다.
  * 금액은 모두 원(KRW).
  */
 import { CITY_INFO, CITY_PLACES, SAMPLE_MENUS, type CityInfo, type MenuItem, type Place, type PlaceKind } from './autoPlanData.js';

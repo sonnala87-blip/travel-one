@@ -58,6 +58,7 @@ import {
   type TripBudget,
   type UserOverride,
 } from '@travel-one/core';
+import { SerpClient, registerTravelSearch, serpTransit, type Fail } from './travelSearch.js';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { AuthError, AuthService } from './auth.js';
 import { DevMailer, type Mailer } from './mailer.js';
@@ -94,6 +95,10 @@ export interface AppOptions {
   googleMapsKey?: string;
   /** 바깥 API 호출 (테스트용으로 바꿀 수 있다). */
   fetch?: typeof fetch;
+  /** 실제 항공·호텔·장소·대중교통 검색 (SerpApi) 키 (기본: SERPAPI_KEY). 없으면 /search/*는 501로 앱이 예시 데이터를 쓴다. */
+  serpApiKey?: string;
+  /** SerpApi 하루 최대 호출 수 (기본: SERPAPI_DAILY_LIMIT, 없으면 40). */
+  serpDailyLimit?: number;
 }
 
 interface TripState {
@@ -943,6 +948,20 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
   // 키는 서버에만 둔다. 로그인한 사람만 부를 수 있다 (키 남용 방지).
   const mapsKey = opts.googleMapsKey ?? process.env.GOOGLE_MAPS_API_KEY ?? '';
   const doFetch = opts.fetch ?? fetch;
+  const fail: Fail = (status, code, message) => {
+    throw new HttpError(status, code, message);
+  };
+  const toKrw = (amount: number, currency: string) => {
+    try {
+      return currency === 'KRW' ? amount : amount * fx.rate(currency as never, 'KRW');
+    } catch {
+      return 0;
+    }
+  };
+  // ───────── 실제 항공·호텔·장소 검색 (SerpApi) ─────────
+  const serp = new SerpClient({ key: opts.serpApiKey ?? process.env.SERPAPI_KEY ?? '', fetch: doFetch, dailyLimit: opts.serpDailyLimit ?? (Number(process.env.SERPAPI_DAILY_LIMIT) || 40) });
+  registerTravelSearch(app, serp, fail);
+
   app.get('/api/v1/transit', async (req) => {
     const q = req.query as Record<string, string | undefined>;
     const num = (k: string) => {
@@ -952,8 +971,10 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
     };
     const from = { lat: num('fromLat'), lng: num('fromLng'), name: (q.fromName ?? '출발').slice(0, 80) };
     const to = { lat: num('toLat'), lng: num('toLng'), name: (q.toName ?? '도착').slice(0, 80) };
-    if (!mapsKey) throw new HttpError(501, 'transit_not_configured', '대중교통 경로 API 키가 설정되지 않았어요');
     const departAt = q.departAt && !Number.isNaN(Date.parse(q.departAt)) ? new Date(q.departAt).toISOString() : undefined;
+    // Google Routes 키가 없으면 SerpApi(구글 지도 길찾기)로 받는다
+    if (!mapsKey && serp.configured) return serpTransit(serp, from, to, departAt, toKrw, fail);
+    if (!mapsKey) throw new HttpError(501, 'transit_not_configured', '대중교통 경로 API 키가 설정되지 않았어요');
     const res = await doFetch('https://routes.googleapis.com/directions/v2:computeRoutes', {
       method: 'POST',
       headers: {
@@ -972,13 +993,7 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
     }).catch(() => null);
     if (!res || !res.ok) throw new HttpError(502, 'transit_unavailable', '경로 서비스에 연결하지 못했어요');
     const body = (await res.json()) as Parameters<typeof parseGoogleTransit>[0];
-    const plan = parseGoogleTransit(body, from, to, (amount, currency) => {
-      try {
-        return currency === 'KRW' ? amount : amount * fx.rate(currency, 'KRW');
-      } catch {
-        return 0;
-      }
-    });
+    const plan = parseGoogleTransit(body, from, to, toKrw);
     if (!plan) throw new HttpError(404, 'no_transit_route', '대중교통 경로를 찾지 못했어요');
     return plan;
   });

@@ -3,7 +3,7 @@
  *   1) 항공편을 찾아 보여 주고 → 2) 고른 항공편 날짜로 호텔을 찾고 → 3) 호텔 기준 최적 경로 코스를 여러 개 만들어
  * 사용자는 보고 고르기만 한다. 고른 코스는 날짜·시간 순 일정으로 저장된다.
  *
- * 지금은 예시 데이터(mockTravelProviders)로 동작한다. 실제 항공·호텔·장소 API가 붙으면 providers만 바꾼다.
+ * 서버에 실제 검색 키(SerpApi)가 있으면 실제 항공·호텔·장소를, 없으면 예시 데이터(mockTravelProviders)를 쓴다 (liveProviders).
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, Text, View } from 'react-native';
@@ -12,7 +12,6 @@ import {
   DESTINATIONS,
   findDestination,
   isIsoDate,
-  mockTravelProviders,
   planBudget,
   planStops,
   courseItinerary,
@@ -37,6 +36,7 @@ import {
   cityInfoFor,
 } from '@travel-one/core';
 import { useApp } from '../store';
+import { liveTravelProviders, type DataSource } from '../liveProviders';
 import { won } from '../format';
 import { Banner, Button, Card, Chip, Field, H, Row, Screen, Sub, s } from '../ui/kit';
 import { ChoiceChip } from '../ui/StopsEditor';
@@ -49,7 +49,6 @@ import { CoachSpot, useCoachVariant } from '../ui/Coach';
 import { useMemories } from '../memories';
 import type { Nav, RootStack } from '../navigation';
 
-const providers = mockTravelProviders();
 const num = (v: string) => Number(v.replace(/[^\d]/g, '')) || 0;
 const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
 const todayIso = () => new Date().toISOString().slice(0, 10);
@@ -63,7 +62,10 @@ type Step = 'input' | 'flights' | 'hotels' | 'courses';
 export function AutoPlanScreen() {
   const route = useRoute<RouteProp<RootStack, 'AutoPlan'>>();
   const fromTrip = !!route.params?.fromTrip;
-  const { ledger: l, hasTrips, createTrip, refresh, showToast } = useApp();
+  const { ledger: l, hasTrips, createTrip, refresh, showToast, auth, user } = useApp();
+  /** 항공·호텔·장소가 실제 검색인지 예시인지 (화면 위에 표시). */
+  const [sources, setSources] = useState<Partial<Record<'flights' | 'hotels' | 'places', DataSource>>>({});
+  const providers = useMemo(() => liveTravelProviders(auth, !!user, (kind, src) => setSources((o) => (o[kind] === src ? o : { ...o, [kind]: src }))), [auth, user]);
   const { records, savePlanned, savePlaces, prefs } = useMemories();
   const nav = useNavigation<Nav>();
 
@@ -299,12 +301,13 @@ export function AutoPlanScreen() {
           <CoachSpot id="search">
             <Button title="✈️ 항공편부터 찾아 줘" onPress={findFlights} disabled={!draft || !!draftError || busy} testID="auto-find" />
           </CoachSpot>
-          <Sub>항공편을 고르면 그 날짜로 호텔을 찾고, 호텔에서 출발하는 최적 경로 코스를 여러 개 만들어 드려요. 지금은 예시 데이터예요 (실제 예약·가격 아님).</Sub>
+          <Sub>항공편을 고르면 그 날짜로 호텔을 찾고, 호텔에서 출발하는 최적 경로 코스를 여러 개 만들어 드려요. {user ? '서버에 실제 검색이 켜져 있으면 실제 항공권·호텔·장소로, 아니면 예시 데이터로 찾아요.' : '로그인하면 실제 검색을 쓸 수 있어요. 지금은 예시 데이터예요 (실제 예약·가격 아님).'}</Sub>
         </>
       ) : null}
 
       {step === 'flights' && req ? (
         <>
+          <SourceBadge source={sources.flights} live="실제 항공권 · Google 항공권 검색 결과 (가격은 예약 때 바뀔 수 있어요)" />
           <Sub>왕복 항공편 {flights.length}개 · 추천순 (가격과 현지에서 보낼 수 있는 시간을 함께 봤어요)</Sub>
           {flights.map((f, fi) => (
             <Spot key={f.id} on={fi === 0}>
@@ -318,7 +321,7 @@ export function AutoPlanScreen() {
               <Leg label="가는 편" leg={f.outbound} />
               <Leg label="오는 편" leg={f.inbound} />
               <Sub>
-                {f.cabin} · {f.baggage} · 남은 좌석 {f.seatsLeft}
+                {f.cabin} · {f.baggage}{f.seatsLeft ? ` · 남은 좌석 ${f.seatsLeft}` : ''}
               </Sub>
               <Row style={{ marginTop: 6 }}>
                 <Sub>1인 {won(f.pricePerPerson)}</Sub>
@@ -337,6 +340,7 @@ export function AutoPlanScreen() {
           <Sub>
             {md(hotels[0]?.checkIn ?? req.startDate)} 체크인 ~ {md(hotels[0]?.checkOut ?? req.endDate)} 체크아웃 · {hotels[0]?.nights ?? 0}박 · 객실 {Math.ceil(req.travelers / 2)}개. 항공권을 빼고 남은 예산 {won(req.budget - flight.totalPrice)}의 절반 안이면 &apos;예산 안&apos;이에요.
           </Sub>
+          <SourceBadge source={sources.hotels} live="실제 호텔 · Google 호텔 검색 결과 (1박 최저가 기준)" />
           {hotels.length === 0 ? <Banner text="이 항공편은 현지에서 묵는 밤이 없어요. 다른 항공편을 골라 주세요." /> : null}
           {hotels.map((h, hi) => (
             <Spot key={h.id} on={hi === 0}>
@@ -373,6 +377,7 @@ export function AutoPlanScreen() {
 
       {step === 'courses' && req && flight && hotel ? (
         <>
+          <SourceBadge source={sources.places} live="실제 관광지·맛집·카페 · Google 지도 검색 결과 (평점·주소·영업시간)" />
           <Sub>{hotel.name}에서 출발해 가까운 곳끼리 묶고 이동이 가장 짧은 순서로 짰어요. 마음에 드는 코스를 골라 주세요.</Sub>
           {courses.map((c, ci) => (
             <Spot key={c.id} on={ci === 0}>
@@ -623,3 +628,9 @@ function TipRow({ t, open, onToggle, theme }: { t: CourseTip; open: boolean; onT
 }
 
 const toMin = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
+
+/** 실제 검색인지 예시인지 한 줄로. */
+function SourceBadge({ source, live }: { source?: DataSource; live: string }) {
+  if (!source) return null;
+  return source === 'live' ? <Banner tone="ok" text={`✅ ${live}`} /> : <Banner tone="review" text="예시 데이터예요 (실제 가격·일정 아님). 서버에 실제 검색 키를 넣으면 바뀌어요." />;
+}

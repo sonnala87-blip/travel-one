@@ -1,0 +1,86 @@
+/**
+ * 여행 계획용 검색: 서버가 실제 검색(SerpApi: 구글 항공권·호텔·지도)을 할 수 있으면 그걸 쓰고,
+ * 로그인 전이거나 서버에 키가 없거나 실패하면 예시 데이터(mockTravelProviders)로 돌아간다.
+ * 키는 서버에만 있다. 앱에는 키가 없다.
+ */
+import {
+  mockTravelProviders,
+  withCenter,
+  type CityInfo,
+  type FlightOffer,
+  type HotelOffer,
+  type HotelQuery,
+  type Place,
+  type PlanRequest,
+  type TravelProviders,
+} from '@travel-one/core';
+import type { AuthClient } from './api';
+
+export type DataSource = 'live' | 'sample';
+
+const mock = mockTravelProviders();
+
+/** 서버에 키가 없다고 한 번 들으면 이번 실행 동안은 다시 묻지 않는다. */
+let serverOff = false;
+
+export function liveTravelProviders(auth: AuthClient, signedIn: boolean, onSource?: (kind: 'flights' | 'hotels' | 'places', source: DataSource) => void): TravelProviders {
+  /** 도시별 실제 장소 (장소·도시 정보가 같은 검색을 두 번 하지 않게). */
+  const placeCache = new Map<string, Promise<{ places: Place[]; center: { lat: number; lng: number } | null } | null>>();
+
+  async function tryServer<T>(path: string, params: Record<string, string | number | undefined>): Promise<T | null> {
+    if (!signedIn || serverOff) return null;
+    const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => [k, String(v)]));
+    try {
+      return await auth.request<T>('GET', `/search/${path}?${q.toString()}`);
+    } catch (e) {
+      if ((e as { status?: number })?.status === 501) serverOff = true;
+      return null;
+    }
+  }
+
+  const livePlaces = (country: string, city: string) => {
+    const k = `${country}:${city}`;
+    if (!placeCache.has(k)) placeCache.set(k, tryServer<{ places: Place[]; center: { lat: number; lng: number } | null }>('places', { country, city }));
+    return placeCache.get(k)!;
+  };
+
+  return {
+    flights: {
+      name: '실제 검색',
+      async searchFlights(req: PlanRequest): Promise<FlightOffer[]> {
+        const r = await tryServer<{ items: FlightOffer[] }>('flights', { ...req });
+        onSource?.('flights', r?.items?.length ? 'live' : 'sample');
+        return r?.items?.length ? r.items : mock.flights.searchFlights(req);
+      },
+    },
+    hotels: {
+      name: '실제 검색',
+      async searchHotels(q: HotelQuery): Promise<HotelOffer[]> {
+        // 목록에 없는 도시는 실제 장소의 가운데를 시내 중심으로 쓴다
+        const center = (await placeCacheCenter(q.country, q.city)) ?? undefined;
+        const r = await tryServer<{ items: HotelOffer[] }>('hotels', { ...q, centerLat: center?.lat, centerLng: center?.lng });
+        onSource?.('hotels', r?.items?.length ? 'live' : 'sample');
+        return r?.items?.length ? r.items : mock.hotels.searchHotels(q);
+      },
+    },
+    places: {
+      name: '실제 검색',
+      async searchPlaces(q: { country: string; city: string }): Promise<Place[]> {
+        const r = await livePlaces(q.country, q.city);
+        onSource?.('places', r?.places?.length ? 'live' : 'sample');
+        return r?.places?.length ? r.places : mock.places.searchPlaces(q);
+      },
+      async cityInfo(q: { country: string; city: string }): Promise<CityInfo> {
+        const [info, r] = await Promise.all([mock.places.cityInfo(q), livePlaces(q.country, q.city)]);
+        // 예시 데이터에 있는 도시는 그대로, 없는 도시(가상 좌표)는 실제 장소 가운데로 옮긴다
+        return info.airport === 'XXX' ? withCenter(info, r?.center) : info;
+      },
+    },
+  };
+
+  /** 이미 받아 둔 장소가 있을 때만 그 가운데 (호텔 검색 때문에 장소 검색을 새로 하지 않는다). */
+  async function placeCacheCenter(country: string, city: string) {
+    const p = placeCache.get(`${country}:${city}`);
+    return p ? (await p)?.center ?? null : null;
+  }
+}

@@ -22,6 +22,9 @@ services:
       # 대중교통 상세 경로 (Google Routes API). 대시보드에서 직접 넣는다. 없으면 앱이 예시 경로를 쓴다.
       - key: GOOGLE_MAPS_API_KEY
         sync: false
+      # 실제 항공·호텔·장소·대중교통 검색 (SerpApi, 무료 월 250번). 대시보드에서 직접 넣는다. 없으면 앱이 예시 데이터를 쓴다.
+      - key: SERPAPI_KEY
+        sync: false
       - key: DATABASE_URL
         fromDatabase:
           name: travel-one-test-db

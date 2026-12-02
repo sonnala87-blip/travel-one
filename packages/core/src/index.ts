@@ -23,3 +23,4 @@ export * from './recommendations.js';
 export * from './autoPlan.js';
 export * from './tripHistory.js';
 export * from './transit.js';
+export * from './serpapi.js';

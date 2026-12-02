@@ -242,8 +242,13 @@ Travel One은 각 사이트·서비스로 가는 연결의 편의만 제공한�
 - **추가 정보**: 장소마다 운영 시간·팁·평점·1인 비용, 코스마다 맛집 모아 보기와 교통 패스·공항 이동·날씨·전압·팁 문화·긴급 번호·현지 말.
 - **고르면**: 항공·체크인·코스 장소·식사·귀국이 시간 순 일정(1인 비용)으로 들어간다. 새 여행이면 인원수만큼 동행자 자리와 '전체 예산'으로 여행을 만들고, 지금 여행이면 이미 낸 일정·고정한 일정만 두고 나머지를 바꾼다. 예약은 앱이 하지 않는다.
 - **예시 데이터**: 실제 장소로 준비한 도시는 오사카·도쿄·후쿠오카·다낭·방콕·타이베이·파리. 나머지 도시는 이름만 있는 가상 장소로 코스를 만든다. 항공·호텔 가격은 같은 입력이면 같은 값이 나오는 예시 값이다.
-- **실제 연동 (키 필요)**: `FlightSearchProvider`·`HotelSearchProvider`·`PlaceSearchProvider`만 바꾸면 된다. 키는 앱에 넣지 않고 서버 쪽 Provider에서 쓴다.
-  - 항공편·호텔: Amadeus Self-Service API (`AMADEUS_CLIENT_ID`, `AMADEUS_CLIENT_SECRET`; Flight Offers Search, Hotel List + Hotel Search) 또는 Duffel·Skyscanner 제휴
+- **실제 검색 (테스트용, 키 하나)** (Son 결정 2026-12-02): 서버에 `SERPAPI_KEY`를 넣으면 구글 항공권·구글 호텔·구글 지도 검색 결과를 SerpApi로 받아 쓴다. 무료 요금제는 월 250번이라 같은 검색은 서버가 12시간 저장해 다시 쓰고, 하루 `SERPAPI_DAILY_LIMIT`(기본 40)번을 넘으면 429. 키는 서버에만 둔다.
+  - `apps/server/src/travelSearch.ts`: `GET /api/v1/search/status`(횟수 안 씀), `/search/flights`(왕복 검색 1번 + 추천 1순위의 `departure_token`으로 돌아오는 편 1번; 가는 편과 같은 항공사의 돌아오는 편을 붙인다. 가격은 일행 전체 왕복, 원화), `/search/hotels`(1박 최저가), `/search/places`(관광 명소·맛집·카페 3번 → `Place`, 주소·전화·웹사이트·사진·평점·영업시간 채움). `/transit`은 Google Routes 키가 없으면 SerpApi 길찾기(`google_maps_directions`, 대중교통)로 답한다.
+  - 응답 변환은 `packages/core/src/serpapi.ts` (네트워크 없음). 목록에 없는 도시는 공항 코드를 몰라 항공은 예시로, 시내 중심은 실제 장소의 가운데로 옮긴다.
+  - 앱: `apps/mobile/src/liveProviders.ts`가 로그인해 있으면 서버를 부르고, 키 없음(501)·한도·실패면 예시 데이터로 돌아간다. 화면 위에 '실제 ○○ · Google' 또는 '예시 데이터'를 띄운다.
+  - 구글 검색 결과를 대신 받는 방식이라 **정식 출시용이 아니다**. 출시 때는 제휴(예: Travelpayouts 항공·호텔) + Google Places/Routes 공식 키로 바꾼다. Amadeus Self-Service는 2026-07에 문을 닫았다.
+- **정식 연동 (출시 때)**: `FlightSearchProvider`·`HotelSearchProvider`·`PlaceSearchProvider`만 바꾸면 된다. 키는 앱에 넣지 않고 서버 쪽 Provider에서 쓴다.
+  - 항공편·호텔: 제휴 API (Travelpayouts·Duffel·Booking/Agoda 제휴 등). Amadeus Self-Service는 종료됨
   - 관광지·맛집: Google Places API (`GOOGLE_MAPS_API_KEY`; 평점·영업시간·좌표). 국내는 카카오 로컬 API (`KAKAO_REST_API_KEY`)도 가능
   - 실제 이동 시간이 필요하면 Google Routes API (같은 키)
 - **장소 상세** (Son 요청 2026-12-01, `apps/mobile/src/ui/PlaceDetail.tsx`): 코스의 장소·맛집을 누르면 사진 자리(거리뷰 열기), 주소·운영 시간·연락처·이메일, 대표 메뉴, 그날 동선 지도(좌표 비율 그대로 그린 미니 지도, 키 없음), 앞 장소 → 이 장소 가는 방법과 길찾기(다음 장소 길찾기 포함)를 보여 준다. 여행 정보 항목도 눌러서 자세한 설명과 링크(공항 → 호텔 길찾기, 교통 패스·날씨 검색, 영사콜센터 전화)를 연다. 지도·거리뷰·길찾기는 키 없이 열리는 Google 지도 URL(`mapUrl`·`streetViewUrl`·`directionsUrl`).

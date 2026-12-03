@@ -5,6 +5,7 @@ import { useNavigation } from '@react-navigation/native';
 import { useApp } from '../store';
 import { SOURCE_LABEL, dateLabel, money, timeLabel } from '../format';
 import { Button, Card, Empty, Row, Screen, Sub, s } from '../ui/kit';
+import { C } from '../ui/theme';
 import type { Nav } from '../navigation';
 
 export function ReviewScreen() {
@@ -28,7 +29,7 @@ export function ReviewScreen() {
             <Sub>
               {SOURCE_LABEL[t.paymentSource]} · {dateLabel(t.transactionDate, off)} {timeLabel(t.transactionDate, off)}
             </Sub>
-            <Text style={[s.body, { marginTop: 8, color: '#8a5a00' }]}>{t.reviewReason}</Text>
+            <Text style={[s.body, { marginTop: 8, color: (C.dark ? '#f3c260' : '#8a5a00') }]}>{t.reviewReason}</Text>
             {dup ? <Sub>겹쳐 보이는 결제: {l.merchantOf(dup)} {money(dup.originalAmount, dup.originalCurrency)}</Sub> : null}
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
               {dup ? (

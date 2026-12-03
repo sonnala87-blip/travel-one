@@ -71,7 +71,7 @@ export function RefPhoto({ name, city, height = 180, caption, testID }: { name: 
   if (!p) return null;
   return (
     <Pressable onPress={() => Linking.openURL(p.page).catch(() => {})} accessibilityRole="imagebutton" accessibilityLabel={`${p.title} 사진`} testID={testID}>
-      <Image source={{ uri: p.url }} style={{ width: '100%', height, borderRadius: 12, backgroundColor: '#e9eef6' }} resizeMode="cover" />
+      <Image source={{ uri: p.url }} style={{ width: '100%', height, borderRadius: 12, backgroundColor: C.soft }} resizeMode="cover" />
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 }}>
         <Text style={{ fontSize: 12, color: C.ink, fontWeight: '700' }} numberOfLines={1}>
           {caption ?? p.title}

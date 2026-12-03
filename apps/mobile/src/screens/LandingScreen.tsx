@@ -13,6 +13,7 @@ import { tripPhase } from '@travel-one/core';
 import { useApp } from '../store';
 import { useMemories } from '../memories';
 import { CoachSpot, HelpButton } from '../ui/Coach';
+import { RecapPrompt } from './RecapScreen';
 
 const VIDEO = require('../../assets/media/sapporo-snow.mp4');
 const POSTER = require('../../assets/media/sapporo-poster.jpg');
@@ -169,6 +170,7 @@ export function LandingScreen() {
         </View>
 
         <View style={{ gap: 12 }}>
+          <RecapPrompt glass />
           <BigChoice id="plan" emoji="✈️" title="여행 계획하기" text="예산·날짜·도시·인원만 넣으면 항공 → 호텔 → 코스를 앱이 짜 드려요" onPress={() => go('AutoPlan', {})} />
           <BigChoice id="manage" emoji="🗓️" title="내 일정 관리" text={manageText} onPress={() => go('MyTrips')} />
           <BigChoice id="gallery" emoji="🖼️" title="내 갤러리" text={mediaCount ? `사진·동영상 ${mediaCount}개 · 여행별로 모아 보기` : '여행하며 올린 사진·동영상을 여행별로'} onPress={() => go('Gallery')} />
@@ -178,6 +180,7 @@ export function LandingScreen() {
           {hasTrips ? <SmallLink label={`지금 여행: ${ledger.trip.name}`} onPress={() => go('TripHome')} testID="home-current" /> : null}
           <SmallLink label="직접 만들기" onPress={() => go('TripSetup', {})} testID="home-new" />
           <SmallLink label="내 여행·초대 코드" onPress={() => go('Trips')} testID="home-trips" />
+          <SmallLink label="화면 스타일" onPress={() => go('Style')} testID="home-style" />
           {!trips.some((t) => t.sample) ? <SmallLink label="예시 여행 열기" onPress={addSampleTrip} testID="home-sample" /> : null}
         </View>
 

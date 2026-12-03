@@ -7,6 +7,7 @@ import { useNavigation, useRoute, type RouteProp } from '@react-navigation/nativ
 import { estimateTravel, recordChanges, tripPhase, type RecordItem } from '@travel-one/core';
 import { useApp, type TripSummary } from '../store';
 import { useMemories, type TripPlaces } from '../memories';
+import { useRecaps } from '../recaps';
 import { detailTargets } from '../tripStops';
 import { PlaceDetail, type PlaceDetailTarget } from '../ui/PlaceDetail';
 import { TransitSheet, type TransitRequest } from '../ui/TransitSheet';
@@ -35,7 +36,7 @@ export function DayList({ items, startDate, days, mark, place }: { items: Record
         const targets = place ? detailTargets(items, d, place) : [];
         return (
           <View key={d} style={{ marginTop: 12 }}>
-            <View style={{ backgroundColor: '#f4f5f7', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 5 }}>
+            <View style={{ backgroundColor: C.bg, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 5 }}>
               <Text style={[s.sub, { fontWeight: '700', color: C.ink }]}>
                 {d + 1}일차 · {md(addDays(startDate, d))}
               </Text>
@@ -54,7 +55,7 @@ export function DayList({ items, startDate, days, mark, place }: { items: Record
                         accessibilityRole="button"
                         accessibilityLabel="이동 방법 자세히 보기"
                         testID={`leg-${d}-${k}`}
-                        style={({ pressed }) => ({ marginLeft: 52, marginTop: 6, paddingVertical: 6, paddingHorizontal: 10, borderRadius: 10, borderWidth: 1, borderStyle: 'dashed', borderColor: '#c9d6ee', backgroundColor: pressed ? '#e8effb' : '#f5f8fe', flexDirection: 'row', alignItems: 'center', gap: 6 })}
+                        style={({ pressed }) => ({ marginLeft: 52, marginTop: 6, paddingVertical: 6, paddingHorizontal: 10, borderRadius: 10, borderWidth: 1, borderStyle: 'dashed', borderColor: C.line, backgroundColor: pressed ? C.tint : C.tint, flexDirection: 'row', alignItems: 'center', gap: 6 })}
                       >
                         <Text style={[s.sub, { flex: 1, color: C.ink }]}>
                           ┆ {t.from.name !== prevName ? `${t.from.emoji ?? '📍'} ${t.from.name}에서 ` : ''}{MODE_ICON[leg.mode]} {leg.mode} 약 {leg.minutes}분 · {leg.km}km
@@ -67,7 +68,7 @@ export function DayList({ items, startDate, days, mark, place }: { items: Record
                       onPress={() => t && !t.flight && setDetail(t)}
                       accessibilityRole="button"
                       testID={`plan-item-${d}-${k}`}
-                      style={({ pressed }) => ({ flexDirection: 'row', gap: 10, marginTop: 6, padding: 10, borderRadius: 12, borderWidth: 1, borderColor: C.line, backgroundColor: pressed ? '#f1f4f8' : '#fbfcfd', alignItems: 'center' })}
+                      style={({ pressed }) => ({ flexDirection: 'row', gap: 10, marginTop: 6, padding: 10, borderRadius: 12, borderWidth: 1, borderColor: C.line, backgroundColor: pressed ? C.soft2 : C.soft2, alignItems: 'center' })}
                     >
                       <Text style={[s.body, s.num, { width: 52, fontWeight: '800', color: C.ink, textAlign: 'center' }]}>{i.time ?? '–'}</Text>
                       <View style={{ flex: 1 }}>
@@ -113,8 +114,8 @@ function UpcomingCard({ t, now }: { t: TripSummary; now: string }) {
   return (
     <Card testID={`upcoming-${t.id}`} onPress={() => setOpen((v) => !v)}>
       <Row style={{ alignItems: 'center', gap: 12 }}>
-        <View style={{ minWidth: 72, paddingVertical: 10, paddingHorizontal: 8, borderRadius: 12, backgroundColor: p.phase === 'during' ? C.free : C.ink, alignItems: 'center' }}>
-          <Text style={{ color: '#fff', fontWeight: '900', fontSize: 18 }}>{big}</Text>
+        <View style={{ minWidth: 72, paddingVertical: 10, paddingHorizontal: 8, borderRadius: 12, backgroundColor: p.phase === 'during' ? C.free : C.btn, alignItems: 'center' }}>
+          <Text style={{ color: p.phase === 'during' ? '#fff' : C.onBtn, fontWeight: '900', fontSize: 18 }}>{big}</Text>
           {p.phase === 'during' ? <Text style={{ color: '#fff', fontSize: 11 }}>여행 중</Text> : null}
         </View>
         <View style={{ flex: 1 }}>
@@ -147,6 +148,7 @@ function UpcomingCard({ t, now }: { t: TripSummary; now: string }) {
 export function MyTripsScreen() {
   const { trips } = useApp();
   const { records, memoriesOf, prefs, addSampleRecord, uriOf } = useMemories();
+  const { recapOf } = useRecaps();
   const nav = useNavigation();
   const go: Go = (name, params) => (nav.navigate as unknown as Go)(name, params);
   const route = useRoute<RouteProp<RootStack, 'MyTrips'>>();
@@ -158,14 +160,14 @@ export function MyTripsScreen() {
   return (
     <Screen>
       <CoachSpot id="segments">
-        <View style={{ flexDirection: 'row', backgroundColor: '#e7eaee', borderRadius: 12, padding: 4 }}>
+        <View style={{ flexDirection: 'row', backgroundColor: C.soft, borderRadius: 12, padding: 4 }}>
           {(
             [
               ['upcoming', `다가오는 일정 ${upcoming.length}`],
               ['past', `지나간 추억 ${records.length}`],
             ] as const
           ).map(([k, label]) => (
-            <Pressable key={k} onPress={() => setSeg(k)} accessibilityRole="tab" accessibilityState={{ selected: seg === k }} testID={`seg-${k}`} style={{ flex: 1, paddingVertical: 10, borderRadius: 9, backgroundColor: seg === k ? '#fff' : 'transparent', alignItems: 'center' }}>
+            <Pressable key={k} onPress={() => setSeg(k)} accessibilityRole="tab" accessibilityState={{ selected: seg === k }} testID={`seg-${k}`} style={{ flex: 1, paddingVertical: 10, borderRadius: 9, backgroundColor: seg === k ? C.card : 'transparent', alignItems: 'center' }}>
               <Text style={{ fontWeight: seg === k ? '800' : '600', color: seg === k ? C.ink : C.mute }}>{label}</Text>
             </Pressable>
           ))}
@@ -189,7 +191,7 @@ export function MyTripsScreen() {
       ) : (
         <>
           <CoachSpot id="learn">
-            <Card style={{ backgroundColor: '#eef3ff' }} testID="learn-card">
+            <Card style={{ backgroundColor: C.tint }} testID="learn-card">
               <Text style={[s.body, { fontWeight: '800' }]}>🧠 다음 여행 계획에 반영해요</Text>
               {prefs ? (
                 <Sub style={{ marginTop: 4 }}>
@@ -213,7 +215,7 @@ export function MyTripsScreen() {
                     {media[0] ? (
                       <MediaTile item={{ media: media[0], uri: uriOf(media[0]) }} size={64} onPress={() => go('PastTrip', { id: r.tripId })} />
                     ) : (
-                      <View style={{ width: 64, height: 64, borderRadius: 8, backgroundColor: '#eef1f5', alignItems: 'center', justifyContent: 'center' }}>
+                      <View style={{ width: 64, height: 64, borderRadius: 8, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}>
                         <Text style={{ fontSize: 26 }}>🧳</Text>
                       </View>
                     )}
@@ -224,7 +226,7 @@ export function MyTripsScreen() {
                         일정 {r.final.length}개{ch.added.length || ch.removed.length ? ` · 직접 바꾼 곳 ${ch.added.length + ch.removed.length}` : ''} · 추억 {mems.length}개
                       </Sub>
                     </View>
-                    {r.sample ? <Chip label="체험용" /> : null}
+                    {r.sample ? <Chip label="체험용" /> : recapOf(r.tripId)?.completed ? <Chip label="돌아봄" tone="ok" /> : <Chip label="돌아보기" tone="asset" />}
                     <Text style={{ color: C.mute }}>›</Text>
                   </Row>
                 </Card>

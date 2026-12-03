@@ -97,7 +97,7 @@ export function rankCoursesByHistory(courses: Course[], prefs: TravelPreferences
   if (!prefs) return courses;
   const out = courses.map((c) =>
     c.theme === prefs.theme
-      ? { ...c, recommended: `지난 여행 ${prefs.trips}번을 보면 ${THEME_LABEL[prefs.theme]} 다니셨어요 (하루 평균 ${prefs.stopsPerDay}곳)` }
+      ? { ...c, recommended: prefs.trips ? `지난 여행 ${prefs.trips}번을 보면 ${THEME_LABEL[prefs.theme]} 다니셨어요 (하루 평균 ${prefs.stopsPerDay}곳)` : `여행 돌아보기에서 고른 대로 ${THEME_LABEL[prefs.theme]} 코스를 먼저 보여 드려요` }
       : c,
   );
   return [...out.filter((c) => c.theme === prefs.theme), ...out.filter((c) => c.theme !== prefs.theme)];

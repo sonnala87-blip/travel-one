@@ -31,6 +31,11 @@ import { CoachScreen, CoachSpot, HelpButton } from './ui/Coach';
 import { ItineraryScreen } from './screens/ItineraryScreen';
 import { AutoPlanScreen } from './screens/AutoPlanScreen';
 import { useApp } from './store';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { useStyle } from './style/StyleProvider';
+import { StyleScreen } from './screens/StyleScreen';
+import { RecapScreen } from './screens/RecapScreen';
 import { C } from './ui/theme';
 
 export type RootStack = {
@@ -64,6 +69,10 @@ export type RootStack = {
   PastTrip: { id: string };
   /** 내 갤러리. */
   Gallery: undefined;
+  /** 화면 스타일 (기본 스타일·나만의 프리셋·다크 모드). */
+  Style: undefined;
+  /** 여행 돌아보기 (다녀온 여행 체크리스트·후기). */
+  Recap: { id: string };
 };
 
 export type Nav = NativeStackNavigationProp<RootStack>;
@@ -71,9 +80,11 @@ export type Nav = NativeStackNavigationProp<RootStack>;
 const Stack = createNativeStackNavigator<RootStack>();
 const Tab = createBottomTabNavigator();
 
-const icon = (e: string) =>
-  function TabIcon({ focused }: { focused: boolean }) {
-    return <Text style={{ fontSize: 20, opacity: focused ? 1 : 0.5 }}>{e}</Text>;
+type IconName = React.ComponentProps<typeof Ionicons>['name'];
+/** 탭 아이콘: 한 세트 선 아이콘 (고른 탭은 채운 아이콘). */
+const icon = (name: string) =>
+  function TabIcon({ focused, color, size }: { focused: boolean; color: string; size: number }) {
+    return <Ionicons name={(focused ? name : `${name}-outline`) as IconName} size={size ?? 22} color={color} />;
   };
 
 function HeaderLink({ label, onPress, testID }: { label: string; onPress: () => void; testID?: string }) {
@@ -94,7 +105,7 @@ export function BackPill({ onPress, scope }: { onPress: () => void; scope?: stri
         accessibilityRole="button"
         accessibilityLabel="뒤로"
         testID="header-back"
-        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', marginLeft: 8, marginRight: 8, paddingLeft: 8, paddingRight: 12, height: 34, borderRadius: 17, backgroundColor: pressed ? '#dfe6f3' : '#eef2f8', borderWidth: 1, borderColor: '#d5dce6' })}
+        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', marginLeft: 8, marginRight: 8, paddingLeft: 8, paddingRight: 12, height: 34, borderRadius: 17, backgroundColor: pressed ? C.line : C.soft, borderWidth: 1, borderColor: C.line })}
       >
         <Text style={{ fontSize: 22, lineHeight: 24, color: C.ink, fontWeight: '700', marginTop: -2 }}>‹</Text>
         <Text style={{ fontSize: 15, color: C.ink, fontWeight: '800', marginLeft: 4 }}>뒤로</Text>
@@ -122,14 +133,26 @@ const coachLayout = ({ children, route, navigation }: { children: React.ReactEle
 
 function Tabs() {
   const { ledger } = useApp();
+  const { preset } = useStyle();
+  const insets = useSafeAreaInsets();
   const review = ledger.summary().needsReviewCount;
+  const pill = preset.tab === 'pill';
   return (
     <Tab.Navigator
       backBehavior="history"
+      initialRouteName={preset.startScreen}
       screenLayout={coachLayout as never}
       screenOptions={({ navigation, route }) => ({
-        tabBarActiveTintColor: C.ink,
+        tabBarActiveTintColor: C.accent,
         tabBarInactiveTintColor: C.mute,
+        tabBarShowLabel: preset.tabLabels,
+        tabBarLabelStyle: { fontWeight: '700', fontSize: 11 },
+        tabBarStyle: pill
+          ? { marginHorizontal: 14, marginBottom: insets.bottom + 10, height: 64, paddingBottom: 8, paddingTop: 6, borderRadius: 32, borderTopWidth: 0, backgroundColor: C.card, elevation: 10, shadowColor: '#000', shadowOpacity: 0.14, shadowRadius: 14, shadowOffset: { width: 0, height: 4 } }
+          : { backgroundColor: C.card, borderTopColor: C.line },
+        sceneStyle: { backgroundColor: C.bg },
+        headerStyle: { backgroundColor: C.card },
+        headerTintColor: C.ink,
         headerTitleStyle: { fontWeight: '800' },
         headerTitleAlign: 'center',
         // 홈이 아닌 탭에는 뒤로 버튼 (이전에 보던 탭 → 홈)
@@ -137,15 +160,15 @@ function Tabs() {
         headerRight: withHelp(route.key),
       })}
     >
-      <Tab.Screen name="Home" component={LandingScreen} options={{ title: '홈', tabBarLabel: '홈', tabBarIcon: icon('🏠'), headerShown: false }} />
-      <Tab.Screen name="Plan" component={ItineraryScreen} options={{ title: '일정', tabBarLabel: '일정', tabBarIcon: icon('📅') }} />
+      <Tab.Screen name="Home" component={LandingScreen} options={{ title: '홈', tabBarLabel: '홈', tabBarIcon: icon('home'), headerShown: false }} />
+      <Tab.Screen name="Plan" component={ItineraryScreen} options={{ title: '일정', tabBarLabel: '일정', tabBarIcon: icon('calendar') }} />
       <Tab.Screen
         name="Money"
         component={DashboardScreen}
         options={({ navigation, route }) => ({
           title: '예산',
           tabBarLabel: '예산',
-          tabBarIcon: icon('💰'),
+          tabBarIcon: icon('wallet'),
           headerRight: withHelp(route.key, <HeaderLink label="+ 결제" onPress={() => navigation.navigate('Add')} testID="header-add" />),
         })}
       />
@@ -155,13 +178,13 @@ function Tabs() {
         options={({ navigation, route }) => ({
           title: '결제 내역',
           tabBarLabel: '내역',
-          tabBarIcon: icon('🧾'),
+          tabBarIcon: icon('receipt'),
           tabBarBadge: review || undefined,
           headerRight: withHelp(route.key, <HeaderLink label="+ 추가" onPress={() => navigation.navigate('Add')} testID="header-add-tx" />),
         })}
       />
-      <Tab.Screen name="Settlement" component={SettlementScreen} options={{ title: '동행·정산', tabBarLabel: '정산', tabBarIcon: icon('👥') }} />
-      <Tab.Screen name="More" component={MoreScreen} options={{ title: '더보기', tabBarLabel: '더보기', tabBarIcon: icon('☰') }} />
+      <Tab.Screen name="Settlement" component={SettlementScreen} options={{ title: '동행·정산', tabBarLabel: '정산', tabBarIcon: icon('people') }} />
+      <Tab.Screen name="More" component={MoreScreen} options={{ title: '더보기', tabBarLabel: '더보기', tabBarIcon: icon('ellipsis-horizontal-circle') }} />
     </Tab.Navigator>
   );
 }
@@ -172,6 +195,8 @@ export function RootNavigator() {
     headerTitleStyle: { fontWeight: '800' as const },
     headerTitleAlign: 'center' as const,
     contentStyle: { backgroundColor: C.bg },
+    headerStyle: { backgroundColor: C.card },
+    headerTintColor: C.ink,
     // 기본 화살표 대신 눈에 잘 띄는 '‹ 뒤로' (안드로이드·iOS·웹 같은 모양)
     headerBackVisible: false,
     headerLeft: ({ canGoBack }: { canGoBack?: boolean }) => (canGoBack ? <BackPill scope={route.key} onPress={() => navigation.goBack()} /> : null),
@@ -188,6 +213,8 @@ export function RootNavigator() {
         <Stack.Screen name="PastTrip" component={PastTripScreen} options={{ title: '지나간 추억' }} />
         <Stack.Screen name="Gallery" component={GalleryScreen} options={{ title: '내 갤러리' }} />
         <Stack.Screen name="Trips" component={TripsScreen} options={{ title: '내 여행' }} />
+        <Stack.Screen name="Style" component={StyleScreen} options={{ title: '화면 스타일' }} />
+        <Stack.Screen name="Recap" component={RecapScreen} options={{ title: '여행 돌아보기' }} />
       </Stack.Navigator>
     );
   return (
@@ -214,6 +241,8 @@ export function RootNavigator() {
       <Stack.Screen name="CardAlerts" component={CardAlertsScreen} options={{ title: '카드 결제 알림' }} />
       <Stack.Screen name="StatementImport" component={StatementImportScreen} options={{ title: '명세서 올리기' }} />
       <Stack.Screen name="BookingInbox" component={BookingInboxScreen} options={{ title: '예약 메일 전달' }} />
+      <Stack.Screen name="Style" component={StyleScreen} options={{ title: '화면 스타일' }} />
+      <Stack.Screen name="Recap" component={RecapScreen} options={{ title: '여행 돌아보기' }} />
     </Stack.Navigator>
   );
 }

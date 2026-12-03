@@ -16,6 +16,7 @@
 import { CITY_INFO, CITY_PLACES, SAMPLE_MENUS, type CityInfo, type MenuItem, type Place, type PlaceKind } from './autoPlanData.js';
 import { findDestination, isIsoDate, tripDayCount } from './tripSetup.js';
 import { learnPreferences, rankCoursesByHistory, type TripRecord } from './tripHistory.js';
+import { applyPlanPrefs, type PlanPrefs } from './tripRecap.js';
 
 export type { CityInfo, MenuItem, Place, PlaceKind } from './autoPlanData.js';
 export { CITY_INFO, CITY_PLACES, SAMPLE_MENUS } from './autoPlanData.js';
@@ -957,11 +958,12 @@ export function buildCourses(req: PlanRequest, flight: FlightOffer, hotel: Pick<
 }
 
 /** Provider로 장소·도시 정보를 받아 코스를 만든다. */
-export async function suggestCourses(req: PlanRequest, flight: FlightOffer, hotel: HotelOffer, providers: Pick<TravelProviders, 'places'> = mockTravelProviders(), history: TripRecord[] = []): Promise<Course[]> {
+/** plan: 여행 돌아보기로 정한 내 다음 여행 계획 설정 (여행 속도·하루 장소 수·맛집 더 등). 코스 순서에 반영한다. */
+export async function suggestCourses(req: PlanRequest, flight: FlightOffer, hotel: HotelOffer, providers: Pick<TravelProviders, 'places'> = mockTravelProviders(), history: TripRecord[] = [], plan: PlanPrefs | null = null): Promise<Course[]> {
   validatePlanRequest(req);
   const [places, info] = await Promise.all([providers.places.searchPlaces(req), providers.places.cityInfo(req)]);
   // 지난 여행에서 유저가 빼 버린 곳은 다시 넣지 않는다 (장소가 너무 적어지면 그대로 둔다)
-  const prefs = learnPreferences(history);
+  const prefs = applyPlanPrefs(learnPreferences(history), plan);
   const avoid = new Set(prefs?.avoid ?? []);
   const kept = places.filter((p) => !avoid.has(p.name));
   return rankCoursesByHistory(buildCourses(req, flight, hotel, kept.length >= 6 ? kept : places, info), prefs);

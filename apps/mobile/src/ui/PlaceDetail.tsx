@@ -58,7 +58,7 @@ function Body({ t, onClose }: { t: PlaceDetailTarget; onClose: () => void }) {
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <TransitSheet req={transit} onClose={() => setTransit(null)} />
-      <Row style={{ paddingHorizontal: 16, paddingVertical: 12, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: C.line }}>
+      <Row style={{ paddingHorizontal: 16, paddingVertical: 12, backgroundColor: C.card, borderBottomWidth: 1, borderBottomColor: C.line }}>
         <Text style={[s.body, { fontWeight: '800', flex: 1 }]} numberOfLines={1}>
           {st.name}
         </Text>
@@ -101,7 +101,7 @@ function Body({ t, onClose }: { t: PlaceDetailTarget; onClose: () => void }) {
           <Card testID="detail-menu">
             <H>대표 메뉴</H>
             {st.menu.map((m) => (
-              <Row key={m.name} style={{ paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: '#eef1f5' }}>
+              <Row key={m.name} style={{ paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: C.soft }}>
                 <Text style={[s.body, { flex: 1 }]}>{m.name}</Text>
                 <Text style={[s.body, s.num]}>{m.price}</Text>
               </Row>
@@ -142,7 +142,7 @@ function Body({ t, onClose }: { t: PlaceDetailTarget; onClose: () => void }) {
                   {routeSteps(t.from, st, leg, t.info).map((x, i, all) => (
                     <View key={i} style={{ flexDirection: 'row', gap: 10 }}>
                       <View style={{ alignItems: 'center', width: 28 }}>
-                        <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: '#eef2f8', alignItems: 'center', justifyContent: 'center' }}>
+                        <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}>
                           <Text style={{ fontSize: 14 }}>{x.icon}</Text>
                         </View>
                         {i < all.length - 1 ? <View style={{ width: 2, flex: 1, minHeight: 10, backgroundColor: C.line }} /> : null}
@@ -198,7 +198,7 @@ function TopPhoto({ st, city }: { st: CourseStop; city: string }) {
       </View>
     );
   return (
-    <Pressable onPress={() => open(streetViewUrl(st))} accessibilityRole="button" testID="detail-streetview" style={{ height: 180, borderRadius: 12, backgroundColor: '#e9eef6', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+    <Pressable onPress={() => open(streetViewUrl(st))} accessibilityRole="button" testID="detail-streetview" style={{ height: 180, borderRadius: 12, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center', gap: 6 }}>
       <Text style={{ fontSize: 56 }}>{st.emoji}</Text>
       <Text style={[s.body, { fontWeight: '700', color: C.accent }]}>📷 거리뷰로 간판·건물 보기 ›</Text>
       <Sub>{p === undefined ? '사진 찾는 중…' : '가게 사진은 장소 API 연결 후 이 자리에 바로 보여요'}</Sub>
@@ -208,7 +208,7 @@ function TopPhoto({ st, city }: { st: CourseStop; city: string }) {
 
 function InfoRow({ icon, label, value, hint, onPress, action, muted }: { icon: string; label: string; value: string; hint?: string; onPress?: () => void; action?: string; muted?: boolean }) {
   return (
-    <Pressable onPress={onPress} disabled={!onPress} style={{ flexDirection: 'row', gap: 10, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#eef1f5' }} accessibilityRole={onPress ? 'button' : undefined}>
+    <Pressable onPress={onPress} disabled={!onPress} style={{ flexDirection: 'row', gap: 10, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: C.soft }} accessibilityRole={onPress ? 'button' : undefined}>
       <Text style={{ fontSize: 18, width: 24 }}>{icon}</Text>
       <View style={{ flex: 1 }}>
         <Sub>{label}</Sub>
@@ -241,13 +241,13 @@ export function MiniMap({ route, hotel, focus, height = 200 }: { route: Pt[]; ho
   const xy = (p: { lat: number; lng: number }) => ({ x: offX + (p.lng - minLng) * k * scale, y: offY + (maxLat - p.lat) * scale });
   const path = [hotel, ...route, hotel].map(xy);
   return (
-    <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ height, borderRadius: 12, backgroundColor: '#eef3ea', overflow: 'hidden', borderWidth: 1, borderColor: C.line }} testID="detail-minimap">
+    <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ height, borderRadius: 12, backgroundColor: C.soft, overflow: 'hidden', borderWidth: 1, borderColor: C.line }} testID="detail-minimap">
       {w
         ? path.slice(1).map((b, i) => {
             const a = path[i];
             const len = Math.hypot(b.x - a.x, b.y - a.y);
             const ang = Math.atan2(b.y - a.y, b.x - a.x);
-            return <View key={`l${i}`} style={{ position: 'absolute', left: (a.x + b.x) / 2 - len / 2, top: (a.y + b.y) / 2 - 1, width: len, height: 2, backgroundColor: i === path.length - 2 ? '#b9bfc7' : C.accent, opacity: 0.6, transform: [{ rotate: `${ang}rad` }] }} />;
+            return <View key={`l${i}`} style={{ position: 'absolute', left: (a.x + b.x) / 2 - len / 2, top: (a.y + b.y) / 2 - 1, width: len, height: 2, backgroundColor: i === path.length - 2 ? C.reserve : C.accent, opacity: 0.6, transform: [{ rotate: `${ang}rad` }] }} />;
           })
         : null}
       {w ? (
@@ -267,7 +267,7 @@ function Dot({ p, label, bg, big }: { p: { x: number; y: number }; label: string
   const d = big ? 28 : 22;
   return (
     <View style={{ position: 'absolute', left: p.x - d / 2, top: p.y - d / 2, width: d, height: d, borderRadius: d / 2, backgroundColor: bg, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#fff' }}>
-      <Text style={{ color: bg === '#fff' ? C.ink : '#fff', fontSize: big ? 13 : 11, fontWeight: '800' }}>{label}</Text>
+      <Text style={{ color: bg === '#fff' ? '#111418' : '#fff', fontSize: big ? 13 : 11, fontWeight: '800' }}>{label}</Text>
     </View>
   );
 }

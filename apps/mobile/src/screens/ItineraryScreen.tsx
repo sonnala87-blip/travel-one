@@ -1,12 +1,14 @@
 /** 일정 탭: 도시 경로와 날짜 → 시간 순 일정, 예상 비용 (남은 일정 비용이 예산 계산에 들어간다) */
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { DEFAULT_CATEGORIES, stopForDay, transferOnDay, type ItineraryItem } from '@travel-one/core';
 import { useNavigation } from '@react-navigation/native';
 import { useApp } from '../store';
 import type { Nav } from '../navigation';
 import { won } from '../format';
-import { Button, Card, Empty, Field, H, Row, Screen, Sub, Toggle, s } from '../ui/kit';
+import { Button, Card, Empty, Field, H, Row, Screen, Sub, Toggle, s, useScreenScroll } from '../ui/kit';
+import { useMemories } from '../memories';
+import { TripRouteMap, type StopSel, type TripPlace } from '../ui/TripRouteMap';
 import { C } from '../ui/theme';
 import { CoachSpot } from '../ui/Coach';
 
@@ -54,6 +56,11 @@ export function ItineraryScreen() {
   const [altTitle, setAltTitle] = useState('');
   const [altCost, setAltCost] = useState('');
   const [error, setError] = useState<string | null>(null);
+  // 경로 지도: 고른 일정(그날 몇 번째)과 지도에 보이는 날
+  const [sel, setSel] = useState<StopSel>(null);
+  const [mapDay, setMapDay] = useState(() => Math.min(Math.max(0, l.today), days - 1));
+  const { placesOf } = useMemories();
+  const itemRefs = useRef(new Map<string, View | null>());
 
   const run = (fn: () => void) => {
     setError(null);
@@ -83,6 +90,8 @@ export function ItineraryScreen() {
     setForm({ day, editing: null, where });
   };
   const openEdit = (i: ItineraryItem) => {
+    const k = l.timeline().filter((x) => x.day === i.day).findIndex((x) => x.id === i.id);
+    if (k >= 0) (setSel({ day: i.day, k }), setMapDay(i.day));
     fill(i);
     setForm({ day: i.day, editing: i.id, where: i.id });
   };
@@ -182,6 +191,20 @@ export function ItineraryScreen() {
       <CoachSpot id="days">
       <Card>
         <H>날짜·시간 순 일정</H>
+        {timeline.length ? (
+          <View style={{ marginTop: 8 }}>
+            <ItinMap
+              timeline={timeline}
+              days={days}
+              place={{ country: stops[0]?.country, city: stops[0]?.city, snap: placesOf(l.trip.tripId) }}
+              day={Math.min(mapDay, days - 1)}
+              onDay={(d) => (setMapDay(d), setSel(null))}
+              sel={sel}
+              onSel={setSel}
+              itemRefs={itemRefs.current}
+            />
+          </View>
+        ) : null}
         {l.itinerary.length === 0 && form?.where !== 'top' ? <Empty text="아직 일정이 없어요" /> : null}
         {Array.from({ length: days }, (_, d) => {
           const items = timeline.filter((i) => i.day === d);
@@ -198,9 +221,9 @@ export function ItineraryScreen() {
                 </Text>
                 {dayCost ? <Sub>예상 {won(dayCost)}</Sub> : null}
               </Row>
-              {items.map((i) => (
-                <View key={i.id}>
-                  <Pressable onPress={() => (form?.editing === i.id ? close() : openEdit(i))} style={{ paddingVertical: 8, paddingHorizontal: 4, borderBottomWidth: 1, borderBottomColor: C.soft }} testID="itin-item" accessibilityRole="button">
+              {items.map((i, k) => (
+                <View key={i.id} ref={(r) => void itemRefs.current.set(i.id, r)} collapsable={false}>
+                  <Pressable onPress={() => (form?.editing === i.id ? close() : openEdit(i))} style={{ paddingVertical: 8, paddingHorizontal: 4, borderBottomWidth: 1, borderBottomColor: C.soft, ...(sel?.day === d && sel.k === k ? { borderLeftWidth: 4, borderLeftColor: C.spent, backgroundColor: C.tint } : null) }} testID="itin-item" accessibilityRole="button">
                     <Row>
                       <Text style={[s.body, s.num, { width: 52, color: i.time ? C.ink : C.mute }]}>{i.time ?? '—'}</Text>
                       <Text style={[s.body, { flex: 1, fontWeight: '700' }, i.isPaid && { color: C.mute }]}>
@@ -243,9 +266,31 @@ export function ItineraryScreen() {
             </View>
           );
         })}
-        <Sub style={{ marginTop: 10 }}>일정을 누르면 고치거나, 이미 낸 일정·꼭 할 일정으로 표시할 수 있어요.</Sub>
+        <Sub style={{ marginTop: 10 }}>일정을 누르면 위 지도에 그 장소와 가는 길이 빨갛게 표시되고, 고치거나 이미 낸 일정·꼭 할 일정으로 표시할 수 있어요.</Sub>
       </Card>
       </CoachSpot>
     </Screen>
+  );
+}
+
+/** 일정 탭 경로 지도. 화면 스크롤은 Screen 안쪽에서만 잡히므로 따로 둔다: 번호를 누르면 그 일정으로 내려간다. */
+function ItinMap({ timeline, days, place, day, onDay, sel, onSel, itemRefs }: { timeline: ItineraryItem[]; days: number; place: TripPlace; day: number; onDay: (d: number) => void; sel: StopSel; onSel: (v: StopSel) => void; itemRefs: Map<string, View | null> }) {
+  const scroller = useScreenScroll();
+  const jump = (d: number, k: number) => {
+    const it = timeline.filter((x) => x.day === d)[k];
+    if (it) setTimeout(() => scroller?.scrollIntoView(itemRefs.get(it.id), 8), 80);
+  };
+  return (
+    <TripRouteMap
+      testID="itin-map"
+      items={timeline}
+      days={days}
+      place={place}
+      day={day}
+      onDay={onDay}
+      sel={sel}
+      onPin={(d, k) => (onSel({ day: d, k }), jump(d, k))}
+      onDetail={() => sel && jump(sel.day, sel.k)}
+    />
   );
 }

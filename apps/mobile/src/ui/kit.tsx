@@ -1,14 +1,26 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
 import { C, R } from './theme';
-import { CoachSpot } from './Coach';
+import { NavigationRouteContext } from '@react-navigation/native';
+import { CoachSpot, useCoach } from './Coach';
 
 export function Screen({ children, scroll = true }: { children: React.ReactNode; scroll?: boolean }) {
+  const coach = useCoach();
+  const route = React.useContext(NavigationRouteContext);
+  const ref = React.useRef<ScrollView>(null);
+  const offset = React.useRef(0);
+  // 사용법이 화면 밖을 가리키면 여기를 스크롤한다
+  React.useEffect(() => {
+    if (!scroll || !coach || !route?.key) return;
+    const key = route.key;
+    coach.scroller(key, { scrollBy: (dy) => ref.current?.scrollTo({ y: Math.max(0, offset.current + dy), animated: false }) });
+    return () => coach.scroller(key, null);
+  }, [coach, route?.key, scroll]);
   if (!scroll) return <View style={s.screen}>{children}</View>;
   // 사용법이 '이 화면'을 가리킬 때 쓰는 첫 덩어리
   const [first, ...rest] = React.Children.toArray(children);
   return (
-    <ScrollView style={s.screen} contentContainerStyle={s.screenPad} keyboardShouldPersistTaps="handled">
+    <ScrollView ref={ref} style={s.screen} contentContainerStyle={s.screenPad} keyboardShouldPersistTaps="handled" scrollEventThrottle={32} onScroll={(e) => (offset.current = e.nativeEvent.contentOffset.y)}>
       {first ? <CoachSpot id="content">{first}</CoachSpot> : null}
       {rest}
     </ScrollView>

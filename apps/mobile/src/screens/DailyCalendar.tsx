@@ -11,9 +11,9 @@ const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
 const short = (v: number) => (v >= 10_000 ? `${Math.round(v / 1000) / 10}만` : v >= 1000 ? `${Math.round(v / 1000)}천` : v > 0 ? `${v}` : '');
 const TONE: Record<DailyPlanDay['level'], { bg: string; fg: string }> = {
   ok: { bg: C.okBg, fg: C.free },
-  warn: { bg: C.reviewBg, fg: '#8a5a00' },
+  warn: { bg: C.reviewBg, fg: (C.dark ? '#f3c260' : '#8a5a00') },
   over: { bg: C.warnBg, fg: C.spent },
-  none: { bg: '#eef1f5', fg: C.mute },
+  none: { bg: C.soft, fg: C.mute },
 };
 
 export function DailyCalendar() {
@@ -59,7 +59,7 @@ export function DailyCalendar() {
                 onPress={() => pick(c.day)}
                 testID={`cal-${c.date}`}
                 accessibilityLabel={`${c.date} 예산 ${won(c.limit)}, 쓴 돈 ${won(c.spent)}`}
-                style={{ flex: 1, minHeight: 54, borderRadius: 8, padding: 4, backgroundColor: c.when === 'future' && !c.spent ? '#f7f8fa' : TONE[c.level].bg, borderWidth: c.day === sel ? 2 : c.when === 'today' ? 1 : 0, borderColor: c.day === sel ? C.ink : C.accent }}
+                style={{ flex: 1, minHeight: 54, borderRadius: 8, padding: 4, backgroundColor: c.when === 'future' && !c.spent ? C.soft2 : TONE[c.level].bg, borderWidth: c.day === sel ? 2 : c.when === 'today' ? 1 : 0, borderColor: c.day === sel ? C.btn : C.accent }}
               >
                 <Text style={[s.body, { fontSize: 13, fontWeight: c.when === 'today' ? '700' : '500' }]}>
                   {Number(c.date.slice(8))}

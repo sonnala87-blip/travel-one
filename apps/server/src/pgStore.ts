@@ -14,6 +14,7 @@ import {
   type ConnectionRecord,
   type InboxAddressRecord,
   type InboxItemRecord,
+  type UserDocRecord,
   type LoadedState,
   type PersistedTrip,
   type SessionRecord,
@@ -232,6 +233,20 @@ export class PostgresStore implements Store {
         'INSERT INTO account_recovery(user_id, code_hash, expires_at, attempts, created_at) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (user_id) DO UPDATE SET code_hash=EXCLUDED.code_hash, expires_at=EXCLUDED.expires_at, attempts=EXCLUDED.attempts, created_at=EXCLUDED.created_at',
         [userId, rec.codeHash, rec.expiresAt, rec.attempts, rec.createdAt],
       );
+  }
+
+  private toDoc(r: Record<string, unknown>): UserDocRecord {
+    return { userId: String(r.user_id), kind: String(r.kind), key: String(r.doc_key), body: parse<unknown>(r.body), updatedAt: iso(r.updated_at) };
+  }
+  async userDoc(userId: string, kind: string, key: string) {
+    const r = (await this.db.query('SELECT * FROM user_doc WHERE user_id=$1 AND kind=$2 AND doc_key=$3', [userId, kind, key])).rows[0];
+    return r ? this.toDoc(r) : null;
+  }
+  async putUserDoc(d: UserDocRecord) {
+    await this.db.query('INSERT INTO user_doc(user_id, kind, doc_key, body, updated_at) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (user_id, kind, doc_key) DO UPDATE SET body=EXCLUDED.body, updated_at=EXCLUDED.updated_at', [d.userId, d.kind, d.key, json(d.body), d.updatedAt]);
+  }
+  async userDocsOfKind(kind: string) {
+    return (await this.db.query('SELECT * FROM user_doc WHERE kind=$1', [kind])).rows.map((r) => this.toDoc(r));
   }
 
   private toAddr(r: Record<string, unknown> | undefined): InboxAddressRecord | null {

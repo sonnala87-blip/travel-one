@@ -96,7 +96,7 @@ export function ReplanScreen() {
                         ) : (
                           <Sub>{it.isPaid ? '결제 완료 · 바꾸지 않아요' : it.isUserLocked ? '고정한 일정 · 바꾸지 않아요' : it.original ? `변경됨 (원래 ${it.original.title})` : '대안 없음'}</Sub>
                         )}
-                        {ch?.requiresBookingChange ? <Sub style={{ color: '#8a5a00' }}>예약 변경·추가 결제 필요 · 승인 후 적용</Sub> : null}
+                        {ch?.requiresBookingChange ? <Sub style={{ color: (C.dark ? '#f3c260' : '#8a5a00') }}>예약 변경·추가 결제 필요 · 승인 후 적용</Sub> : null}
                       </View>
                       <View style={{ alignItems: 'flex-end' }}>
                         <Sub>{won(it.estimatedCost)}</Sub>

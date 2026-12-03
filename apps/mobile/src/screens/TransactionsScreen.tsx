@@ -4,6 +4,7 @@ import { Pressable, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { ASSET_MOVEMENT_TYPES, HOLD_TYPES, type Transaction, type TripLedger } from '@travel-one/core';
 import { useApp } from '../store';
+import { useStyle } from '../style/StyleProvider';
 import { SOURCE_ICON, STATUS_LABEL, TYPE_LABEL, baseLabel, dateLabel, money, timeLabel } from '../format';
 import { Card, Chip, Empty, Screen, Segmented, Sub, s } from '../ui/kit';
 import { C } from '../ui/theme';
@@ -30,12 +31,17 @@ export function TxRow({ t, onPress, onLongPress }: { t: Transaction; onPress: ()
   const { ledger: l } = useApp();
   const counted = l.personalAmount(t);
   const asset = ASSET_MOVEMENT_TYPES.includes(t.transactionType);
+  const { preset } = useStyle();
+  const local = money(t.originalAmount, t.originalCurrency);
+  const base = asset ? '지출 아님' : counted ? baseLabel(l, t, counted) : '반영 안 함';
+  // 원화 먼저: 원화(반영 금액)를 크게, 현지 통화는 아래 (원화 결제거나 반영 안 한 결제는 현지 금액 그대로)
+  const krwFirst = preset.currencyFirst === 'krw' && !asset && counted !== 0 && t.originalCurrency !== l.trip.baseCurrency;
   return (
     <Pressable
       testID={`tx-${t.transactionId}`}
       onPress={onPress}
       onLongPress={onLongPress}
-      style={({ pressed }) => [s.item, pressed && { backgroundColor: '#f6f7f9' }]}
+      style={({ pressed }) => [s.item, pressed && { backgroundColor: C.soft2 }]}
       accessibilityRole="button"
       accessibilityHint="길게 누르면 삭제"
     >
@@ -54,8 +60,8 @@ export function TxRow({ t, onPress, onLongPress }: { t: Transaction; onPress: ()
         </View>
       </View>
       <View style={{ alignItems: 'flex-end', marginLeft: 8 }}>
-        <Text style={[s.body, s.num, { fontSize: 16 }]}>{money(t.originalAmount, t.originalCurrency)}</Text>
-        <Sub>{asset ? '지출 아님' : counted ? baseLabel(l, t, counted) : '반영 안 함'}</Sub>
+        <Text style={[s.body, s.num, { fontSize: 16 }]}>{krwFirst ? base : local}</Text>
+        <Sub>{krwFirst ? local : base}</Sub>
       </View>
     </Pressable>
   );

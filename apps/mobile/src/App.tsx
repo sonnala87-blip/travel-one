@@ -1,11 +1,17 @@
 import React, { useEffect } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
-import { NavigationContainer, DefaultTheme, createNavigationContainerRef } from '@react-navigation/native';
+import { NavigationContainer, DarkTheme, DefaultTheme, createNavigationContainerRef, type NavigationState } from '@react-navigation/native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { AppProvider, useApp } from './store';
 import { RootNavigator, type RootStack } from './navigation';
 import { LoginScreen } from './screens/LoginScreen';
+import { installSystemBack } from './backNav';
+import { MemoryProvider } from './memories';
+import { CoachProvider } from './ui/Coach';
+import { StyleProvider, useStyle } from './style/StyleProvider';
+import { StylePickScreen } from './screens/StyleScreen';
+import { RecapProvider, onRecapNotification } from './recaps';
 
 const navRef = createNavigationContainerRef<RootStack>();
 import { C } from './ui/theme';
@@ -20,7 +26,7 @@ function ToastView() {
   if (!toast) return null;
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', left: 12, right: 12, bottom: 96, alignItems: 'center' }}>
-      <View accessibilityRole="alert" testID="toast" style={{ backgroundColor: C.ink, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12, maxWidth: 520, width: '100%' }}>
+      <View accessibilityRole="alert" testID="toast" style={{ backgroundColor: C.dark ? '#2c333d' : '#111418', borderRadius: 12, paddingVertical: 12, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12, maxWidth: 520, width: '100%' }}>
         {/* 자동 등록 알림을 누르면 거래 상세(S-04)로 */}
         <Pressable
           style={{ flex: 1 }}
@@ -51,30 +57,74 @@ function ToastView() {
 /** 저장된 데이터·로그인 확인 → 로그인 화면 또는 앱 */
 function Gate() {
   const { hydrated, authChecked, user, guest, hasTrips } = useApp();
-  if (!hydrated || !authChecked)
+  const st = useStyle();
+  // 색·모양이 바뀌면 화면 묶음을 새로 그리되, 보던 화면은 그대로 (내비게이션 상태를 넘긴다)
+  const navState = React.useRef<NavigationState | undefined>(undefined);
+  const navMode = React.useRef('');
+  // 안드로이드 뒤로 버튼·브라우저 뒤로 가기 → 앱 안에서 이전 화면으로
+  useEffect(() => installSystemBack(() => (navRef.isReady() ? (navRef as never) : null)), []);
+  // 돌아보기 알림을 누르면 그 여행 돌아보기로
+  useEffect(() => {
+    let off = () => {};
+    let alive = true;
+    onRecapNotification((id) => {
+      const open = (n: number) => (navRef.isReady() ? navRef.navigate('Recap', { id }) : n < 20 && setTimeout(() => open(n + 1), 300));
+      open(0);
+    }).then((f) => (alive ? (off = f) : f()));
+    return () => {
+      alive = false;
+      off();
+    };
+  }, []);
+  if (!hydrated || !authChecked || !st.loaded)
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: C.bg }}>
         <ActivityIndicator />
       </View>
     );
   if (!user && !guest) return <LoginScreen />;
+  // 처음 한 번: 기본 스타일 3개 중 고르기
+  if (!st.picked) return <StylePickScreen />;
+  const base = st.dark ? DarkTheme : DefaultTheme;
+  const theme = { ...base, colors: { ...base.colors, background: C.bg, card: C.card, text: C.ink, border: C.line, primary: C.accent } };
+  const mode = hasTrips ? 'app' : 'welcome';
   return (
     // 첫 여행을 만들면 화면 묶음이 통째로 바뀌므로 내비게이션 상태도 새로 시작한다
-    <NavigationContainer key={hasTrips ? 'app' : 'welcome'} ref={navRef} theme={theme}>
+    <NavigationContainer
+      key={`${mode}-${st.version}`}
+      ref={navRef}
+      theme={theme}
+      initialState={navMode.current === mode ? navState.current : undefined}
+      onStateChange={(s) => {
+        navState.current = s;
+        navMode.current = mode;
+      }}
+    >
       <RootNavigator />
     </NavigationContainer>
   );
 }
 
-const theme = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: C.bg, primary: C.ink } };
+function ThemedStatusBar() {
+  const { dark } = useStyle();
+  return <StatusBar style={dark ? 'light' : 'dark'} />;
+}
 
 export default function App() {
   return (
     <SafeAreaProvider>
       <AppProvider>
-        <Gate />
-        <ToastView />
-        <StatusBar style="dark" />
+        <StyleProvider>
+          <MemoryProvider>
+            <RecapProvider>
+              <CoachProvider>
+                <Gate />
+              </CoachProvider>
+            </RecapProvider>
+          </MemoryProvider>
+          <ToastView />
+          <ThemedStatusBar />
+        </StyleProvider>
       </AppProvider>
     </SafeAreaProvider>
   );

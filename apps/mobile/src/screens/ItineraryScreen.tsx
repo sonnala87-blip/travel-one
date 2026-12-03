@@ -8,6 +8,7 @@ import type { Nav } from '../navigation';
 import { won } from '../format';
 import { Button, Card, Empty, Field, H, Row, Screen, Sub, Toggle, s } from '../ui/kit';
 import { C } from '../ui/theme';
+import { CoachSpot } from '../ui/Coach';
 
 const num = (v: string) => Number(v.replace(/[^\d]/g, '')) || 0;
 const TRANSPORTS = ['도보', '지하철', '버스', '택시', '기차', '항공', '페리', '렌터카'];
@@ -31,8 +32,8 @@ export function itineraryMeta(i: ItineraryItem): string {
 
 function Pick({ label, on, onPress, testID }: { label: string; on: boolean; onPress: () => void; testID?: string }) {
   return (
-    <Pressable testID={testID} onPress={onPress} style={[s.chip, { paddingVertical: 6, paddingHorizontal: 12, backgroundColor: on ? C.ink : '#eef1f5' }]} accessibilityRole="button" accessibilityState={{ selected: on }}>
-      <Text style={[s.chipText, on && { color: '#fff' }]}>{label}</Text>
+    <Pressable testID={testID} onPress={onPress} style={[s.chip, { paddingVertical: 6, paddingHorizontal: 12, backgroundColor: on ? C.btn : C.soft }]} accessibilityRole="button" accessibilityState={{ selected: on }}>
+      <Text style={[s.chipText, on && { color: C.onBtn }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -104,7 +105,7 @@ export function ItineraryScreen() {
   const startDay = Math.min(Math.max(0, l.today), days - 1);
 
   const formCard = form ? (
-    <View style={{ backgroundColor: '#f7f8fa', borderRadius: 10, padding: 12, marginTop: 8, borderWidth: 1, borderColor: C.line }} testID="itin-form">
+    <View style={{ backgroundColor: C.soft2, borderRadius: 10, padding: 12, marginTop: 8, borderWidth: 1, borderColor: C.line }} testID="itin-form">
       <Text style={[s.body, { fontWeight: '800', marginBottom: 8 }]}>{form.editing ? '일정 고치기' : '일정 추가'}</Text>
       <Text style={s.label}>며칠째</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
@@ -164,9 +165,12 @@ export function ItineraryScreen() {
         ) : (
           <Sub>도시를 정하면 날짜마다 어느 도시에 있는지 보여 줘요.</Sub>
         )}
-        <Row style={{ gap: 8, marginTop: 10 }}>
+        <View style={{ marginTop: 10 }}>
+          <Button small title="✈️ 여행 계획하기로 코스 받기" onPress={() => nav.navigate('AutoPlan', { fromTrip: true })} testID="itin-auto" />
+        </View>
+        <Row style={{ gap: 8, marginTop: 8 }}>
           <View style={{ flex: 1 }}>
-            <Button small title="+ 일정 추가" onPress={() => openAdd(startDay, 'top')} testID="itin-add" />
+            <Button small kind="secondary" title="+ 일정 추가" onPress={() => openAdd(startDay, 'top')} testID="itin-add" />
           </View>
           <View style={{ flex: 1 }}>
             <Button small kind="secondary" title={stops.length ? '도시·경유지 고치기' : '도시 정하기'} onPress={() => nav.navigate('TripSetup', { edit: true })} testID="itin-stops" />
@@ -175,6 +179,7 @@ export function ItineraryScreen() {
         {form?.where === 'top' ? formCard : null}
       </Card>
 
+      <CoachSpot id="days">
       <Card>
         <H>날짜·시간 순 일정</H>
         {l.itinerary.length === 0 && form?.where !== 'top' ? <Empty text="아직 일정이 없어요" /> : null}
@@ -185,7 +190,7 @@ export function ItineraryScreen() {
           const dayCost = items.reduce((a, i) => a + (i.isPaid ? 0 : i.estimatedCost), 0);
           return (
             <View key={d} style={{ marginTop: 10 }} testID={`itin-dayblock-${d}`}>
-              <Row style={{ backgroundColor: d === l.today ? '#e8f0ff' : '#f4f5f7', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 5 }}>
+              <Row style={{ backgroundColor: d === l.today ? C.tint : C.bg, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 5 }}>
                 <Text style={[s.sub, { fontWeight: '700', color: C.ink, flex: 1 }]}>
                   {d + 1}일차 · {l.dayIso(d).slice(5).replace('-', '/')}
                   {move ? ` · ${move[0].city} → ${move[1].city}` : city ? ` · ${city}` : ''}
@@ -195,7 +200,7 @@ export function ItineraryScreen() {
               </Row>
               {items.map((i) => (
                 <View key={i.id}>
-                  <Pressable onPress={() => (form?.editing === i.id ? close() : openEdit(i))} style={{ paddingVertical: 8, paddingHorizontal: 4, borderBottomWidth: 1, borderBottomColor: '#eef1f5' }} testID="itin-item" accessibilityRole="button">
+                  <Pressable onPress={() => (form?.editing === i.id ? close() : openEdit(i))} style={{ paddingVertical: 8, paddingHorizontal: 4, borderBottomWidth: 1, borderBottomColor: C.soft }} testID="itin-item" accessibilityRole="button">
                     <Row>
                       <Text style={[s.body, s.num, { width: 52, color: i.time ? C.ink : C.mute }]}>{i.time ?? '—'}</Text>
                       <Text style={[s.body, { flex: 1, fontWeight: '700' }, i.isPaid && { color: C.mute }]}>
@@ -240,6 +245,7 @@ export function ItineraryScreen() {
         })}
         <Sub style={{ marginTop: 10 }}>일정을 누르면 고치거나, 이미 낸 일정·꼭 할 일정으로 표시할 수 있어요.</Sub>
       </Card>
+      </CoachSpot>
     </Screen>
   );
 }

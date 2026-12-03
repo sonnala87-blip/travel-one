@@ -1,0 +1,37 @@
+{
+  "search": [],
+  "fetch": [
+    {
+      "name": "sapporo-snow.mp4",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/f/f4/Snow_in_Sapporo_%2820240222%29.webm",
+      "args": [
+        "-filter_complex",
+        "[0:v]split[a][b];[b]reverse[r];[a][r]concat=n=2:v=1:a=0,scale=960:-2,fps=30,format=yuv420p[v]",
+        "-map",
+        "[v]",
+        "-an",
+        "-c:v",
+        "libx264",
+        "-crf",
+        "27",
+        "-preset",
+        "slow",
+        "-movflags",
+        "+faststart"
+      ]
+    },
+    {
+      "name": "warm-piano.mp3",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/2/26/Heartwarming_%28ISRC_USUAN1100207%29.mp3",
+      "args": [
+        "-vn",
+        "-c:a",
+        "libmp3lame",
+        "-b:a",
+        "96k",
+        "-ac",
+        "2"
+      ]
+    }
+  ]
+}

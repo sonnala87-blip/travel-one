@@ -86,7 +86,7 @@ export function AddExpenseScreen() {
         <Text style={s.label}>영수증 사진 (선택)</Text>
         {photo ? (
           <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
-            <Image source={{ uri: photo }} style={{ width: 72, height: 96, borderRadius: 8, backgroundColor: '#eef1f5' }} resizeMode="cover" testID="receipt-thumb" />
+            <Image source={{ uri: photo }} style={{ width: 72, height: 96, borderRadius: 8, backgroundColor: C.soft }} resizeMode="cover" testID="receipt-thumb" />
             <View style={{ flex: 1, gap: 6 }}>
               <Sub>사진은 이 휴대폰에만 저장돼요. 사진을 보며 금액과 가게 이름을 적어 주세요. 카드 결제 알림과 같은 결제면 하나로 합쳐요.</Sub>
               <Button small kind="ghost" title="사진 빼기" onPress={() => setPhoto(null)} />
@@ -135,8 +135,8 @@ export function AddExpenseScreen() {
         <Text style={[s.label, { marginTop: 14 }]}>카테고리 {cat ? '' : `(추천: ${suggested})`}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
           {DEFAULT_CATEGORIES.map((c) => (
-            <Pressable key={c} onPress={() => setCat(c)} style={[s.chip, { paddingVertical: 6, paddingHorizontal: 12, backgroundColor: category === c ? C.ink : '#eef1f5' }]} accessibilityRole="button">
-              <Text style={[s.chipText, category === c && { color: '#fff' }]}>{c}</Text>
+            <Pressable key={c} onPress={() => setCat(c)} style={[s.chip, { paddingVertical: 6, paddingHorizontal: 12, backgroundColor: category === c ? C.btn : C.soft }]} accessibilityRole="button">
+              <Text style={[s.chipText, category === c && { color: C.onBtn }]}>{c}</Text>
             </Pressable>
           ))}
         </View>

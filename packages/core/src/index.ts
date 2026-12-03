@@ -25,3 +25,5 @@ export * from './tripHistory.js';
 export * from './tripRecap.js';
 export * from './transit.js';
 export * from './serpapi.js';
+export * from './planTiers.js';
+export * from './weather.js';

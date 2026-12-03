@@ -5,8 +5,8 @@
  *
  * 서버에 실제 검색 키(SerpApi)가 있으면 실제 항공·호텔·장소를, 없으면 예시 데이터(mockTravelProviders)를 쓴다 (liveProviders).
  */
-import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, Text, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import {
   DESTINATIONS,
@@ -33,11 +33,21 @@ import {
   type StopEdit,
   stopAlternatives,
   editCourseStop,
-  cityInfoFor, describePlanPrefs } from '@travel-one/core';
+  cityInfoFor, describePlanPrefs,
+  classifyCourses,
+  classifyFlights,
+  classifyHotels,
+  courseSortValue,
+  filterSort,
+  flightSortValue,
+  hotelSortValue,
+} from '@travel-one/core';
 import { useApp } from '../store';
 import { liveTravelProviders, type DataSource } from '../liveProviders';
 import { won } from '../format';
-import { Banner, Button, Card, Chip, Field, H, Row, Screen, Sub, s } from '../ui/kit';
+import { Banner, Button, Card, Chip, Field, H, Row, Screen, Sub, s, useScreenScroll } from '../ui/kit';
+import { TierBar, TierTag, TIER_START, sortWord, type SortLabels, type TierState } from '../ui/TierBar';
+import { MapTag, PinMap, type Pin } from '../ui/PinMap';
 import { ChoiceChip } from '../ui/StopsEditor';
 import { PlaceDetail, type PlaceDetailTarget } from '../ui/PlaceDetail';
 import { TransitSheet, type TransitRequest } from '../ui/TransitSheet';
@@ -58,6 +68,18 @@ const MODE_ICON: Record<Travel['mode'], string> = { 도보: '🚶', 대중교통
 const MEAL: Record<NonNullable<CourseStop['meal']>, string> = { lunch: '점심', dinner: '저녁', snack: '간식' };
 
 type Step = 'input' | 'flights' | 'hotels' | 'courses';
+
+const FLIGHT_SORT: SortLabels = { rec: '추천순', price: '가격', time: '출발 시각', extra: '비행시간' };
+const HOTEL_SORT: SortLabels = { rec: '추천순', price: '1박 요금', time: '중심까지 거리', extra: '평점' };
+const COURSE_SORT: SortLabels = { rec: '추천순', price: '현지 경비', time: '이동 거리', extra: '장소 수' };
+
+/** 지도에서 누른 코스 장소 (n은 같은 곳을 다시 눌러도 스크롤하게). */
+interface StopFocus {
+  course: string;
+  day: number;
+  index: number;
+  n: number;
+}
 
 export function AutoPlanScreen() {
   const route = useRoute<RouteProp<RootStack, 'AutoPlan'>>();
@@ -94,6 +116,23 @@ export function AutoPlanScreen() {
   /** 코스 고치기에 쓰는 이 도시 장소·정보. */
   const [cityPlaces, setCityPlaces] = useState<Place[]>([]);
   const [cityInfo, setCityInfo] = useState<CityInfo | null>(null);
+  /** 목록 위 카테고리 칸(저가형·균형형·고급형)과 정렬. */
+  const [flightView, setFlightView] = useState<TierState>(TIER_START);
+  const [hotelView, setHotelView] = useState<TierState>(TIER_START);
+  const [courseView, setCourseView] = useState<TierState>(TIER_START);
+  const flightTiers = useMemo(() => classifyFlights(flights), [flights]);
+  const hotelTiers = useMemo(() => classifyHotels(hotels), [hotels]);
+  const courseTiers = useMemo(() => classifyCourses(courses), [courses]);
+  const shownFlights = filterSort(flightTiers, flightView.tier, flightView.key, flightView.dir, flightSortValue);
+  const shownHotels = filterSort(hotelTiers, hotelView.tier, hotelView.key, hotelView.dir, hotelSortValue);
+  const shownCourses = filterSort(courseTiers, courseView.tier, courseView.key, courseView.dir, courseSortValue);
+  /** 호텔 지도에서 고른 핀 (목록 번호 - 1). */
+  const [hotelPin, setHotelPin] = useState<number | null>(null);
+  const hotelRefs = useRef(new Map<string, View | null>());
+  /** 코스 지도: 보는 날, 누른 장소. */
+  const [mapDay, setMapDay] = useState(0);
+  const [stopFocus, setStopFocus] = useState<StopFocus | null>(null);
+  const [hotelJump, setHotelJump] = useState<{ id: string; n: number } | null>(null);
 
   useEffect(() => {
     nav.setOptions({ title: { input: '여행 계획하기', flights: '1. 항공편 고르기', hotels: '2. 호텔 고르기', courses: '3. 코스 고르기' }[step] });
@@ -132,6 +171,7 @@ export function AutoPlanScreen() {
       const list = await searchFlights(draft, providers);
       setReq(draft);
       setFlights(list);
+      setFlightView(TIER_START);
       setStep('flights');
     });
 
@@ -140,6 +180,8 @@ export function AutoPlanScreen() {
       if (!req) return;
       setFlight(f);
       setHotels(await searchHotels(req, f, providers));
+      setHotelView(TIER_START);
+      setHotelPin(null);
       setStep('hotels');
     });
 
@@ -152,6 +194,9 @@ export function AutoPlanScreen() {
       setCityInfo(info);
       setCourses(list);
       setOpenCourse(list[0]?.id ?? null);
+      setCourseView(TIER_START);
+      setStopFocus(null);
+      setMapDay(list[0]?.days.find((d) => d.stops.length)?.day ?? 0);
       setStep('courses');
     });
 
@@ -310,10 +355,13 @@ export function AutoPlanScreen() {
       {step === 'flights' && req ? (
         <>
           <SourceBadge source={sources.flights} live="실제 항공권 · Google 항공권 검색 결과 (가격은 예약 때 바뀔 수 있어요)" />
-          <Sub>왕복 항공편 {flights.length}개 · 추천순 (가격과 현지에서 보낼 수 있는 시간을 함께 봤어요)</Sub>
-          {flights.map((f, fi) => (
+          <Sub>왕복 항공편 {flights.length}개 · {sortWord(flightView, FLIGHT_SORT)} (가격과 현지에서 보낼 수 있는 시간을 함께 봤어요)</Sub>
+          <CoachSpot id="tiers"><TierBar list={flightTiers} state={flightView} onChange={setFlightView} labels={FLIGHT_SORT} testID="flight-tiers" /></CoachSpot>
+          {!shownFlights.length ? <Sub>이 칸에 맞는 항공편이 없어요.</Sub> : null}
+          {shownFlights.map(({ item: f, ...t }, fi) => (
             <Spot key={f.id} on={fi === 0}>
             <Card onPress={() => pickFlight(f)} testID={`flight-${f.id}`}>
+              <TierTag t={t} />
               <Row>
                 <Text style={[s.body, { fontWeight: '800', flex: 1 }]}>{f.airline}</Text>
                 {f.tags.map((t) => (
@@ -339,16 +387,46 @@ export function AutoPlanScreen() {
 
       {step === 'hotels' && req && flight ? (
         <>
+          {hotels.length ? (
+            <CoachSpot id="map">
+            <PinMap
+              testID="hotel-map"
+              pins={[
+                ...shownHotels.map(({ item: h }, i): Pin => ({ lat: h.lat, lng: h.lng, label: String(i + 1), name: h.name })),
+                ...(cityInfo0(req) ? [{ ...cityInfo0(req)!, label: '★', kind: 'center' as const, name: '시내 중심' }] : []),
+              ]}
+              selected={hotelPin}
+              onPress={(i) => {
+                setHotelPin(i);
+                setHotelJump((j) => ({ id: shownHotels[i]?.item.id ?? '', n: (j?.n ?? 0) + 1 }));
+              }}
+              badge={
+                <>
+                  <MapTag text={`🏨 ${req.city} 호텔 ${shownHotels.length}곳`} />
+                  {sources.hotels === 'sample' ? <MapTag tone="review" text="예시 데이터 (실제 가격 아님)" /> : sources.hotels === 'live' ? <MapTag tone="ok" text="✅ 실제 호텔 검색" /> : null}
+                </>
+              }
+            />
+            </CoachSpot>
+          ) : null}
+          <ScrollJump target={hotelJump ? hotelRefs.current.get(hotelJump.id) : null} n={hotelJump?.n ?? 0} />
           <Sub>
-            {md(hotels[0]?.checkIn ?? req.startDate)} 체크인 ~ {md(hotels[0]?.checkOut ?? req.endDate)} 체크아웃 · {hotels[0]?.nights ?? 0}박 · 객실 {Math.ceil(req.travelers / 2)}개. 항공권을 빼고 남은 예산 {won(req.budget - flight.totalPrice)}의 절반 안이면 &apos;예산 안&apos;이에요.
+            {md(hotels[0]?.checkIn ?? req.startDate)}~{md(hotels[0]?.checkOut ?? req.endDate)} · {hotels[0]?.nights ?? 0}박 · 객실 {Math.ceil(req.travelers / 2)}개 · {sortWord(hotelView, HOTEL_SORT)}. 지도 번호를 누르면 그 호텔로 가요. 남은 예산 {won(req.budget - flight.totalPrice)}의 절반 안이면 &apos;예산 안&apos;.
           </Sub>
-          <SourceBadge source={sources.hotels} live="실제 호텔 · Google 호텔 검색 결과 (1박 최저가 기준)" />
-          {hotels.length === 0 ? <Banner text="이 항공편은 현지에서 묵는 밤이 없어요. 다른 항공편을 골라 주세요." /> : null}
-          {hotels.map((h, hi) => (
+          {hotels.length === 0 ? <Banner text="이 항공편은 현지에서 묵는 밤이 없어요. 다른 항공편을 골라 주세요." /> : <CoachSpot id="tiers"><TierBar list={hotelTiers} state={hotelView} onChange={(v) => (setHotelView(v), setHotelPin(null))} labels={HOTEL_SORT} testID="hotel-tiers" /></CoachSpot>}
+          {hotels.length && !shownHotels.length ? <Sub>이 칸에 맞는 호텔이 없어요.</Sub> : null}
+          {shownHotels.map(({ item: h, ...t }, hi) => (
             <Spot key={h.id} on={hi === 0}>
-            <Card onPress={() => pickHotel(h)} testID={`hotel-${h.id}`}>
+            <View ref={(r) => void hotelRefs.current.set(h.id, r)} collapsable={false}>
+            <Card onPress={() => pickHotel(h)} testID={`hotel-${h.id}`} style={hotelPin === hi ? { borderWidth: 2, borderColor: C.accent } : undefined}>
+              <TierTag t={t} />
               <Row style={{ alignItems: 'flex-start', gap: 10 }}>
-                <Text style={{ fontSize: 28 }}>{h.emoji}</Text>
+                <View style={{ alignItems: 'center', gap: 4 }}>
+                  <View style={{ width: 26, height: 26, borderRadius: 13, borderWidth: 2.5, borderColor: C.accent, backgroundColor: hotelPin === hi ? C.accent : C.card, alignItems: 'center', justifyContent: 'center' }} testID={`hotel-num-${hi + 1}`}>
+                    <Text style={{ fontWeight: '900', fontSize: 12, color: hotelPin === hi ? C.onBtn : C.accent }}>{hi + 1}</Text>
+                  </View>
+                  <Text style={{ fontSize: 24 }}>{h.emoji}</Text>
+                </View>
                 <View style={{ flex: 1 }}>
                   <Text style={[s.body, { fontWeight: '800' }]}>{h.name}</Text>
                   <Sub>
@@ -372,6 +450,7 @@ export function AutoPlanScreen() {
                 <Text style={[s.body, s.num]}>{won(h.totalPrice)}</Text>
               </Row>
             </Card>
+            </View>
             </Spot>
           ))}
         </>
@@ -379,15 +458,31 @@ export function AutoPlanScreen() {
 
       {step === 'courses' && req && flight && hotel ? (
         <>
-          <SourceBadge source={sources.places} live="실제 관광지·맛집·카페 · Google 지도 검색 결과 (평점·주소·영업시간)" />
-          <Sub>{hotel.name}에서 출발해 가까운 곳끼리 묶고 이동이 가장 짧은 순서로 짰어요. 마음에 드는 코스를 골라 주세요.</Sub>
-          {courses.map((c, ci) => (
+          <CoachSpot id="map">
+          <CourseMap
+            course={shownCourses.find((x) => x.item.id === openCourse)?.item ?? shownCourses[0]?.item ?? courses[0]}
+            hotel={hotel}
+            day={mapDay}
+            onDay={setMapDay}
+            focus={stopFocus}
+            source={sources.places}
+            onStop={(course, day, index) => {
+              setOpenCourse(course);
+              setStopFocus((f) => ({ course, day, index, n: (f?.n ?? 0) + 1 }));
+            }}
+          />
+          </CoachSpot>
+          <Sub>{hotel.name}에서 출발해 가까운 곳끼리 묶고 이동이 가장 짧은 순서로 짰어요 · {sortWord(courseView, COURSE_SORT)}. 지도 번호를 누르면 그 일정으로 가요.</Sub>
+          <CoachSpot id="tiers"><TierBar list={courseTiers} state={courseView} onChange={setCourseView} labels={COURSE_SORT} testID="course-tiers" /></CoachSpot>
+          {!shownCourses.length ? <Sub>이 칸에 맞는 코스가 없어요.</Sub> : null}
+          {shownCourses.map(({ item: c, ...t }, ci) => (
             <Spot key={c.id} on={ci === 0}>
-            <CourseCard first={ci === 0} c={c} req={req} flight={flight} hotel={hotel} open={openCourse === c.id} onToggle={() => setOpenCourse(openCourse === c.id ? null : c.id)} onChoose={() => chooseCourse(c)} fromTrip={fromTrip} places={cityPlaces} onEdit={(day, i, e) => cityInfo && setCourses((cs) => cs.map((x) => (x.id === c.id ? editCourseStop(x, day, i, e, { hotel, info: cityInfo, travelers: req.travelers }) : x)))} />
+            <CourseCard tier={t} focus={stopFocus?.course === c.id ? stopFocus : null} first={ci === 0} c={c} req={req} flight={flight} hotel={hotel} open={openCourse === c.id} onToggle={() => setOpenCourse(openCourse === c.id ? null : c.id)} onChoose={() => chooseCourse(c)} fromTrip={fromTrip} places={cityPlaces} onEdit={(day, i, e) => cityInfo && setCourses((cs) => cs.map((x) => (x.id === c.id ? editCourseStop(x, day, i, e, { hotel, info: cityInfo, travelers: req.travelers }) : x)))} />
             </Spot>
           ))}
         </>
       ) : null}
+      <TopOnStep step={step} />
     </Screen>
   );
 }
@@ -431,9 +526,18 @@ function Leg({ label, leg }: { label: string; leg: FlightOffer['outbound'] }) {
   );
 }
 
-function CourseCard({ c, req, flight, hotel, open, onToggle, onChoose, fromTrip, first, places, onEdit }: { places: Place[]; onEdit: (day: number, index: number, e: StopEdit) => void; first?: boolean; c: Course; req: PlanRequest; flight: FlightOffer; hotel: HotelOffer; open: boolean; onToggle: () => void; onChoose: () => void; fromTrip: boolean }) {
+function CourseCard({ c, req, flight, hotel, open, onToggle, onChoose, fromTrip, first, places, onEdit, tier, focus }: { tier: Parameters<typeof TierTag>[0]['t']; focus: StopFocus | null; places: Place[]; onEdit: (day: number, index: number, e: StopEdit) => void; first?: boolean; c: Course; req: PlanRequest; flight: FlightOffer; hotel: HotelOffer; open: boolean; onToggle: () => void; onChoose: () => void; fromTrip: boolean }) {
   const b = planBudget(req, flight, hotel, c);
   const [tab, setTab] = useState<'days' | 'food' | 'info'>('days');
+  const slotRefs = useRef(new Map<string, View | null>());
+  const scroller = useScreenScroll();
+  // 지도에서 장소를 누르면: 날짜별 코스를 펴고 그 일정으로 스크롤
+  useEffect(() => {
+    if (!focus) return;
+    setTab('days');
+    const t = setTimeout(() => scroller?.scrollIntoView(slotRefs.current.get(`${focus.day}-${focus.index}`), 80), 120);
+    return () => clearTimeout(t);
+  }, [focus?.n]); // eslint-disable-line react-hooks/exhaustive-deps
   const [detail, setDetail] = useState<PlaceDetailTarget | null>(null);
   const [openTip, setOpenTip] = useState<string | null>(null);
   const [edit, setEdit] = useState<EditTarget | null>(null);
@@ -465,6 +569,7 @@ function CourseCard({ c, req, flight, hotel, open, onToggle, onChoose, fromTrip,
       <TransitSheet req={transit} onClose={() => setTransit(null)} />
       <EditStopSheet target={edit} onClose={() => setEdit(null)} onApply={(e) => edit && onEdit(edit.day, edit.index, e)} />
       <Pressable onPress={onToggle} accessibilityRole="button">
+        <TierTag t={tier} />
         <Row>
           <Text style={[s.body, { fontWeight: '800', fontSize: 17, flex: 1 }]}>
             {c.emoji} {c.title}
@@ -526,7 +631,7 @@ function CourseCard({ c, req, flight, hotel, open, onToggle, onChoose, fromTrip,
                           </Pressable>
                         ) : null}
                         {/* 시간대마다 한 칸씩 카드로 */}
-                        <View style={{ flexDirection: 'row', gap: 10, marginTop: 6, padding: 10, borderRadius: 12, borderWidth: 1, borderColor: C.line, backgroundColor: C.soft2 }} testID={`slot-${c.theme}-${d.day}-${i}`}>
+                        <View ref={(r) => void slotRefs.current.set(`${d.day}-${i}`, r)} collapsable={false} style={{ flexDirection: 'row', gap: 10, marginTop: 6, padding: 10, borderRadius: 12, borderWidth: focus?.day === d.day && focus.index === i ? 2 : 1, borderColor: focus?.day === d.day && focus.index === i ? C.accent : C.line, backgroundColor: C.soft2 }} testID={`slot-${c.theme}-${d.day}-${i}`}>
                           <View style={{ width: 52, alignItems: 'center', gap: 6 }}>
                             <Text style={[s.body, s.num, { fontWeight: '800', color: C.ink }]}>{st.start}</Text>
                             <Spot on={!!first && d.stops.length > 0 && i === 0 && d === c.days.find((x) => x.stops.length)} id="edit">
@@ -635,4 +740,69 @@ const toMin = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slic
 function SourceBadge({ source, live }: { source?: DataSource; live: string }) {
   if (!source) return null;
   return source === 'live' ? <Banner tone="ok" text={`✅ ${live}`} /> : <Banner tone="review" text="예시 데이터예요 (실제 가격·일정 아님). 서버에 실제 검색 키를 넣으면 바뀌어요." />;
+}
+
+/** 호텔 지도의 시내 중심 (예시 데이터에 있는 도시만). */
+function cityInfo0(req: PlanRequest): { lat: number; lng: number } | null {
+  const info = cityInfoFor(req.country, req.city);
+  return info.airport === 'XXX' ? null : info.center;
+}
+
+/**
+ * 코스 지도: 고른(펼친) 코스의 하루 경로. 호텔(H) → 1 → 2 … → 호텔. 장소를 누르면 그 일정으로 스크롤.
+ * 코스를 고치면 courses가 바뀌니 경로도 바로 다시 그린다.
+ */
+function CourseMap({ course, hotel, day, onDay, focus, onStop, source }: { course?: Course; hotel: HotelOffer; day: number; onDay: (d: number) => void; focus: StopFocus | null; onStop: (course: string, day: number, index: number) => void; source?: DataSource }) {
+  if (!course) return null;
+  const withStops = course.days.filter((d) => d.stops.length);
+  const d = withStops.find((x) => x.day === day) ?? withStops[0];
+  const pins: Pin[] = [{ lat: hotel.lat, lng: hotel.lng, label: 'H', kind: 'hotel', name: hotel.name }, ...(d?.stops ?? []).map((st, i): Pin => ({ lat: st.lat, lng: st.lng, label: String(i + 1), name: st.name }))];
+  const sel = focus && d && focus.course === course.id && focus.day === d.day ? focus.index + 1 : null;
+  const minutes = d ? d.stops.reduce((a, st) => a + (st.travel?.minutes ?? 0), 0) + (d.backToHotel?.minutes ?? 0) : 0;
+  return (
+    <View testID="course-map">
+      <PinMap
+        testID="course-map"
+        pins={pins}
+        line={d?.backToHotel ? 'loop' : true}
+        selected={sel}
+        onPress={(i) => d && i > 0 && onStop(course.id, d.day, i - 1)}
+        badge={
+          <>
+            <MapTag text={`${course.emoji} ${course.title}`} />
+            {d ? <MapTag text={`${d.day + 1}일차 · ${d.stops.length}곳 · ${d.distanceKm}km · 이동 ${minutes}분`} /> : null}
+            {source === 'sample' ? <MapTag tone="review" text="예시 데이터" /> : null}
+          </>
+        }
+      />
+      {withStops.length > 1 ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingBottom: 8 }}>
+          {withStops.map((x) => (
+            <ChoiceChip key={x.day} label={`${x.day + 1}일차 ${x.title}`} on={x.day === d?.day} onPress={() => onDay(x.day)} testID={`course-map-day-${x.day}`} />
+          ))}
+        </ScrollView>
+      ) : null}
+      {!withStops.length ? <Sub>이 코스는 다닐 곳이 없어요.</Sub> : null}
+    </View>
+  );
+}
+
+/** 화면 안에서 n이 바뀔 때마다 target으로 스크롤 (화면 스크롤은 Screen 안쪽에서만 다룰 수 있다). */
+function ScrollJump({ target, n }: { target?: View | null; n: number }) {
+  const scroller = useScreenScroll();
+  useEffect(() => {
+    if (!n || !target) return;
+    const t = setTimeout(() => scroller?.scrollIntoView(target, 80), 60);
+    return () => clearTimeout(t);
+  }, [n]); // eslint-disable-line react-hooks/exhaustive-deps
+  return null;
+}
+
+/** 단계가 바뀌면 화면 맨 위로 (이전 단계에서 내려 둔 자리에 머물지 않게). */
+function TopOnStep({ step }: { step: Step }) {
+  const scroller = useScreenScroll();
+  useEffect(() => {
+    scroller?.toTop();
+  }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
+  return null;
 }

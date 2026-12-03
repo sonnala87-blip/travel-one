@@ -11,6 +11,7 @@ import { ALL_WIDGETS, BUILTIN, MODE_LABEL, OPTION_LABEL, WIDGETS, type ModeSetti
 import { ACCENTS, C, type AccentId } from '../ui/theme';
 import { Button, Card, H, Row, Screen, Sub, Toggle, s } from '../ui/kit';
 import { CoachSpot } from '../ui/Coach';
+import { DragList } from '../ui/DragList';
 
 /** 기본 스타일 작은 그림 (색·위쪽 모양). */
 function Thumb({ p, dark, w = 96 }: { p: StylePreset; dark: boolean; w?: number }) {
@@ -59,7 +60,7 @@ export function StylePickScreen() {
   return (
     <ScrollView style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ padding: 20, paddingTop: insets.top + 28, paddingBottom: insets.bottom + 28, gap: 14 }}>
       <Text style={[s.big, { fontSize: 26 }]}>어떤 화면이 편하세요?</Text>
-      <Sub>보기 편한 스타일을 골라 주세요. 나중에 더보기 → 화면 스타일에서 언제든 바꾸거나, 색·카드·탭을 골라 나만의 프리셋을 만들 수 있어요.</Sub>
+      <Sub>보기 편한 스타일을 골라 주세요. 나중에 오른쪽 위 내 메뉴 → 화면 스타일에서 언제든 바꾸거나, 색·카드·탭을 골라 나만의 프리셋을 만들 수 있어요.</Sub>
       {BUILTIN.map((p) => (
         <Pressable key={p.id} onPress={() => setSel(p.id)} accessibilityRole="radio" accessibilityState={{ selected: sel === p.id }} testID={`pick-${p.id}`} style={[s.card, { flexDirection: 'row', gap: 14, alignItems: 'center', borderWidth: 2, borderColor: sel === p.id ? C.accent : C.line }]}>
           <Thumb p={p} dark={st.dark} w={104} />
@@ -255,7 +256,7 @@ export function StyleScreen() {
 
         <Text style={[s.label, { marginTop: 14 }]}>'지금 여행' 화면 카드 (켜고 끄기 · 순서)</Text>
         <Sub>'지금 여행' 화면을 길게 눌러도 바로 고칠 수 있어요.</Sub>
-        <WidgetEditor widgets={on} onToggle={toggleWidget} onMove={move} />
+        <WidgetEditor widgets={on} onToggle={toggleWidget} onMove={move} onReorder={(widgets) => set({ widgets })} />
 
         {!p.builtin ? (
           <View style={{ marginTop: 12 }}>
@@ -268,32 +269,38 @@ export function StyleScreen() {
   );
 }
 
-/** 카드 켜고 끄기 + 위·아래로 순서 바꾸기 (화면 스타일과 '지금 여행' 편집 모드에서 같이 쓴다). */
-export function WidgetEditor({ widgets, onToggle, onMove }: { widgets: WidgetId[]; onToggle: (w: WidgetId) => void; onMove: (w: WidgetId, d: -1 | 1) => void }) {
+/** 카드 켜고 끄기 + 끌어서(≡) 또는 ▲▼로 순서 바꾸기 (화면 스타일과 '지금 여행' 편집 모드에서 같이 쓴다). */
+export function WidgetEditor({ widgets, onToggle, onMove, onReorder }: { widgets: WidgetId[]; onToggle: (w: WidgetId) => void; onMove: (w: WidgetId, d: -1 | 1) => void; onReorder: (next: WidgetId[]) => void }) {
   const off = ALL_WIDGETS.filter((w) => !widgets.includes(w));
+  const row = (w: WidgetId, handle: React.ReactNode | null) => {
+    const i = widgets.indexOf(w);
+    const shown = i >= 0;
+    return (
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: C.line, opacity: shown ? 1 : 0.55 }} testID={`widget-row-${w}`}>
+        {handle ?? <View style={{ width: 34 }} />}
+        <View style={{ flex: 1 }}>
+          <Text style={[s.body, { fontWeight: '700' }]}>{WIDGETS[w].name}</Text>
+          <Sub>{WIDGETS[w].text}</Sub>
+        </View>
+        {shown ? (
+          <>
+            <Arrow label="▲" disabled={i === 0} onPress={() => onMove(w, -1)} testID={`widget-up-${w}`} />
+            <Arrow label="▼" disabled={i === widgets.length - 1} onPress={() => onMove(w, 1)} testID={`widget-down-${w}`} />
+          </>
+        ) : null}
+        <Pressable onPress={() => onToggle(w)} accessibilityRole="switch" accessibilityState={{ checked: shown }} testID={`widget-toggle-${w}`} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, backgroundColor: shown ? C.btn : C.soft }}>
+          <Text style={{ color: shown ? C.onBtn : C.ink, fontWeight: '700', fontSize: 13 }}>{shown ? '켜짐' : '꺼짐'}</Text>
+        </Pressable>
+      </View>
+    );
+  };
   return (
     <View style={{ marginTop: 6 }}>
-      {[...widgets, ...off].map((w) => {
-        const i = widgets.indexOf(w);
-        const shown = i >= 0;
-        return (
-          <View key={w} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: C.line, opacity: shown ? 1 : 0.55 }} testID={`widget-row-${w}`}>
-            <View style={{ flex: 1 }}>
-              <Text style={[s.body, { fontWeight: '700' }]}>{WIDGETS[w].name}</Text>
-              <Sub>{WIDGETS[w].text}</Sub>
-            </View>
-            {shown ? (
-              <>
-                <Arrow label="▲" disabled={i === 0} onPress={() => onMove(w, -1)} testID={`widget-up-${w}`} />
-                <Arrow label="▼" disabled={i === widgets.length - 1} onPress={() => onMove(w, 1)} testID={`widget-down-${w}`} />
-              </>
-            ) : null}
-            <Pressable onPress={() => onToggle(w)} accessibilityRole="switch" accessibilityState={{ checked: shown }} testID={`widget-toggle-${w}`} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, backgroundColor: shown ? C.btn : C.soft }}>
-              <Text style={{ color: shown ? C.onBtn : C.ink, fontWeight: '700', fontSize: 13 }}>{shown ? '켜짐' : '꺼짐'}</Text>
-            </Pressable>
-          </View>
-        );
-      })}
+      <Sub>≡ 를 누른 채 위아래로 끌면 순서가 바뀌어요.</Sub>
+      <DragList keys={widgets} onReorder={onReorder} renderRow={(w, handle) => row(w, handle)} testID="widget-drag" />
+      {off.map((w) => (
+        <View key={w}>{row(w, null)}</View>
+      ))}
     </View>
   );
 }

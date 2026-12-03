@@ -16,16 +16,44 @@ export function Screen({ children, scroll = true }: { children: React.ReactNode;
     coach.scroller(key, { scrollBy: (dy) => ref.current?.scrollTo({ y: Math.max(0, offset.current + dy), animated: false }) });
     return () => coach.scroller(key, null);
   }, [coach, route?.key, scroll]);
+  const [locked, setLocked] = React.useState(false);
+  const api = React.useMemo<ScreenScroll>(
+    () => ({
+      scrollIntoView: (target, margin = 12) => {
+        const sv = ref.current as unknown as View | null;
+        if (!sv || !target) return;
+        try {
+          sv.measureInWindow((_x, top) => target.measureInWindow((_tx, ty) => ref.current?.scrollTo({ y: Math.max(0, offset.current + ty - top - margin), animated: true })));
+        } catch {
+          /* 잴 수 없으면 그대로 */
+        }
+      },
+      setLocked,
+      toTop: () => ref.current?.scrollTo({ y: 0, animated: false }),
+    }),
+    [],
+  );
   if (!scroll) return <View style={s.screen}>{children}</View>;
   // 사용법이 '이 화면'을 가리킬 때 쓰는 첫 덩어리
   const [first, ...rest] = React.Children.toArray(children);
   return (
-    <ScrollView ref={ref} style={s.screen} contentContainerStyle={s.screenPad} keyboardShouldPersistTaps="handled" scrollEventThrottle={32} onScroll={(e) => (offset.current = e.nativeEvent.contentOffset.y)}>
-      {first ? <CoachSpot id="content">{first}</CoachSpot> : null}
-      {rest}
-    </ScrollView>
+    <ScreenScrollCtx.Provider value={api}>
+      <ScrollView ref={ref} style={s.screen} contentContainerStyle={s.screenPad} scrollEnabled={!locked} keyboardShouldPersistTaps="handled" scrollEventThrottle={32} onScroll={(e) => (offset.current = e.nativeEvent.contentOffset.y)}>
+        {first ? <CoachSpot id="content">{first}</CoachSpot> : null}
+        {rest}
+      </ScrollView>
+    </ScreenScrollCtx.Provider>
   );
 }
+
+/** 화면 스크롤 다루기: 어떤 View를 화면 위쪽으로 스크롤해 보이게, 끌어서 옮기는 동안 스크롤 막기. */
+export interface ScreenScroll {
+  scrollIntoView: (target: View | null | undefined, margin?: number) => void;
+  setLocked: (on: boolean) => void;
+  toTop: () => void;
+}
+const ScreenScrollCtx = React.createContext<ScreenScroll | null>(null);
+export const useScreenScroll = () => React.useContext(ScreenScrollCtx);
 
 export function Card({ children, style, onPress, testID }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void; testID?: string }) {
   if (onPress)

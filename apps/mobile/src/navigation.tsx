@@ -35,6 +35,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useStyle } from './style/StyleProvider';
 import { StyleScreen } from './screens/StyleScreen';
+import { MenuButton } from './ui/MenuButton';
 import { RecapScreen } from './screens/RecapScreen';
 import { C } from './ui/theme';
 
@@ -73,6 +74,8 @@ export type RootStack = {
   Style: undefined;
   /** 여행 돌아보기 (다녀온 여행 체크리스트·후기). */
   Recap: { id: string };
+  /** 더보기 (탭에서 빼고 화면 오른쪽 위 내 메뉴 버튼으로 연다). */
+  More: undefined;
 };
 
 export type Nav = NativeStackNavigationProp<RootStack>;
@@ -114,15 +117,17 @@ export function BackPill({ onPress, scope }: { onPress: () => void; scope?: stri
   );
 }
 
-const withHelp = (scope: string, right?: React.ReactNode) =>
+const withHelp = (scope: string, right?: React.ReactNode, menu?: boolean) =>
   function HeaderRight() {
     return (
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         {right}
         <HelpButton scope={scope} />
+        {menu ? <MenuButton scope={scope} /> : null}
       </View>
     );
   };
+
 
 /** 화면마다 사용법을 붙인다 (처음 들어가면 한 번, 그 뒤로는 ? 버튼). */
 const coachLayout = ({ children, route, navigation }: { children: React.ReactElement; route: { name: string; key: string }; navigation: unknown }) => (
@@ -157,7 +162,7 @@ function Tabs() {
         headerTitleAlign: 'center',
         // 홈이 아닌 탭에는 뒤로 버튼 (이전에 보던 탭 → 홈)
         headerLeft: () => <BackPill scope={route.key} onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Home'))} />,
-        headerRight: withHelp(route.key),
+        headerRight: withHelp(route.key, undefined, true),
       })}
     >
       <Tab.Screen name="Home" component={LandingScreen} options={{ title: '홈', tabBarLabel: '홈', tabBarIcon: icon('home'), headerShown: false }} />
@@ -169,7 +174,7 @@ function Tabs() {
           title: '예산',
           tabBarLabel: '예산',
           tabBarIcon: icon('wallet'),
-          headerRight: withHelp(route.key, <HeaderLink label="+ 결제" onPress={() => navigation.navigate('Add')} testID="header-add" />),
+          headerRight: withHelp(route.key, <HeaderLink label="+ 결제" onPress={() => navigation.navigate('Add')} testID="header-add" />, true),
         })}
       />
       <Tab.Screen
@@ -180,11 +185,10 @@ function Tabs() {
           tabBarLabel: '내역',
           tabBarIcon: icon('receipt'),
           tabBarBadge: review || undefined,
-          headerRight: withHelp(route.key, <HeaderLink label="+ 추가" onPress={() => navigation.navigate('Add')} testID="header-add-tx" />),
+          headerRight: withHelp(route.key, <HeaderLink label="+ 추가" onPress={() => navigation.navigate('Add')} testID="header-add-tx" />, true),
         })}
       />
       <Tab.Screen name="Settlement" component={SettlementScreen} options={{ title: '동행·정산', tabBarLabel: '정산', tabBarIcon: icon('people') }} />
-      <Tab.Screen name="More" component={MoreScreen} options={{ title: '더보기', tabBarLabel: '더보기', tabBarIcon: icon('ellipsis-horizontal-circle') }} />
     </Tab.Navigator>
   );
 }
@@ -243,6 +247,7 @@ export function RootNavigator() {
       <Stack.Screen name="BookingInbox" component={BookingInboxScreen} options={{ title: '예약 메일 전달' }} />
       <Stack.Screen name="Style" component={StyleScreen} options={{ title: '화면 스타일' }} />
       <Stack.Screen name="Recap" component={RecapScreen} options={{ title: '여행 돌아보기' }} />
+      <Stack.Screen name="More" component={MoreScreen} options={{ title: '내 메뉴' }} />
     </Stack.Navigator>
   );
 }

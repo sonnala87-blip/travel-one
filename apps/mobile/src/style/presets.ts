@@ -42,7 +42,7 @@ export const WIDGETS: Record<WidgetId, { name: string; text: string; half?: bool
   photos: { name: '남은 코스 사진', text: '아직 안 간 곳을 사진으로' },
   todaySpent: { name: '오늘 쓴 돈', text: '오늘 남은 돈 또는 쓴 돈', half: true },
   quick: { name: '빠른 버튼', text: '결제 추가·일정·예산·정산 바로 가기' },
-  weather: { name: '날씨', text: '여행지 이맘때 날씨', half: true },
+  weather: { name: '날씨', text: '여행지 실시간 날씨·여행 날짜 예보', half: true },
   recent: { name: '최근 결제', text: '최근 결제 3건' },
   settle: { name: '정산', text: '동행자와 주고받을 돈', half: true },
   review: { name: '확인할 결제', text: '확인이 필요한 결제' },

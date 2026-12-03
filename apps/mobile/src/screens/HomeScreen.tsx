@@ -6,7 +6,8 @@
 import React, { useMemo, useState } from 'react';
 import { Image, Pressable, ScrollView, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { cityInfoFor, recommend, stopForDay, tripPhase, type Recommendation } from '@travel-one/core';
+import { cityInfoFor, forecastReaches, recommend, stopForDay, tripForecast, tripPhase, weatherLabel, type Recommendation } from '@travel-one/core';
+import { useLiveWeather } from '../weather';
 import { useApp } from '../store';
 import { useMemories } from '../memories';
 import { useStyle } from '../style/StyleProvider';
@@ -38,7 +39,7 @@ export function HomeScreen() {
   const { placesOf } = useMemories();
   const nav = useNavigation();
   // 이 화면은 탭 밖(스택)에 있으니 탭 화면은 'Tabs' 안으로 간다
-  const TABS = ['Home', 'Plan', 'Money', 'Transactions', 'Settlement', 'More'];
+  const TABS = ['Home', 'Plan', 'Money', 'Transactions', 'Settlement'];
   const go: Go = (name, params) => (nav.navigate as unknown as Go)(...((TABS.includes(name) ? ['Tabs', { screen: name, params }] : [name, params]) as [string, object?]));
   const [editing, setEditing] = useState(false);
 
@@ -77,8 +78,8 @@ export function HomeScreen() {
             <H>카드 편집</H>
             <Button small title="완료" onPress={() => setEditing(false)} testID="home-edit-done" />
           </Row>
-          <Sub>켜고 끄거나 ▲▼로 순서를 바꿔요. 기본 스타일을 고치면 나만의 프리셋으로 저장돼요.</Sub>
-          <WidgetEditor widgets={widgets} onToggle={toggle} onMove={move} />
+          <Sub>켜고 끄거나, ≡를 끌거나 ▲▼로 순서를 바꿔요. 기본 스타일을 고치면 나만의 프리셋으로 저장돼요.</Sub>
+          <WidgetEditor widgets={widgets} onToggle={toggle} onMove={move} onReorder={(next) => update({ widgets: next })} />
         </Card>
       ) : null}
       {rows.map((r) => (
@@ -194,7 +195,7 @@ function Widget({ id, ctx, half }: { id: WidgetId; ctx: Ctx; half: boolean }) {
     case 'quick':
       return <QuickWidget ctx={ctx} />;
     case 'weather':
-      return <WeatherWidget ctx={ctx} />;
+      return <WeatherWidget ctx={ctx} half={half} />;
     case 'recent':
       return <RecentWidget ctx={ctx} />;
     case 'settle':
@@ -487,18 +488,48 @@ function QuickWidget({ ctx }: { ctx: Ctx }) {
   );
 }
 
-function WeatherWidget({ ctx }: { ctx: Ctx }) {
+function WeatherWidget({ ctx, half }: { ctx: Ctx; half: boolean }) {
   const { ledger: l } = useApp();
   const st = stopForDay(l.trip, ctx.fromDay);
   const info = st ? cityInfoFor(st.country, st.city) : null;
+  const w = useLiveWeather(st?.country, st?.city);
+  const now = w.data ? weatherLabel(w.data.code) : null;
+  const days = w.data ? tripForecast(w.data, l.trip.startDate, l.trip.days) : [];
+  const reaches = forecastReaches(l.trip.startDate);
+  const show = days.slice(ctx.ph.phase === 'during' ? Math.max(0, days.findIndex((d) => d.date >= new Date().toISOString().slice(0, 10))) : 0).slice(0, half ? 3 : 5);
   return (
-    <Card testID="w-weather" style={{ minHeight: 130 }}>
+    <Card testID="w-weather" style={{ minHeight: 130 }} onPress={w.status === 'error' ? w.reload : undefined}>
       <Sub>{st?.city ?? '여행지'} 날씨</Sub>
-      <Text style={{ fontSize: 26, marginTop: 2 }}>🌤️</Text>
-      <Text style={[s.sub, { color: C.ink }]} numberOfLines={4}>
-        {info?.weather ?? '여행지를 정하면 이맘때 날씨를 알려 드려요.'}
-      </Text>
-      <Sub style={{ fontSize: 11, marginTop: 4 }}>이맘때 평균 · 실시간 예보는 준비 중</Sub>
+      {now && w.data ? (
+        <Row style={{ justifyContent: 'flex-start', gap: 6, marginTop: 2 }}>
+          <Text style={{ fontSize: 26 }}>{now.emoji}</Text>
+          <Text style={[s.body, s.num, { fontWeight: '900', fontSize: Math.round(22 * C.font) }]} testID="w-weather-now">
+            {w.data.temp}°
+          </Text>
+          <Sub>지금 {now.text}</Sub>
+        </Row>
+      ) : (
+        <Text style={{ fontSize: 26, marginTop: 2 }}>{w.status === 'loading' ? '⏳' : '🌤️'}</Text>
+      )}
+      {show.length ? (
+        <View style={{ marginTop: 4, gap: 2 }} testID="w-weather-days">
+          {show.map((d) => {
+            const lb = weatherLabel(d.code);
+            return (
+              <Text key={d.date} style={[s.sub, s.num, { color: C.ink }]} numberOfLines={1}>
+                {Number(d.date.slice(5, 7))}/{Number(d.date.slice(8, 10))} {lb.emoji} {d.min}~{d.max}°{d.rain != null && d.rain >= 30 ? ` ☔${d.rain}%` : ''}
+              </Text>
+            );
+          })}
+        </View>
+      ) : (
+        <Text style={[s.sub, { color: C.ink }]} numberOfLines={4}>
+          {info?.weather ?? '여행지를 정하면 날씨를 알려 드려요.'}
+        </Text>
+      )}
+      <Sub style={{ fontSize: 11, marginTop: 4 }}>
+        {w.status === 'error' ? '날씨를 못 받았어요 · 눌러서 다시' : w.status === 'loading' && !w.data ? '실시간 날씨 받는 중' : show.length ? '실시간 예보 · Open-Meteo' : reaches ? '실시간 · Open-Meteo' : '여행 16일 전부터 여행 날짜 예보 · 위는 이맘때 평균'}
+      </Sub>
     </Card>
   );
 }

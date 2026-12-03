@@ -14,6 +14,7 @@ import { useApp } from '../store';
 import { useMemories } from '../memories';
 import { CoachSpot, HelpButton } from '../ui/Coach';
 import { RecapPrompt } from './RecapScreen';
+import { MenuButton } from '../ui/MenuButton';
 
 const VIDEO = require('../../assets/media/sapporo-snow.mp4');
 const POSTER = require('../../assets/media/sapporo-poster.jpg');
@@ -161,6 +162,7 @@ export function LandingScreen() {
             </Pressable>
           </CoachSpot>
           <HelpButton light />
+          {hasTrips ? <MenuButton light /> : null}
         </View>
 
         <View style={{ marginTop: height * 0.08, marginBottom: 28 }}>

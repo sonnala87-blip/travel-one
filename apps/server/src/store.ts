@@ -169,7 +169,21 @@ export interface Store {
   addInboxItem(item: InboxItemRecord, max: number): Promise<void>;
   inboxItems(userId: string): Promise<InboxItemRecord[]>;
   removeInboxItem(userId: string, id: string): Promise<boolean>;
+
+  /** 사용자별 작은 문서 (여행 돌아보기 kind='recap' key=tripId, 내 계획 설정 kind='plan-prefs' key='me'). */
+  userDoc(userId: string, kind: string, key: string): Promise<UserDocRecord | null>;
+  putUserDoc(doc: UserDocRecord): Promise<void>;
+  /** 같은 종류 문서 모두 (집계용). */
+  userDocsOfKind(kind: string): Promise<UserDocRecord[]>;
   close(): Promise<void>;
+}
+
+export interface UserDocRecord {
+  userId: string;
+  kind: string;
+  key: string;
+  body: unknown;
+  updatedAt: string;
 }
 
 const clone = <T>(v: T): T => (v === undefined ? v : JSON.parse(JSON.stringify(v)));
@@ -185,6 +199,7 @@ export class MemoryStore implements Store {
   private inbox: InboxItemRecord[] = [];
   private identities: IdentityRecord[] = [];
   private resets = new Map<string, PasswordResetRecord>();
+  private docs = new Map<string, UserDocRecord>();
   /** 테스트용: 다음 commit을 실패시킨다. */
   failNextCommit = false;
 
@@ -302,6 +317,15 @@ export class MemoryStore implements Store {
     const n = this.inbox.length;
     this.inbox = this.inbox.filter((x) => !(x.userId === userId && x.id === id));
     return this.inbox.length < n;
+  }
+  async userDoc(userId: string, kind: string, key: string) {
+    return clone(this.docs.get(`${userId}|${kind}|${key}`) ?? null);
+  }
+  async putUserDoc(doc: UserDocRecord) {
+    this.docs.set(`${doc.userId}|${doc.kind}|${doc.key}`, clone(doc));
+  }
+  async userDocsOfKind(kind: string) {
+    return [...this.docs.values()].filter((d) => d.kind === kind).map(clone);
   }
   async close() {}
 }

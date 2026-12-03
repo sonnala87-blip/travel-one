@@ -29,7 +29,7 @@ function ReceiptPhotos({ refs }: { refs: string[] }) {
       {uris?.length ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {uris.map((u) => (
-            <Image key={u.slice(0, 80)} source={{ uri: u }} style={{ width: 120, height: 160, borderRadius: 8, backgroundColor: '#eef1f5' }} resizeMode="cover" testID="tx-receipt-photo" />
+            <Image key={u.slice(0, 80)} source={{ uri: u }} style={{ width: 120, height: 160, borderRadius: 8, backgroundColor: C.soft }} resizeMode="cover" testID="tx-receipt-photo" />
           ))}
         </View>
       ) : uris ? (
@@ -112,7 +112,7 @@ export function TxDetailScreen() {
             <Chip key={c.label} label={c.label} tone={c.tone} />
           ))}
         </View>
-        {t.reviewReason && t.paymentStatus === 'needs_review' ? <Sub style={{ marginTop: 8, color: '#8a5a00' }}>확인 필요 사유: {t.reviewReason}</Sub> : null}
+        {t.reviewReason && t.paymentStatus === 'needs_review' ? <Sub style={{ marginTop: 8, color: (C.dark ? '#f3c260' : '#8a5a00') }}>확인 필요 사유: {t.reviewReason}</Sub> : null}
       </Card>
 
       {t.paymentStatus === 'needs_review' ? (
@@ -155,8 +155,8 @@ export function TxDetailScreen() {
             <Text style={s.label}>카테고리</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
               {DEFAULT_CATEGORIES.map((c) => (
-                <Pressable key={c} onPress={() => l.edit(t.transactionId, { category: c })} style={[s.chip, { paddingVertical: 6, paddingHorizontal: 12, backgroundColor: l.categoryOf(t) === c ? C.ink : '#eef1f5' }]}>
-                  <Text style={[s.chipText, l.categoryOf(t) === c && { color: '#fff' }]}>{c}</Text>
+                <Pressable key={c} onPress={() => l.edit(t.transactionId, { category: c })} style={[s.chip, { paddingVertical: 6, paddingHorizontal: 12, backgroundColor: l.categoryOf(t) === c ? C.btn : C.soft }]}>
+                  <Text style={[s.chipText, l.categoryOf(t) === c && { color: C.onBtn }]}>{c}</Text>
                 </Pressable>
               ))}
             </View>

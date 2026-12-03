@@ -14,8 +14,8 @@ export interface StopDraft {
 
 export function ChoiceChip({ label, on, onPress, testID }: { label: string; on: boolean; onPress: () => void; testID?: string }) {
   return (
-    <Pressable testID={testID} onPress={onPress} style={[s.chip, { paddingVertical: 7, paddingHorizontal: 12, backgroundColor: on ? C.ink : '#eef1f5' }]} accessibilityRole="button" accessibilityState={{ selected: on }}>
-      <Text style={[s.chipText, on && { color: '#fff' }]}>{label}</Text>
+    <Pressable testID={testID} onPress={onPress} style={[s.chip, { paddingVertical: 7, paddingHorizontal: 12, backgroundColor: on ? C.btn : C.soft }]} accessibilityRole="button" accessibilityState={{ selected: on }}>
+      <Text style={[s.chipText, on && { color: C.onBtn }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -63,7 +63,7 @@ export function StopsEditor({ stops, onChange, totalNights }: { stops: StopDraft
         const d = findDestination(x.country);
         const last = i === stops.length - 1;
         return (
-          <Row key={`${x.country}-${x.city}-${i}`} style={{ paddingVertical: 6, gap: 6, borderBottomWidth: 1, borderBottomColor: '#eef1f5' }}>
+          <Row key={`${x.country}-${x.city}-${i}`} style={{ paddingVertical: 6, gap: 6, borderBottomWidth: 1, borderBottomColor: C.soft }}>
             <Text style={[s.body, { flex: 1 }]} testID={`stop-${i}`}>
               {i === 0 ? '출발 도시' : `경유지 ${i}`} · {d?.flag} {x.city}
             </Text>

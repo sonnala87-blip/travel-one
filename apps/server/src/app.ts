@@ -841,6 +841,57 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
     return [...randomBytes(20)].map((b) => abc[b % 32]).join('');
   };
 
+  // ── 여행 돌아보기 · 내 다음 여행 계획 설정 ─────────────────────────────
+  // 여행이 이 휴대폰에만 있을 수도 있어 여행 멤버 확인 없이 '내 문서'로 저장한다. 사진은 받지 않는다.
+  const RECAP_MAX = 64 * 1024;
+  const recapBody = (b: unknown) => {
+    if (!b || typeof b !== 'object' || Array.isArray(b)) throw new HttpError(400, 'invalid_recap', '돌아보기 내용이 필요합니다');
+    const { photos: _p, ...rest } = b as Record<string, unknown>;
+    if (JSON.stringify(rest).length > RECAP_MAX) throw new HttpError(413, 'recap_too_large', '돌아보기 내용이 너무 큽니다');
+    return rest;
+  };
+  app.get('/api/v1/trips/:tripId/recap', async (req) => {
+    const d = await store.userDoc(uid(req), 'recap', (req.params as { tripId: string }).tripId);
+    if (!d) throw new HttpError(404, 'not_found', '돌아보기가 없습니다');
+    return d.body;
+  });
+  app.put('/api/v1/trips/:tripId/recap', async (req) => {
+    const tripId = (req.params as { tripId: string }).tripId;
+    const body = { ...recapBody(req.body), tripId };
+    await store.putUserDoc({ userId: uid(req), kind: 'recap', key: tripId, body, updatedAt: now() });
+    return body;
+  });
+  app.get('/api/v1/me/plan-prefs', async (req) => (await store.userDoc(uid(req), 'plan-prefs', 'me'))?.body ?? null);
+  app.put('/api/v1/me/plan-prefs', async (req) => {
+    const body = recapBody(req.body);
+    await store.putUserDoc({ userId: uid(req), kind: 'plan-prefs', key: 'me', body, updatedAt: now() });
+    return body;
+  });
+  /** 모두의 통계: 익명 동의한 돌아보기만, 분류별 건너뜀·바꿈 비율과 이유. 누가 냈는지·금액·글은 돌려주지 않는다. */
+  app.get('/api/v1/stats/recap', async () => {
+    const docs = await store.userDocsOfKind('recap');
+    const by = new Map<string, { n: number; changed: number; skipped: number; reasons: Map<string, number> }>();
+    let shared = 0;
+    for (const d of docs) {
+      const b = d.body as { shareAnonymous?: boolean; anon?: Array<{ category?: string; result?: string; reasons?: string[] }> };
+      if (!b?.shareAnonymous || !Array.isArray(b.anon)) continue;
+      shared++;
+      for (const row of b.anon) {
+        const k = String(row.category ?? '기타');
+        const e = by.get(k) ?? { n: 0, changed: 0, skipped: 0, reasons: new Map() };
+        e.n++;
+        if (row.result === 'changed') e.changed++;
+        if (row.result === 'skipped') e.skipped++;
+        for (const r of row.reasons ?? []) e.reasons.set(String(r), (e.reasons.get(String(r)) ?? 0) + 1);
+        by.set(k, e);
+      }
+    }
+    return {
+      recaps: shared,
+      categories: [...by].map(([category, e]) => ({ category, items: e.n, changedRate: e.n ? e.changed / e.n : 0, skippedRate: e.n ? e.skipped / e.n : 0, topReasons: [...e.reasons].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([reason, count]) => ({ reason, count })) })),
+    };
+  });
+
   app.get('/api/v1/me/inbox', async (req) => {
     const u = uid(req);
     const a = await store.inboxAddress(u);

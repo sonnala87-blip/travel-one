@@ -32,8 +32,8 @@ export function itineraryMeta(i: ItineraryItem): string {
 
 function Pick({ label, on, onPress, testID }: { label: string; on: boolean; onPress: () => void; testID?: string }) {
   return (
-    <Pressable testID={testID} onPress={onPress} style={[s.chip, { paddingVertical: 6, paddingHorizontal: 12, backgroundColor: on ? C.ink : '#eef1f5' }]} accessibilityRole="button" accessibilityState={{ selected: on }}>
-      <Text style={[s.chipText, on && { color: '#fff' }]}>{label}</Text>
+    <Pressable testID={testID} onPress={onPress} style={[s.chip, { paddingVertical: 6, paddingHorizontal: 12, backgroundColor: on ? C.btn : C.soft }]} accessibilityRole="button" accessibilityState={{ selected: on }}>
+      <Text style={[s.chipText, on && { color: C.onBtn }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -105,7 +105,7 @@ export function ItineraryScreen() {
   const startDay = Math.min(Math.max(0, l.today), days - 1);
 
   const formCard = form ? (
-    <View style={{ backgroundColor: '#f7f8fa', borderRadius: 10, padding: 12, marginTop: 8, borderWidth: 1, borderColor: C.line }} testID="itin-form">
+    <View style={{ backgroundColor: C.soft2, borderRadius: 10, padding: 12, marginTop: 8, borderWidth: 1, borderColor: C.line }} testID="itin-form">
       <Text style={[s.body, { fontWeight: '800', marginBottom: 8 }]}>{form.editing ? '일정 고치기' : '일정 추가'}</Text>
       <Text style={s.label}>며칠째</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
@@ -190,7 +190,7 @@ export function ItineraryScreen() {
           const dayCost = items.reduce((a, i) => a + (i.isPaid ? 0 : i.estimatedCost), 0);
           return (
             <View key={d} style={{ marginTop: 10 }} testID={`itin-dayblock-${d}`}>
-              <Row style={{ backgroundColor: d === l.today ? '#e8f0ff' : '#f4f5f7', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 5 }}>
+              <Row style={{ backgroundColor: d === l.today ? C.tint : C.bg, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 5 }}>
                 <Text style={[s.sub, { fontWeight: '700', color: C.ink, flex: 1 }]}>
                   {d + 1}일차 · {l.dayIso(d).slice(5).replace('-', '/')}
                   {move ? ` · ${move[0].city} → ${move[1].city}` : city ? ` · ${city}` : ''}
@@ -200,7 +200,7 @@ export function ItineraryScreen() {
               </Row>
               {items.map((i) => (
                 <View key={i.id}>
-                  <Pressable onPress={() => (form?.editing === i.id ? close() : openEdit(i))} style={{ paddingVertical: 8, paddingHorizontal: 4, borderBottomWidth: 1, borderBottomColor: '#eef1f5' }} testID="itin-item" accessibilityRole="button">
+                  <Pressable onPress={() => (form?.editing === i.id ? close() : openEdit(i))} style={{ paddingVertical: 8, paddingHorizontal: 4, borderBottomWidth: 1, borderBottomColor: C.soft }} testID="itin-item" accessibilityRole="button">
                     <Row>
                       <Text style={[s.body, s.num, { width: 52, color: i.time ? C.ink : C.mute }]}>{i.time ?? '—'}</Text>
                       <Text style={[s.body, { flex: 1, fontWeight: '700' }, i.isPaid && { color: C.mute }]}>

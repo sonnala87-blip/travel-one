@@ -33,8 +33,7 @@ import {
   type StopEdit,
   stopAlternatives,
   editCourseStop,
-  cityInfoFor,
-} from '@travel-one/core';
+  cityInfoFor, describePlanPrefs } from '@travel-one/core';
 import { useApp } from '../store';
 import { liveTravelProviders, type DataSource } from '../liveProviders';
 import { won } from '../format';
@@ -46,6 +45,7 @@ import { EditStopSheet, type EditTarget } from '../ui/EditStop';
 import { C } from '../ui/theme';
 import { DateField } from '../ui/DateField';
 import { CoachSpot, useCoachVariant } from '../ui/Coach';
+import { useRecaps } from '../recaps';
 import { useMemories } from '../memories';
 import type { Nav, RootStack } from '../navigation';
 
@@ -67,6 +67,7 @@ export function AutoPlanScreen() {
   const [sources, setSources] = useState<Partial<Record<'flights' | 'hotels' | 'places', DataSource>>>({});
   const providers = useMemo(() => liveTravelProviders(auth, !!user, (kind, src) => setSources((o) => (o[kind] === src ? o : { ...o, [kind]: src }))), [auth, user]);
   const { records, savePlanned, savePlaces, prefs } = useMemories();
+  const { planPrefs } = useRecaps();
   const nav = useNavigation<Nav>();
 
   // 지금 여행에서 시작하면 그 여행의 첫 도시·날짜·인원·예산을 채워 둔다
@@ -146,7 +147,7 @@ export function AutoPlanScreen() {
     run(async () => {
       if (!req || !flight) return;
       setHotel(h);
-      const [list, pl, info] = await Promise.all([suggestCourses(req, flight, h, providers, records), providers.places.searchPlaces(req), providers.places.cityInfo(req)]);
+      const [list, pl, info] = await Promise.all([suggestCourses(req, flight, h, providers, records, planPrefs), providers.places.searchPlaces(req), providers.places.cityInfo(req)]);
       setCityPlaces(pl);
       setCityInfo(info);
       setCourses(list);
@@ -225,6 +226,7 @@ export function AutoPlanScreen() {
       {step === 'input' ? (
         <>
           {fromTrip && (l.trip.stops?.length ?? 0) > 1 ? <Banner tone="review" text={`지금은 한 도시씩 추천해요. 코스를 고르면 이 여행은 고른 도시 하나로 바뀌어요 (지금: ${l.trip.stops!.map((x) => x.city).join(' → ')}).`} /> : null}
+          {planPrefs ? <Banner tone="ok" text={`여행 돌아보기에서 고른 대로 짜요: ${describePlanPrefs(planPrefs).slice(0, 3).join(' · ')}`} /> : null}
           {prefs ? <Banner tone="review" text={`지난 여행 ${prefs.trips}번의 기록을 반영해 코스를 짜요 (하루 평균 ${prefs.stopsPerDay}곳${prefs.avoid.length ? `, 지난번에 뺀 곳 ${prefs.avoid.length}곳 제외` : ''}).`} /> : null}
           <CoachSpot id="form">
           <Card>
@@ -514,7 +516,7 @@ function CourseCard({ c, req, flight, hotel, open, onToggle, onChoose, fromTrip,
                             accessibilityRole="button"
                             accessibilityLabel="이동 방법 자세히 보기"
                             testID={`leg-${c.theme}-${d.day}-${i}`}
-                            style={({ pressed }) => ({ marginLeft: 52, marginTop: 6, paddingVertical: 5, paddingHorizontal: 10, borderRadius: 10, borderWidth: 1, borderStyle: 'dashed', borderColor: '#c9d6ee', backgroundColor: pressed ? '#e8effb' : '#f5f8fe', flexDirection: 'row', alignItems: 'center', gap: 6 })}
+                            style={({ pressed }) => ({ marginLeft: 52, marginTop: 6, paddingVertical: 5, paddingHorizontal: 10, borderRadius: 10, borderWidth: 1, borderStyle: 'dashed', borderColor: C.line, backgroundColor: pressed ? C.tint : C.tint, flexDirection: 'row', alignItems: 'center', gap: 6 })}
                           >
                             <Text style={[s.sub, { flex: 1, color: C.ink }]}>
                               ┆ {i === 0 ? '🏨 호텔에서 ' : ''}{MODE_ICON[st.travel.mode]} {st.travel.mode} {st.travel.minutes}분{st.travel.km ? ` · ${st.travel.km}km` : ''}
@@ -524,11 +526,11 @@ function CourseCard({ c, req, flight, hotel, open, onToggle, onChoose, fromTrip,
                           </Pressable>
                         ) : null}
                         {/* 시간대마다 한 칸씩 카드로 */}
-                        <View style={{ flexDirection: 'row', gap: 10, marginTop: 6, padding: 10, borderRadius: 12, borderWidth: 1, borderColor: C.line, backgroundColor: '#fbfcfd' }} testID={`slot-${c.theme}-${d.day}-${i}`}>
+                        <View style={{ flexDirection: 'row', gap: 10, marginTop: 6, padding: 10, borderRadius: 12, borderWidth: 1, borderColor: C.line, backgroundColor: C.soft2 }} testID={`slot-${c.theme}-${d.day}-${i}`}>
                           <View style={{ width: 52, alignItems: 'center', gap: 6 }}>
                             <Text style={[s.body, s.num, { fontWeight: '800', color: C.ink }]}>{st.start}</Text>
                             <Spot on={!!first && d.stops.length > 0 && i === 0 && d === c.days.find((x) => x.stops.length)} id="edit">
-                            <Pressable onPress={() => setEdit({ stop: st, day: d.day, index: i, label: `${d.day + 1}일차 ${i + 1}번째`, alternatives: stopAlternatives(c, d.day, i, places) })} hitSlop={6} accessibilityRole="button" accessibilityLabel="이 일정 수정" testID={`edit-${c.theme}-${d.day}-${i}`} style={({ pressed }) => ({ paddingHorizontal: 9, paddingVertical: 4, borderRadius: 10, borderWidth: 1, borderColor: C.accent, backgroundColor: pressed ? '#e8f0ff' : '#fff' })}>
+                            <Pressable onPress={() => setEdit({ stop: st, day: d.day, index: i, label: `${d.day + 1}일차 ${i + 1}번째`, alternatives: stopAlternatives(c, d.day, i, places) })} hitSlop={6} accessibilityRole="button" accessibilityLabel="이 일정 수정" testID={`edit-${c.theme}-${d.day}-${i}`} style={({ pressed }) => ({ paddingHorizontal: 9, paddingVertical: 4, borderRadius: 10, borderWidth: 1, borderColor: C.accent, backgroundColor: pressed ? C.tint : C.card })}>
                               <Text style={{ color: C.accent, fontWeight: '800', fontSize: 12 }}>수정</Text>
                             </Pressable>
                             </Spot>
@@ -563,7 +565,7 @@ function CourseCard({ c, req, flight, hotel, open, onToggle, onChoose, fromTrip,
             <View style={{ marginTop: 8 }}>
               {c.restaurants.length === 0 ? <Sub>이 도시는 아직 맛집 정보가 없어요. 근처 식당 예상 비용만 넣었어요.</Sub> : null}
               {c.restaurants.map((r) => (
-                <Pressable key={r.placeId} onPress={() => showPlace(r.placeId)} accessibilityRole="button" testID={`food-${c.theme}-${r.placeId}`} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#eef1f5' }}>
+                <Pressable key={r.placeId} onPress={() => showPlace(r.placeId)} accessibilityRole="button" testID={`food-${c.theme}-${r.placeId}`} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: C.soft }}>
                   <Text style={{ fontSize: 24 }}>{r.emoji}</Text>
                   <View style={{ flex: 1 }}>
                     <Text style={[s.body, { fontWeight: '700' }]}>{r.name}</Text>
@@ -601,7 +603,7 @@ function CourseCard({ c, req, flight, hotel, open, onToggle, onChoose, fromTrip,
 
 function TipRow({ t, open, onToggle, theme }: { t: CourseTip; open: boolean; onToggle: () => void; theme: string }) {
   return (
-    <Pressable onPress={onToggle} accessibilityRole="button" testID={`tip-${theme}-${t.title}`} style={{ paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#eef1f5' }}>
+    <Pressable onPress={onToggle} accessibilityRole="button" testID={`tip-${theme}-${t.title}`} style={{ paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: C.soft }}>
       <Row style={{ alignItems: 'flex-start', gap: 8 }}>
         <Text style={{ fontSize: 18, width: 24 }}>{t.icon}</Text>
         <View style={{ flex: 1 }}>

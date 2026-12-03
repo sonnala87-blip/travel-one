@@ -61,7 +61,7 @@ export function DateField({ label, value, onChange, min, testID, placeholder = '
     <View style={{ marginBottom: 12 }}>
       <Text style={s.label}>{label}</Text>
       <Pressable onPress={show} accessibilityRole="button" accessibilityLabel={`${label} ${dateLabel(value) || '고르기'}`} testID={testID} style={[s.input, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}>
-        <Text style={{ fontSize: 15, color: isIsoDate(value) ? C.ink : '#9aa3ae', flexShrink: 1 }} numberOfLines={1}>
+        <Text style={{ fontSize: 15, color: isIsoDate(value) ? C.ink : C.placeholder, flexShrink: 1 }} numberOfLines={1}>
           {dateLabel(value) || placeholder}
         </Text>
         <Text style={{ fontSize: 16 }}>📅</Text>
@@ -69,7 +69,7 @@ export function DateField({ label, value, onChange, min, testID, placeholder = '
 
       <Modal visible={open} transparent animationType="fade" onRequestClose={back}>
         <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: 20 }} onPress={close}>
-          <Pressable onPress={() => {}} style={{ backgroundColor: '#fff', borderRadius: 16, padding: 16, width: '100%', maxWidth: 380, alignSelf: 'center' }} testID="date-picker">
+          <Pressable onPress={() => {}} style={{ backgroundColor: C.card, borderRadius: 16, padding: 16, width: '100%', maxWidth: 380, alignSelf: 'center' }} testID="date-picker">
             <Text style={[s.sub, { marginBottom: 6 }]}>{label}</Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <HeadBtn text={`${y}년 ▾`} on={step === 'year'} onPress={() => setStep('year')} testID="date-year" />
@@ -116,8 +116,8 @@ export function DateField({ label, value, onChange, min, testID, placeholder = '
                       const sel = v === value;
                       const off = !!min && isIsoDate(min) && v < min;
                       return (
-                        <Pressable key={i} disabled={off} onPress={() => (onChange(v), setOpen(false))} accessibilityRole="button" accessibilityLabel={dateLabel(v)} testID={`date-d-${d}`} style={{ flex: 1, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 20, backgroundColor: sel ? C.ink : v === today ? '#eef2f8' : 'transparent', opacity: off ? 0.3 : 1 }}>
-                          <Text style={{ fontSize: 15, fontWeight: sel ? '800' : '500', color: sel ? '#fff' : i === 0 ? C.spent : i === 6 ? C.accent : C.ink }}>{d}</Text>
+                        <Pressable key={i} disabled={off} onPress={() => (onChange(v), setOpen(false))} accessibilityRole="button" accessibilityLabel={dateLabel(v)} testID={`date-d-${d}`} style={{ flex: 1, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 20, backgroundColor: sel ? C.btn : v === today ? C.soft : 'transparent', opacity: off ? 0.3 : 1 }}>
+                          <Text style={{ fontSize: 15, fontWeight: sel ? '800' : '500', color: sel ? C.onBtn : i === 0 ? C.spent : i === 6 ? C.accent : C.ink }}>{d}</Text>
                         </Pressable>
                       );
                     })}
@@ -138,15 +138,15 @@ export function DateField({ label, value, onChange, min, testID, placeholder = '
 
 function HeadBtn({ text, on, onPress, testID }: { text: string; on: boolean; onPress: () => void; testID?: string }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" testID={testID} style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 10, borderWidth: 1, borderColor: on ? C.ink : C.line, backgroundColor: on ? C.ink : '#fff' }}>
-      <Text style={{ fontWeight: '800', fontSize: 16, color: on ? '#fff' : C.ink }}>{text}</Text>
+    <Pressable onPress={onPress} accessibilityRole="button" testID={testID} style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 10, borderWidth: 1, borderColor: on ? C.btn : C.line, backgroundColor: on ? C.btn : C.card }}>
+      <Text style={{ fontWeight: '800', fontSize: 16, color: on ? C.onBtn : C.ink }}>{text}</Text>
     </Pressable>
   );
 }
 
 function NavBtn({ text, onPress, label }: { text: string; onPress: () => void; label: string }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={6} style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: '#eef2f8' }}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={6} style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: C.soft }}>
       <Text style={{ fontSize: 20, fontWeight: '700', color: C.ink, marginTop: -2 }}>{text}</Text>
     </Pressable>
   );
@@ -154,8 +154,8 @@ function NavBtn({ text, onPress, label }: { text: string; onPress: () => void; l
 
 function Cell({ text, on, disabled, onPress, wide, testID }: { text: string; on: boolean; disabled?: boolean; onPress: () => void; wide?: boolean; testID?: string }) {
   return (
-    <Pressable disabled={disabled} onPress={onPress} accessibilityRole="button" testID={testID} style={{ width: wide ? '22%' : undefined, flexGrow: 1, paddingVertical: 12, borderRadius: 10, alignItems: 'center', borderWidth: 1, borderColor: on ? C.ink : C.line, backgroundColor: on ? C.ink : '#fff', opacity: disabled ? 0.3 : 1 }}>
-      <Text style={{ fontWeight: '700', color: on ? '#fff' : C.ink }}>{text}</Text>
+    <Pressable disabled={disabled} onPress={onPress} accessibilityRole="button" testID={testID} style={{ width: wide ? '22%' : undefined, flexGrow: 1, paddingVertical: 12, borderRadius: 10, alignItems: 'center', borderWidth: 1, borderColor: on ? C.btn : C.line, backgroundColor: on ? C.btn : C.card, opacity: disabled ? 0.3 : 1 }}>
+      <Text style={{ fontWeight: '700', color: on ? C.onBtn : C.ink }}>{text}</Text>
     </Pressable>
   );
 }

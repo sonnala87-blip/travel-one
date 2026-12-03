@@ -6,11 +6,14 @@ import { money, won } from '../format';
 import { Card, ListItem, Screen, Sub } from '../ui/kit';
 import type { Nav, RootStack } from '../navigation';
 import { useCoach } from '../ui/Coach';
+import { useStyle } from '../style/StyleProvider';
+import { MODE_LABEL } from '../style/presets';
 
 export function MoreScreen() {
   const nav = useNavigation<Nav>();
   const { ledger: l, connections, user, showToast } = useApp();
   const coach = useCoach();
+  const { preset, mode } = useStyle();
   const review = l.summary().needsReviewCount;
   const wallets = l.wallets.list();
   const items: Array<{ to: keyof RootStack; icon: string; title: string; subtitle?: string }> = [
@@ -29,6 +32,7 @@ export function MoreScreen() {
     { to: 'Budget', icon: '🎯', title: '예산 설정', subtitle: `전체 ${won(l.budget.total)}` },
     { to: 'Report', icon: '📄', title: '보고서·내보내기' },
     { to: 'Connections', icon: '🔗', title: '계정 연결', subtitle: `${connections.list().length}개 연결됨 · 예약 사이트·카드사` },
+    { to: 'Style', icon: '🎨', title: '화면 스타일', subtitle: `${preset.name} · ${MODE_LABEL[mode]}` },
     { to: 'Privacy', icon: '🛡️', title: '데이터·권한' },
     { to: 'Simulator', icon: '🧪', title: '결제 시뮬레이터', subtitle: '실제 결제 없이 알림·문자·영수증 흉내 내기' },
   ];

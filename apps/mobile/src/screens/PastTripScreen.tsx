@@ -7,6 +7,7 @@ import { useNavigation, useRoute, type RouteProp } from '@react-navigation/nativ
 import { placeNameOf, recordChanges } from '@travel-one/core';
 import { pickMemoryMedia, useMemories, type PickedMedia } from '../memories';
 import { useApp } from '../store';
+import { useRecaps } from '../recaps';
 import { Button, Card, H, Row, Screen, Sub, s } from '../ui/kit';
 import { C } from '../ui/theme';
 import { CoachSpot } from '../ui/Coach';
@@ -19,7 +20,9 @@ export function PastTripScreen() {
   const nav = useNavigation();
   const { recordOf, memoriesOf, addMemory, deleteMemory, deleteRecord, uriOf, placesOf } = useMemories();
   const { showToast } = useApp();
+  const { recapOf } = useRecaps();
   const r = recordOf(params.id);
+  const recap = r ? recapOf(r.tripId) : undefined;
   const [text, setText] = useState('');
   const [picked, setPicked] = useState<PickedMedia[]>([]);
   const [busy, setBusy] = useState(false);
@@ -76,6 +79,9 @@ export function PastTripScreen() {
           {r.city ? ` · ${r.city}` : ''}
         </Sub>
         <Sub style={{ marginTop: 4 }}>🔒 다녀온 여행의 일정 기록이라 고칠 수 없어요. 다음 여행 계획에 참고돼요.</Sub>
+        <View style={{ marginTop: 10 }}>
+          <Button kind={recap?.completed ? 'secondary' : 'primary'} title={recap?.completed ? '🧭 여행 돌아보기 다시 고치기' : recap ? '🧭 여행 돌아보기 이어서 하기' : '🧭 여행 돌아보기'} onPress={() => (nav.navigate as unknown as (n: string, p: object) => void)('Recap', { id: r.tripId })} testID="past-recap" />
+        </View>
       </Card>
 
       <CoachSpot id="memory">

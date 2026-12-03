@@ -46,9 +46,9 @@ export function EditStopSheet({ target, onClose, onApply }: { target: EditTarget
   return (
     <Modal visible transparent animationType="slide" onRequestClose={back}>
       <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)' }} onPress={onClose} accessibilityLabel="닫기" />
-      <View style={{ backgroundColor: '#fff', borderTopLeftRadius: 18, borderTopRightRadius: 18, padding: 18, paddingBottom: 30, maxHeight: '80%' }} testID="edit-sheet">
+      <View style={{ backgroundColor: C.card, borderTopLeftRadius: 18, borderTopRightRadius: 18, padding: 18, paddingBottom: 30, maxHeight: '80%' }} testID="edit-sheet">
         <Row style={{ marginBottom: 8 }}>
-          <Pressable onPress={back} hitSlop={10} accessibilityRole="button" testID="edit-back" style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, backgroundColor: '#eef2f8' }}>
+          <Pressable onPress={back} hitSlop={10} accessibilityRole="button" testID="edit-back" style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, backgroundColor: C.soft }}>
             <Text style={{ fontWeight: '800' }}>{mode === 'menu' ? '닫기' : '‹ 뒤로'}</Text>
           </Pressable>
           <Sub>{target.label}</Sub>
@@ -70,7 +70,7 @@ export function EditStopSheet({ target, onClose, onApply }: { target: EditTarget
             <Sub>{st.meal ? '근처 다른 맛집' : '근처 다른 명소'}이에요. 고르면 이 시간에 들어가요.</Sub>
             {target.alternatives.length === 0 ? <Sub style={{ marginTop: 8 }}>바꿀 만한 곳이 더 없어요. 셀프로 직접 넣어 주세요.</Sub> : null}
             {target.alternatives.map((p, i) => (
-              <Pressable key={p.id} onPress={() => apply({ type: 'replace', place: p })} accessibilityRole="button" testID={`edit-alt-${i}`} style={({ pressed }) => ({ flexDirection: 'row', gap: 10, alignItems: 'center', padding: 12, marginTop: 8, borderRadius: 12, borderWidth: 1, borderColor: C.line, backgroundColor: pressed ? '#f1f4f8' : '#fff' })}>
+              <Pressable key={p.id} onPress={() => apply({ type: 'replace', place: p })} accessibilityRole="button" testID={`edit-alt-${i}`} style={({ pressed }) => ({ flexDirection: 'row', gap: 10, alignItems: 'center', padding: 12, marginTop: 8, borderRadius: 12, borderWidth: 1, borderColor: C.line, backgroundColor: pressed ? C.soft2 : C.card })}>
                 <Text style={{ fontSize: 24 }}>{p.emoji}</Text>
                 <View style={{ flex: 1 }}>
                   <Text style={[s.body, { fontWeight: '700' }]}>{p.name}</Text>

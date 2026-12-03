@@ -65,6 +65,17 @@ export const COACH_STEPS: Record<string, CoachStep[]> = {
     { target: 'schedule', title: '일정 기록', text: '여행이 끝났을 때 일정 그대로예요. 앱이 짜 준 것과 달라진 곳(직접 넣음·뺌)도 표시돼요. 고칠 수 없어요.' },
     { target: 'delete', title: '기록 지우기', text: '이 여행 기록과 추억을 지워요. 지우면 되돌릴 수 없어요.' },
   ],
+  Style: [
+    back,
+    { target: 'content', title: '화면 모드', text: '밝게·어둡게·휴대폰 따라·밤에만 중에서 골라요. 어떤 스타일을 써도 이 모드가 그대로 유지돼요.' },
+    { target: 'style-detail', title: '나만의 프리셋', text: '색·카드·탭·처음 화면을 바꾸면 지금 스타일을 바탕으로 나만의 프리셋이 저장돼요. 여러 개 만들어 이름을 붙일 수 있어요.' },
+    help,
+  ],
+  Recap: [
+    back,
+    { target: 'recap-progress', title: '여행 돌아보기', text: '체크 몇 번으로 끝나요. 누를 때마다 저장되니 닫았다가 이어서 해도 돼요. 답은 다음 여행 계획에 반영해요.' },
+    help,
+  ],
   Gallery: [back, { target: 'content', title: '여행별 갤러리', text: 'Memory에 올린 사진·동영상이 여행별로 모여 있어요. 누르면 크게 보여요.' }, help],
 
   // 탭

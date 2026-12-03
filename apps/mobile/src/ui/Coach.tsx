@@ -5,20 +5,26 @@
  * - 강조할 곳은 <CoachSpot id="…">로 감싼다. 설명은 coachSteps.ts에 화면별로 있다.
  */
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { Modal, Pressable, Text, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
+import { Dimensions, Modal, Pressable, Text, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NavigationRouteContext } from '@react-navigation/native';
 import { COACH_STEPS, type CoachStep } from './coachSteps';
+import { C } from './theme';
 
 const KEY = 'travel-one/coach-seen/v1';
 const GOLD = '#ffd54a';
 
 type Rect = { x: number; y: number; w: number; h: number };
+export interface Scroller {
+  scrollBy: (dy: number) => void;
+}
 
 interface CoachApi {
   /** 화면(route.key)이 지금 보이는 사용법 이름. */
   setScreen: (scope: string, key: string | null, focused: boolean) => void;
   spot: (scope: string, id: string, node: View | null) => void;
+  /** 화면의 스크롤 (강조할 곳이 화면 밖이면 스크롤해서 보이게). */
+  scroller: (scope: string, s: Scroller | null) => void;
   start: (scope?: string) => void;
   resetSeen: () => void;
 }
@@ -29,6 +35,7 @@ const VariantCtx = createContext<((key: string | null) => void) | null>(null);
 
 export function CoachProvider({ children }: { children: React.ReactNode }) {
   const spots = useRef(new Map<string, View>());
+  const scrollers = useRef(new Map<string, Scroller>());
   const screens = useRef(new Map<string, string>());
   const focused = useRef<string | null>(null);
   const seen = useRef<Set<string> | null>(null);
@@ -85,6 +92,10 @@ export function CoachProvider({ children }: { children: React.ReactNode }) {
       if (node) spots.current.set(k, node);
       else spots.current.delete(k);
     },
+    scroller: (scope, sc) => {
+      if (sc) scrollers.current.set(scope, sc);
+      else scrollers.current.delete(scope);
+    },
     start: (scope) => {
       const sc = scope ?? focused.current;
       const key = sc ? screens.current.get(sc) : undefined;
@@ -100,11 +111,13 @@ export function CoachProvider({ children }: { children: React.ReactNode }) {
   const stable = useRef<CoachApi>({
     setScreen: (...a) => apiRef.current.setScreen(...a),
     spot: (...a) => apiRef.current.spot(...a),
+    scroller: (...a) => apiRef.current.scroller(...a),
     start: (...a) => apiRef.current.start(...a),
     resetSeen: () => apiRef.current.resetSeen(),
   }).current;
 
-  // 지금 단계가 가리키는 곳의 위치 재기
+  // 지금 단계가 가리키는 곳의 위치 재기.
+  // 화면이 아직 자리 잡는 중일 수 있어 몇 번 다시 재고, 화면 밖(아래로 스크롤해야 보이는 곳)이면 스크롤해서 보이게 한 뒤 다시 잰다.
   useEffect(() => {
     if (!run) return;
     const st = run.steps[run.i];
@@ -112,16 +125,39 @@ export function CoachProvider({ children }: { children: React.ReactNode }) {
     if (!st.target) return;
     const node = spots.current.get(`${run.scope}|${st.target}`) ?? spots.current.get(`*|${st.target}`);
     if (!node) return;
-    const h = setTimeout(() => {
-      try {
-        node.measureInWindow((x, y, w, hh) => {
-          if (w > 0 && hh > 0) setRect({ x, y, w, h: hh });
-        });
-      } catch {
-        /* 재지 못하면 가운데 설명만 */
+    let alive = true;
+    let scrolled = false;
+    const measure = () =>
+      new Promise<Rect | null>((res) => {
+        try {
+          node.measureInWindow((x, y, w, hh) => res(w > 0 && hh > 0 ? { x, y, w, h: hh } : null));
+        } catch {
+          res(null);
+        }
+      });
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    const at = (ms: number, f: () => void) => timers.push(setTimeout(f, ms));
+    const pass = async () => {
+      const m = await measure();
+      if (!alive || !m) return;
+      const H = Dimensions.get('window').height;
+      const sc = scrollers.current.get(run.scope);
+      // 화면 밖이거나 아래쪽에 반쯤 걸쳐 있으면 위쪽 1/4 지점으로 스크롤
+      if (!scrolled && sc && (m.y + Math.min(m.h, 120) > H - 40 || m.y < 0)) {
+        scrolled = true;
+        sc.scrollBy(m.y - H * 0.25);
+        at(380, pass);
+        return;
       }
-    }, 60);
-    return () => clearTimeout(h);
+      setRect(m);
+    };
+    at(60, pass);
+    at(320, pass);
+    at(800, pass);
+    return () => {
+      alive = false;
+      timers.forEach(clearTimeout);
+    };
   }, [run]);
 
   const next = () => setRun((r) => (r && r.i + 1 < r.steps.length ? { ...r, i: r.i + 1 } : null));
@@ -188,8 +224,8 @@ export function HelpButton({ scope, light }: { scope?: string; light?: boolean }
   const sc = scope ?? route?.key;
   return (
     <CoachSpot id="help" scope={sc}>
-      <Pressable onPress={() => c?.start(sc)} hitSlop={10} accessibilityRole="button" accessibilityLabel="사용법" testID="help" style={{ width: 30, height: 30, borderRadius: 15, borderWidth: 1.5, borderColor: light ? 'rgba(255,255,255,0.8)' : '#c5cbd3', alignItems: 'center', justifyContent: 'center', marginHorizontal: 12, backgroundColor: light ? 'rgba(0,0,0,0.25)' : '#fff' }}>
-        <Text style={{ fontWeight: '800', color: light ? '#fff' : '#111418', fontSize: 15 }}>?</Text>
+      <Pressable onPress={() => c?.start(sc)} hitSlop={10} accessibilityRole="button" accessibilityLabel="사용법" testID="help" style={{ width: 30, height: 30, borderRadius: 15, borderWidth: 1.5, borderColor: light ? 'rgba(255,255,255,0.8)' : C.line, alignItems: 'center', justifyContent: 'center', marginHorizontal: 12, backgroundColor: light ? 'rgba(0,0,0,0.25)' : C.card }}>
+        <Text style={{ fontWeight: '800', color: light ? '#fff' : C.ink, fontSize: 15 }}>?</Text>
       </Pressable>
     </CoachSpot>
   );
@@ -197,10 +233,22 @@ export function HelpButton({ scope, light }: { scope?: string; light?: boolean }
 
 function Overlay({ step, index, total, rect, onNext, onPrev, onClose }: { step: CoachStep; index: number; total: number; rect: Rect | null; onNext: () => void; onPrev: () => void; onClose: () => void }) {
   const { width: W, height: H } = useWindowDimensions();
+  // 강조할 곳은 앱 화면 창에서 재고, 강조 그림은 따로 뜨는 창(Modal)에 그린다.
+  // 안드로이드는 두 창의 위쪽 기준이 상태 표시줄 높이만큼 달라서, Modal 안 기준점도 같은 방법으로 재 그 차이를 뺀다.
+  const rootRef = useRef<View>(null);
+  const [origin, setOrigin] = useState<{ x: number; y: number } | null>(null);
+  const measureOrigin = () => {
+    try {
+      rootRef.current?.measureInWindow((x, y) => setOrigin((o) => (o && o.x === x && o.y === y ? o : { x, y })));
+    } catch {
+      setOrigin({ x: 0, y: 0 });
+    }
+  };
   const dim = 'rgba(8,12,20,0.72)';
   const pad = 6;
+  const local = rect && origin ? { ...rect, x: rect.x - origin.x, y: rect.y - origin.y } : null;
   // 화면 밖(아래로 스크롤해야 보이는 곳)이면 가운데 설명만
-  const on = rect && rect.y < H - 24 && rect.y + rect.h > 24 ? rect : null;
+  const on = local && local.y < H - 24 && local.y + local.h > 24 ? local : null;
   const r = on ? { x: Math.max(4, on.x - pad), y: Math.max(4, on.y - pad), w: Math.min(W - 8, on.w + pad * 2), h: Math.min(on.h + pad * 2, H - Math.max(4, on.y - pad) - 4) } : null;
   // 가리키는 곳이 화면 아래쪽이면 설명은 위에
   const below = r ? r.y + r.h / 2 < H * 0.55 : true;
@@ -212,6 +260,7 @@ function Overlay({ step, index, total, rect, onNext, onPrev, onClose }: { step: 
 
   return (
     <Modal transparent visible animationType="fade" statusBarTranslucent onRequestClose={onClose}>
+      <View ref={rootRef} collapsable={false} style={{ flex: 1 }} onLayout={measureOrigin}>
       <Pressable style={{ flex: 1 }} onPress={onNext} testID="coach-overlay" accessibilityLabel="다음 설명">
         {r ? (
           <>
@@ -277,6 +326,7 @@ function Overlay({ step, index, total, rect, onNext, onPrev, onClose }: { step: 
           </View>
         </View>
       </Pressable>
+      </View>
     </Modal>
   );
 }

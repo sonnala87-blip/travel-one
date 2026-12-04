@@ -13,8 +13,8 @@ import { useMemories } from '../memories';
 import { useStyle } from '../style/StyleProvider';
 import { WIDGETS, type WidgetId } from '../style/presets';
 import { money, won } from '../format';
-import { Bar, Button, Card, H, Row, Screen, Sub, s } from '../ui/kit';
-import { C } from '../ui/theme';
+import { Bar, Button, Card, H, Ico, Row, Screen, Sub, s } from '../ui/kit';
+import { C, mix } from '../ui/theme';
 import { RouteMap, Donut } from '../ui/RouteMap';
 import { usePhoto } from '../ui/RefPhoto';
 import { detailTargets } from '../tripStops';
@@ -169,6 +169,54 @@ function Top({ ctx }: { ctx: Ctx }) {
     );
   }
 
+  const first = route.list.find((i) => !i.isPaid) ?? route.list[0];
+  const firstPlace = first ? (first.place ?? first.title).replace(/^(점심|저녁|간식)\s*·\s*/, '') : undefined;
+
+  if (preset.top === 'greet') {
+    const h = new Date().getHours();
+    const hello = h < 5 ? '늦은 밤이에요' : h < 11 ? '좋은 아침이에요' : h < 17 ? '좋은 오후예요' : '좋은 저녁이에요';
+    const line2 = ctx.ph.phase === 'before' ? `떠나기 ${ctx.ph.daysUntil}일 전이에요` : ctx.ph.phase === 'after' ? '여행은 어떠셨어요?' : firstPlace ? `오늘은 ${firstPlace}부터` : '오늘도 즐거운 여행 되세요';
+    return (
+      <View style={{ paddingTop: 2, paddingBottom: 4 }} testID="home-top-greet">
+        <Sub>
+          {l.trip.name} · {when}
+          {city ? ` · ${city}` : ''}
+        </Sub>
+        <Text style={[s.big, { fontSize: Math.round(27 * C.font), lineHeight: Math.round(34 * C.font), marginTop: 4, letterSpacing: 0 }]}>
+          {hello},{'\n'}
+          {line2}
+        </Text>
+      </View>
+    );
+  }
+
+  if (preset.top === 'band')
+    return (
+      <View style={{ marginHorizontal: -16, marginTop: -16, paddingHorizontal: 20, paddingTop: 18, paddingBottom: 22, backgroundColor: C.accent, borderBottomLeftRadius: C.radius, borderBottomRightRadius: C.radius }} testID="home-top-band">
+        <Text style={{ color: C.onAccent, opacity: 0.85, fontWeight: '600', fontSize: Math.round(13 * C.font) }}>
+          {when} · {dateLabel}
+        </Text>
+        <Text style={{ color: C.onAccent, fontWeight: '800', fontSize: Math.round(24 * C.font), marginTop: 2 }}>{l.trip.name}</Text>
+        {city ? <Text style={{ color: C.onAccent, opacity: 0.85, marginTop: 2, fontSize: Math.round(13 * C.font) }}>{city}</Text> : null}
+      </View>
+    );
+
+  if (preset.top === 'center') {
+    const chips = [when, dateLabel.replace(/요일$/, ''), city].filter(Boolean) as string[];
+    return (
+      <View style={{ alignItems: 'center', paddingTop: 4, paddingBottom: 2 }} testID="home-top-center">
+        <Text style={[s.big, { fontSize: Math.round(24 * C.font), textAlign: 'center' }]}>{l.trip.name}</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, marginTop: 8 }}>
+          {chips.map((c) => (
+            <View key={c} style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, backgroundColor: C.soft }}>
+              <Text style={{ fontSize: Math.round(12 * C.font), color: C.mute, fontWeight: '600' }}>{c}</Text>
+            </View>
+          ))}
+        </View>
+      </View>
+    );
+  }
+
   return (
     <View style={{ paddingTop: 4 }} testID="home-top-title">
       <Sub>
@@ -234,9 +282,43 @@ function BudgetWidget({ ctx }: { ctx: Ctx }) {
     </View>
   );
 
+  if (preset.budget === 'solid' || preset.budget === 'gradient') {
+    const on = C.onAccent;
+    const fill = preset.budget === 'gradient' ? { backgroundColor: C.accent, experimental_backgroundImage: `linear-gradient(135deg, ${C.accent}, ${C.accent2})` } : { backgroundColor: C.accent };
+    const onParts = [
+      { value: sm.actualSpent, color: on },
+      { value: sm.scheduled, color: mix(C.accent, on, 0.7) },
+      { value: sm.essentialUpcoming, color: mix(C.accent, on, 0.42) },
+      { value: sm.reserve, color: mix(C.accent, on, 0.22) },
+    ];
+    return (
+      <Card onPress={() => ctx.go('Money')} testID="w-budget" style={[fill as object, { borderColor: 'transparent' }]}>
+        <Text style={{ color: on, opacity: 0.85, fontSize: Math.round(13 * C.font) }}>{when} · 자유롭게 쓸 수 있는 돈</Text>
+        <Text style={[s.big, { color: free < 0 ? '#ffd3d0' : on }]}>{won(free)}</Text>
+        <Text style={{ color: on, opacity: 0.85, fontSize: Math.round(13 * C.font) }}>
+          남은 {daysLeft}일 동안 하루 {won(Math.max(0, Math.floor(free / daysLeft)))}씩 쓸 수 있어요
+        </Text>
+        <View style={{ marginTop: 10, height: 8, borderRadius: 4, overflow: 'hidden', flexDirection: 'row', gap: 2, backgroundColor: mix(C.accent, on, 0.12) }}>
+          {onParts.map((p, i) => (
+            <View key={i} style={{ flex: Math.max(0, p.value), backgroundColor: p.color }} />
+          ))}
+          <View style={{ flex: Math.max(0, free) }} />
+        </View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 8 }}>
+          {parts.map((p, i) => (
+            <Row key={p.label} style={{ gap: 5, justifyContent: 'flex-start' }}>
+              <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: onParts[i].color }} />
+              <Text style={{ color: on, opacity: 0.85, fontSize: Math.round(12 * C.font) }}>{p.label}</Text>
+            </Row>
+          ))}
+        </View>
+      </Card>
+    );
+  }
+
   if (preset.budget === 'strip')
     return (
-      <Card onPress={() => ctx.go('Money')} testID="w-budget">
+      <Card onPress={() => ctx.go('Money')} testID="w-budget" tone={0}>
         <Row>
           <Sub>자유롭게 쓸 수 있는 돈</Sub>
           <Text style={[s.body, s.num, { fontSize: Math.round(18 * C.font) }, free < 0 && { color: C.spent }]}>{won(free)}</Text>
@@ -249,7 +331,7 @@ function BudgetWidget({ ctx }: { ctx: Ctx }) {
 
   if (preset.budget === 'donut')
     return (
-      <Card onPress={() => ctx.go('Money')} testID="w-budget">
+      <Card onPress={() => ctx.go('Money')} testID="w-budget" tone={0}>
         <Row style={{ gap: 16 }}>
           <Donut parts={[...parts, { value: Math.max(0, free), color: C.free }]}>
             <Sub style={{ fontSize: 11 }}>쓸 수 있는 돈</Sub>
@@ -282,7 +364,7 @@ function BudgetWidget({ ctx }: { ctx: Ctx }) {
     const to = stops[0]?.city ?? l.trip.name;
     const code = (x: string) => (CODES[x] ?? x.slice(0, 3)).toUpperCase();
     return (
-      <Card onPress={() => ctx.go('Money')} testID="w-budget" style={{ padding: 0, overflow: 'hidden' }}>
+      <Card onPress={() => ctx.go('Money')} testID="w-budget" tone={0} style={{ padding: 0, overflow: 'hidden' }}>
         <View style={{ padding: 16 }}>
           <Row>
             <Sub style={{ letterSpacing: 1 }}>TRAVEL ONE PASS</Sub>
@@ -295,7 +377,7 @@ function BudgetWidget({ ctx }: { ctx: Ctx }) {
               <Text style={[s.big, { fontSize: 30 }]}>ICN</Text>
               <Sub>서울</Sub>
             </View>
-            <Text style={{ color: C.mute, fontSize: 16 }}>┈┈ ✈ ┈┈</Text>
+            <Text style={{ color: C.accentInk, fontSize: 16 }}>┈┈ ✈ ┈┈</Text>
             <View style={{ alignItems: 'flex-end' }}>
               <Text style={[s.big, { fontSize: 30 }]}>{code(to)}</Text>
               <Sub>{to}</Sub>
@@ -325,7 +407,7 @@ function BudgetWidget({ ctx }: { ctx: Ctx }) {
   }
 
   return (
-    <Card onPress={() => ctx.go('Money')} testID="w-budget">
+    <Card onPress={() => ctx.go('Money')} testID="w-budget" tone={0}>
       <Sub>
         {when} · 자유롭게 쓸 수 있는 돈
       </Sub>
@@ -341,6 +423,8 @@ function BudgetWidget({ ctx }: { ctx: Ctx }) {
   );
 }
 
+const CAT_ICON: Record<string, string> = { 식비: 'food', 쇼핑: 'bag', 교통: 'bus', 숙박: 'bed', 항공: 'plane', 관광: 'ticket', 입장료: 'ticket', 체험: 'ticket', 기타: 'card' };
+
 const CODES: Record<string, string> = { 도쿄: 'TYO', 오사카: 'OSA', 삿포로: 'SPK', 후쿠오카: 'FUK', 교토: 'UKY', 방콕: 'BKK', 다낭: 'DAD', 타이베이: 'TPE', 파리: 'PAR', 런던: 'LON', 뉴욕: 'NYC', 홍콩: 'HKG', 싱가포르: 'SIN', 하노이: 'HAN', 세부: 'CEB', 괌: 'GUM', 오키나와: 'OKA', 나고야: 'NGO' };
 
 function NextWidget({ ctx, half }: { ctx: Ctx; half: boolean }) {
@@ -353,15 +437,23 @@ function NextWidget({ ctx, half }: { ctx: Ctx; half: boolean }) {
         <Text style={[s.body, { fontWeight: '700' }]}>남은 일정이 없어요</Text>
       </Card>
     );
+  // 반칸이면 진한 카드 (파스텔 채움이면 옅은 색 카드)
+  const pastel = C.cardKind === 'tinted';
+  const inv = half && !pastel;
   return (
-    <Card testID="w-next" onPress={() => ctx.go('Plan')} style={half ? { backgroundColor: C.btn, borderColor: C.btn, minHeight: 130 } : undefined}>
-      <Text style={[s.sub, half && { color: C.dark ? '#3b4450' : '#9fb3d1' }, !half && { color: C.accent, fontWeight: '700' }]}>
+    <Card testID="w-next" onPress={() => ctx.go('Plan')} tone={2} style={inv ? { backgroundColor: C.btn, borderColor: C.btn, minHeight: 130 } : half ? { minHeight: 130 } : undefined}>
+      {half ? (
+        <View style={{ marginBottom: 8, alignSelf: 'flex-start' }}>
+          <Ico name={next.category === '식비' ? 'food' : next.category === '숙박' ? 'bed' : next.category === '항공' ? 'plane' : 'train'} color={inv ? C.onBtn : undefined} />
+        </View>
+      ) : null}
+      <Text style={[s.sub, inv && { color: mix(C.btn, C.onBtn, 0.6) }, !inv && { color: C.accentInk, fontWeight: '700' }]}>
         다음 · {next.day + 1}일차{next.time ? ` ${next.time}` : ''}
       </Text>
-      <Text style={[s.body, { fontWeight: '800', fontSize: Math.round(17 * C.font), marginTop: 2 }, half && { color: C.onBtn }]} numberOfLines={2}>
+      <Text style={[s.body, { fontWeight: '800', fontSize: Math.round(17 * C.font), marginTop: 2 }, inv && { color: C.onBtn }]} numberOfLines={2}>
         {next.title}
       </Text>
-      <Text style={[s.sub, half && { color: C.dark ? '#3b4450' : '#c4cfdf' }]} numberOfLines={2}>
+      <Text style={[s.sub, inv && { color: mix(C.btn, C.onBtn, 0.75) }]} numberOfLines={2}>
         {itineraryMeta(next)}
         {next.estimatedCost ? ` · ${won(next.estimatedCost)}` : ''}
       </Text>
@@ -372,7 +464,7 @@ function NextWidget({ ctx, half }: { ctx: Ctx; half: boolean }) {
 function TimelineWidget({ ctx }: { ctx: Ctx }) {
   const route = useDayRoute(ctx);
   return (
-    <Card testID="w-timeline" onPress={() => ctx.go('Plan')}>
+    <Card testID="w-timeline" tone={3} onPress={() => ctx.go('Plan')}>
       <Row>
         <H>{ctx.ph.phase === 'during' ? '오늘 시간표' : `${route.day + 1}일차 시간표`}</H>
         <Sub>{route.list.length}곳</Sub>
@@ -448,7 +540,10 @@ function TodayWidget({ ctx }: { ctx: Ctx }) {
   const left = limit - spent;
   const showLeft = preset.todayBudget === 'left' && limit > 0;
   return (
-    <Card testID="w-today" onPress={() => ctx.go('Money')} style={{ minHeight: 130, backgroundColor: C.tint, borderColor: C.tint }}>
+    <Card testID="w-today" onPress={() => ctx.go('Money')} tone={3} style={[{ minHeight: 130 }, C.cardKind === 'flat' && { backgroundColor: C.tint, borderColor: C.tint }]}>
+      <View style={{ marginBottom: 8, alignSelf: 'flex-start' }}>
+        <Ico name="coin" />
+      </View>
       <Sub>{showLeft ? '오늘 남은 돈' : '오늘 쓴 돈'}</Sub>
       <Text style={[s.body, s.num, { fontSize: Math.round(22 * C.font), marginTop: 2 }, showLeft && left < 0 && { color: C.spent }]}>{won(showLeft ? left : spent)}</Text>
       {limit > 0 ? (
@@ -498,11 +593,11 @@ function WeatherWidget({ ctx, half }: { ctx: Ctx; half: boolean }) {
   const reaches = forecastReaches(l.trip.startDate);
   const show = days.slice(ctx.ph.phase === 'during' ? Math.max(0, days.findIndex((d) => d.date >= new Date().toISOString().slice(0, 10))) : 0).slice(0, half ? 3 : 5);
   return (
-    <Card testID="w-weather" style={{ minHeight: 130 }} onPress={w.status === 'error' ? w.reload : undefined}>
+    <Card testID="w-weather" tone={1} style={{ minHeight: 130 }} onPress={w.status === 'error' ? w.reload : undefined}>
       <Sub>{st?.city ?? '여행지'} 날씨</Sub>
       {now && w.data ? (
         <Row style={{ justifyContent: 'flex-start', gap: 6, marginTop: 2 }}>
-          <Text style={{ fontSize: 26 }}>{now.emoji}</Text>
+          <Ico name={now.emoji} size={18} />
           <Text style={[s.body, s.num, { fontWeight: '900', fontSize: Math.round(22 * C.font) }]} testID="w-weather-now">
             {w.data.temp}°
           </Text>
@@ -543,7 +638,7 @@ function RecentWidget({ ctx }: { ctx: Ctx }) {
     .sort((a, b) => l.dateOf(b).localeCompare(l.dateOf(a)))
     .slice(0, 3);
   return (
-    <Card testID="w-recent" onPress={() => ctx.go('Transactions')}>
+    <Card testID="w-recent" tone={3} onPress={() => ctx.go('Transactions')}>
       <H>최근 결제</H>
       {list.length ? (
         list.map((t) => {
@@ -551,7 +646,8 @@ function RecentWidget({ ctx }: { ctx: Ctx }) {
           const base = won(l.personalAmount(t));
           const krwFirst = preset.currencyFirst === 'krw';
           return (
-            <Row key={t.transactionId} style={{ paddingVertical: 6 }}>
+            <Row key={t.transactionId} style={{ paddingVertical: 6, gap: 10 }}>
+              <Ico name={CAT_ICON[l.categoryOf(t)] ?? 'card'} size={17} />
               <View style={{ flex: 1 }}>
                 <Text style={[s.body, { fontWeight: '700' }]} numberOfLines={1}>
                   {l.merchantOf(t)}
@@ -578,7 +674,10 @@ function SettleWidget({ ctx }: { ctx: Ctx }) {
   const name = (id: string) => l.trip.members.find((m) => m.id === id)?.name ?? id;
   const t = r.transfers[0];
   return (
-    <Card testID="w-settle" onPress={() => ctx.go('Settlement')} style={{ minHeight: 130, backgroundColor: C.dark ? '#3a1f2a' : '#fde8ef', borderColor: 'transparent' }}>
+    <Card testID="w-settle" onPress={() => ctx.go('Settlement')} tone={1} style={[{ minHeight: 130 }, C.cardKind === 'flat' && { backgroundColor: C.dark ? '#3a1f2a' : '#fde8ef', borderColor: 'transparent' }]}>
+      <View style={{ marginBottom: 8, alignSelf: 'flex-start' }}>
+        <Ico name="ppl" />
+      </View>
       <Sub>정산</Sub>
       {l.trip.members.length < 2 ? (
         <Text style={[s.body, { fontWeight: '700' }]}>동행자를 초대하면 누가 얼마 보낼지 계산해요</Text>

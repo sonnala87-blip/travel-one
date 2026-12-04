@@ -5,11 +5,17 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useColorScheme } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { applyTheme, makeTokens } from '../ui/theme';
+import * as Font from 'expo-font';
+import { BUNDLED_FONTS, FONTS, applyTheme, makeTokens } from '../ui/theme';
 import { useApp } from '../store';
-import { BUILTIN, DEFAULT_PRESET, builtinOf, type ModeSetting, type StylePreset } from './presets';
+import { BUILTIN, DEFAULT_PRESET, builtinOf, lookOf, normalizePreset, type ModeSetting, type StylePreset } from './presets';
+import { installFontText } from '../ui/fontText';
 
 const KEY = 'travel-one/style/v1';
+/** 저장 형식 판: 2부터 '직접 꾸미기' 10개 항목. */
+const FORMAT = 2;
+
+installFontText();
 
 interface Saved {
   mode: ModeSetting;
@@ -19,9 +25,20 @@ interface Saved {
   perTrip: Record<string, string>;
   /** 첫 실행 때 스타일을 골랐는지. */
   picked: boolean;
+  format?: number;
 }
 
-const initial: Saved = { mode: 'light', activeId: DEFAULT_PRESET, custom: [], perTrip: {}, picked: false };
+const initial: Saved = { mode: 'light', activeId: DEFAULT_PRESET, custom: [], perTrip: {}, picked: false, format: FORMAT };
+
+/** 예전 저장값 고치기: 나만의 프리셋에 새 항목을 채우고, 처음 판(test-19까지)이면 새 기본 스타일(포근한 베이지)로 시작. */
+function migrate(v: Partial<Saved>): Saved {
+  const s: Saved = { ...initial, ...v, custom: (v.custom ?? []).map((c) => normalizePreset(c)) };
+  if ((v.format ?? 1) < FORMAT) {
+    if (builtinOf(s.activeId)) s.activeId = DEFAULT_PRESET;
+    s.format = FORMAT;
+  }
+  return s;
+}
 
 interface StyleApi {
   loaded: boolean;
@@ -52,6 +69,10 @@ interface StyleApi {
   markPicked: () => void;
   /** 바로 전 상태로 되돌리기 (바꾼 뒤 '되돌리기'). */
   undo: () => void;
+  /** 되돌릴 게 있는지. */
+  canUndo: boolean;
+  /** 고른 글씨체를 내려받는 중이면 'loading', 못 받았으면 'error'. */
+  fontState: 'ready' | 'loading' | 'error';
 }
 
 const Ctx = createContext<StyleApi | null>(null);
@@ -72,10 +93,18 @@ export function StyleProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     AsyncStorage.getItem(KEY)
       .then((v) => {
-        if (v) setSt({ ...initial, ...(JSON.parse(v) as Partial<Saved>) });
+        if (v) setSt(migrate(JSON.parse(v) as Partial<Saved>));
       })
       .catch(() => {})
       .finally(() => setLoaded(true));
+  }, []);
+
+  // 글꼴: 앱에 든 주아·고운돋움은 바로 읽고, 나머지는 고를 때 내려받는다
+  const [fonts, setFonts] = useState<Record<string, 'ready' | 'loading' | 'error'>>({});
+  useEffect(() => {
+    Font.loadAsync(BUNDLED_FONTS)
+      .then(() => setFonts((f) => ({ ...f, ...Object.fromEntries(Object.keys(BUNDLED_FONTS).map((k) => [k, 'ready'])) })))
+      .catch(() => setFonts((f) => ({ ...f, ...Object.fromEntries(Object.keys(BUNDLED_FONTS).map((k) => [k, 'error'])) })));
   }, []);
 
   useEffect(() => {
@@ -98,15 +127,36 @@ export function StyleProvider({ children }: { children: React.ReactNode }) {
   const find = useCallback((id: string | undefined) => (id ? presets.find((p) => p.id === id) : undefined), [presets]);
   const tripPresetId = activeTripId && st.perTrip[activeTripId] && find(st.perTrip[activeTripId]) ? st.perTrip[activeTripId] : null;
   const preset = find(tripPresetId ?? st.activeId) ?? BUILTIN[0];
-  const dark = st.mode === 'dark' || (st.mode === 'auto' && system === 'dark') || (st.mode === 'time' && night);
+  const modeDark = st.mode === 'dark' || (st.mode === 'auto' && system === 'dark') || (st.mode === 'time' && night);
+
+  // 고른 글씨체 중 아직 없는 글꼴 내려받기
+  const files = FONTS[preset.font]?.files;
+  useEffect(() => {
+    if (!files) return;
+    const need = Object.entries(files).filter(([k]) => !fonts[k] || fonts[k] === 'error');
+    if (!need.length) return;
+    setFonts((f) => ({ ...f, ...Object.fromEntries(need.map(([k]) => [k, 'loading'])) }));
+    need.forEach(([k, uri]) =>
+      Font.loadAsync({ [k]: uri })
+        .then(() => setFonts((f) => ({ ...f, [k]: 'ready' })))
+        .catch(() => setFonts((f) => ({ ...f, [k]: 'error' }))),
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [preset.font]);
+  const fontNames = [FONTS[preset.font]?.head, FONTS[preset.font]?.body].filter(Boolean) as string[];
+  const fontState = fontNames.some((n) => fonts[n] === 'error') ? 'error' : fontNames.some((n) => fonts[n] !== 'ready') ? 'loading' : 'ready';
 
   // 색·모양 토큰을 지금 값으로 (렌더 중에 바로 바꿔 아래 화면들이 새 값을 읽게)
-  const sig = `${dark}|${preset.accent}|${preset.corner}|${preset.bigText}`;
+  const look = lookOf(preset);
+  const ready = (n: string) => fonts[n] === 'ready';
+  const sig = `${modeDark}|${JSON.stringify(look)}|${fontNames.map(ready).join()}`;
   const ver = useRef({ sig: '', n: 0 });
   if (ver.current.sig !== sig) {
-    applyTheme(makeTokens({ dark, accent: preset.accent, corner: preset.corner, bigText: preset.bigText }));
+    applyTheme(makeTokens({ dark: modeDark, look, fontsReady: ready }));
     ver.current = { sig, n: ver.current.n + 1 };
   }
+  // '(다크)' 색은 밝게 모드에서도 어둡다
+  const dark = modeDark || makeTokens({ dark: false, look }).dark;
 
   const toastUndo = useCallback(
     (text: string) => {
@@ -156,11 +206,11 @@ export function StyleProvider({ children }: { children: React.ReactNode }) {
       if (cur.builtin) {
         const id = newId();
         const copy: StylePreset = { ...cur, ...patch, id, name: nextName(st.custom), builtin: false, base: cur.id };
-        save((s) => ({ ...s, custom: [...s.custom, copy], ...(tripPresetId && activeTripId ? { perTrip: { ...s.perTrip, [activeTripId]: id } } : { activeId: id }) }));
+        save((s) => ({ ...s, custom: [...s.custom, copy], ...(tripPresetId && activeTripId ? { perTrip: { ...s.perTrip, [activeTripId]: id } } : { activeId: id }) }), true);
         showToast({ text: `'${cur.name}'을(를) 바탕으로 '${copy.name}'을(를) 만들어 고쳤어요` });
         return id;
       }
-      save((s) => ({ ...s, custom: s.custom.map((p) => (p.id === cur.id ? { ...p, ...patch } : p)) }));
+      save((s) => ({ ...s, custom: s.custom.map((p) => (p.id === cur.id ? { ...p, ...patch } : p)) }), true);
       return cur.id;
     },
     createFrom: (id, name) => {
@@ -198,6 +248,8 @@ export function StyleProvider({ children }: { children: React.ReactNode }) {
       }),
     markPicked: () => save((s) => ({ ...s, picked: true })),
     undo: () => undoRef.current(),
+    canUndo: !!prev.current,
+    fontState,
   };
 
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>;

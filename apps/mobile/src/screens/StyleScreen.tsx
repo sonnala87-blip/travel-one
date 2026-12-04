@@ -1,6 +1,6 @@
 /**
- * 화면 스타일: 화면 모드(밝게/어둡게/자동) · 기본 스타일 3개 · 나만의 프리셋 · 지금 프리셋 세부 설정.
- * 첫 실행 때는 StylePickScreen으로 기본 스타일 3개 중 하나를 고른다.
+ * 화면 스타일: 화면 모드(밝게/어둡게/자동) · 기본 스타일 4개 · 나만의 프리셋 · 직접 꾸미기(10개 항목) · 그 밖의 설정.
+ * 첫 실행 때는 StylePickScreen으로 기본 스타일 4개 중 하나를 고른다.
  */
 import React, { useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
@@ -8,45 +8,62 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../store';
 import { useStyle } from '../style/StyleProvider';
 import { ALL_WIDGETS, BUILTIN, MODE_LABEL, OPTION_LABEL, WIDGETS, type ModeSetting, type StylePreset, type WidgetId } from '../style/presets';
-import { ACCENTS, C, type AccentId } from '../ui/theme';
+import { C, CARDS, FONTS, PALETTES, paletteOf } from '../ui/theme';
+import { LookBuilder } from './LookBuilder';
 import { Button, Card, H, Row, Screen, Sub, Toggle, s } from '../ui/kit';
 import { CoachSpot } from '../ui/Coach';
 import { DragList } from '../ui/DragList';
 
 /** 기본 스타일 작은 그림 (색·위쪽 모양). */
 function Thumb({ p, dark, w = 96 }: { p: StylePreset; dark: boolean; w?: number }) {
-  const a = ACCENTS[p.accent][dark ? 'dark' : 'light'];
-  const bg = dark ? '#0f1216' : '#f4f5f7';
-  const card = dark ? '#181c22' : '#ffffff';
+  const sw = paletteOf(p.palette, dark);
+  const a = sw.acc;
   const h = Math.round(w * 0.72);
+  const r = { square: 2, small: 4, round: 6, soft: 7, pill: 9 }[p.radius] ?? 6;
+  const card = p.card === 'tinted' ? mixHex(sw.card, sw.acc, 0.14) : p.card === 'outline' ? sw.bg : sw.card;
+  const border = p.card === 'outline' || p.card === 'brutal' ? { borderWidth: 1, borderColor: sw.ink } : p.card === 'edge' ? { borderLeftWidth: 3, borderLeftColor: a } : null;
   return (
-    <View style={{ width: w, height: h, borderRadius: 10, overflow: 'hidden', backgroundColor: bg, padding: 5, gap: 4 }}>
+    <View style={{ width: w, height: h, borderRadius: 10, overflow: 'hidden', backgroundColor: sw.bg, padding: 5, gap: 4, borderWidth: 1, borderColor: sw.line }}>
       {p.top === 'photo' ? (
-        <View style={{ height: h * 0.32, borderRadius: 6, backgroundColor: a, opacity: 0.85 }} />
+        <View style={{ height: h * 0.3, borderRadius: r, backgroundColor: a, opacity: 0.85 }} />
+      ) : p.top === 'band' ? (
+        <View style={{ height: h * 0.22, margin: -5, marginBottom: 0, backgroundColor: a }} />
       ) : p.top === 'map' ? (
-        <View style={{ height: h * 0.32, borderRadius: 6, backgroundColor: dark ? '#1b2a25' : '#dfeee6', justifyContent: 'center' }}>
+        <View style={{ height: h * 0.3, borderRadius: r, backgroundColor: sw.soft, justifyContent: 'center' }}>
           <View style={{ height: 2, marginHorizontal: 8, backgroundColor: a, transform: [{ rotate: '-8deg' }] }} />
         </View>
+      ) : p.top === 'greet' ? (
+        <View style={{ gap: 2, marginTop: 2 }}>
+          <View style={{ height: 6, width: '70%', borderRadius: 3, backgroundColor: sw.ink }} />
+          <View style={{ height: 6, width: '50%', borderRadius: 3, backgroundColor: sw.ink }} />
+        </View>
       ) : (
-        <View style={{ height: 6, width: '55%', borderRadius: 3, backgroundColor: dark ? '#e9edf2' : '#111418', marginTop: 2 }} />
+        <View style={{ height: 6, width: '55%', borderRadius: 3, backgroundColor: sw.ink, marginTop: 2, alignSelf: p.top === 'center' ? 'center' : 'flex-start' }} />
       )}
-      <View style={{ flex: 1, borderRadius: 6, backgroundColor: card, padding: 4, justifyContent: 'space-between' }}>
-        <View style={{ height: 6, width: '70%', borderRadius: 3, backgroundColor: dark ? '#e9edf2' : '#111418' }} />
-        <View style={{ height: 4, borderRadius: 2, backgroundColor: a }} />
+      <View style={[{ flex: 1, borderRadius: r, backgroundColor: p.budget === 'solid' || p.budget === 'gradient' ? a : card, padding: 4, justifyContent: 'space-between' }, border]}>
+        <View style={{ height: 6, width: '70%', borderRadius: 3, backgroundColor: p.budget === 'solid' || p.budget === 'gradient' ? sw.on : sw.ink }} />
+        <View style={{ height: 4, borderRadius: 2, backgroundColor: p.budget === 'solid' || p.budget === 'gradient' ? sw.on : a }} />
       </View>
       {p.layout === 'bento' ? (
         <View style={{ flexDirection: 'row', gap: 4, height: h * 0.18 }}>
-          <View style={{ flex: 1, borderRadius: 5, backgroundColor: card }} />
-          <View style={{ flex: 1, borderRadius: 5, backgroundColor: a, opacity: 0.25 }} />
+          <View style={[{ flex: 1, borderRadius: r, backgroundColor: card }, border]} />
+          <View style={[{ flex: 1, borderRadius: r, backgroundColor: p.card === 'tinted' ? mixHex(sw.card, sw.acc2, 0.2) : card }, border]} />
         </View>
       ) : (
-        <View style={{ height: h * 0.18, borderRadius: 5, backgroundColor: card }} />
+        <View style={[{ height: h * 0.18, borderRadius: r, backgroundColor: card }, border]} />
       )}
     </View>
   );
 }
 
+const mixHex = (x: string, y: string, t: number) => {
+  const h = (v: string) => parseInt(v.slice(1, 7), 16);
+  const [a, b] = [h(x), h(y)];
+  return `#${[16, 8, 0].map((sh) => Math.round(((a >> sh) & 255) + (((b >> sh) & 255) - ((a >> sh) & 255)) * t).toString(16).padStart(2, '0')).join('')}`;
+};
+
 const DESC: Record<string, string> = {
+  sand: '주아 글씨와 모래 베이지, 탑승권 카드로 포근하게',
   clean: '숫자가 크고 칸이 나뉘어 한눈에 봐요',
   mood: '여행지 사진과 탑승권으로 설레게',
   guide: '오늘 동선 지도와 시간표 위주',
@@ -60,7 +77,7 @@ export function StylePickScreen() {
   return (
     <ScrollView style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ padding: 20, paddingTop: insets.top + 28, paddingBottom: insets.bottom + 28, gap: 14 }}>
       <Text style={[s.big, { fontSize: 26 }]}>어떤 화면이 편하세요?</Text>
-      <Sub>보기 편한 스타일을 골라 주세요. 나중에 오른쪽 위 내 메뉴 → 화면 스타일에서 언제든 바꾸거나, 색·카드·탭을 골라 나만의 프리셋을 만들 수 있어요.</Sub>
+      <Sub>보기 편한 스타일을 골라 주세요. 나중에 오른쪽 위 내 메뉴 → 화면 스타일 → 직접 꾸미기에서 글씨체·색·카드·탭 등 10가지를 골라 나만의 프리셋을 만들 수 있어요.</Sub>
       {BUILTIN.map((p) => (
         <Pressable key={p.id} onPress={() => setSel(p.id)} accessibilityRole="radio" accessibilityState={{ selected: sel === p.id }} testID={`pick-${p.id}`} style={[s.card, { flexDirection: 'row', gap: 14, alignItems: 'center', borderWidth: 2, borderColor: sel === p.id ? C.accent : C.line }]}>
           <Thumb p={p} dark={st.dark} w={104} />
@@ -68,7 +85,7 @@ export function StylePickScreen() {
             <Text style={[s.body, { fontWeight: '800', fontSize: 18 }]}>{p.name}</Text>
             <Sub>{DESC[p.id]}</Sub>
             <Sub style={{ marginTop: 4 }}>
-              {OPTION_LABEL.top[p.top]} · 예산 {OPTION_LABEL.budget[p.budget]} · {ACCENTS[p.accent].name}
+              {FONTS[p.font].name.split(' ')[0]} · {PALETTES[p.palette].name} · {CARDS[p.card]}
             </Sub>
           </View>
         </Pressable>
@@ -154,12 +171,12 @@ export function StyleScreen() {
 
       <Card>
         <H>기본 스타일</H>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {BUILTIN.map((b) => {
             const sel = p.id === b.id;
             return (
-              <Pressable key={b.id} onPress={() => st.select(b.id)} accessibilityRole="radio" accessibilityState={{ selected: sel }} testID={`style-${b.id}`} style={{ flex: 1, alignItems: 'center', padding: 6, borderRadius: 12, borderWidth: 2, borderColor: sel ? C.accent : 'transparent' }}>
-                <Thumb p={b} dark={st.dark} w={88} />
+              <Pressable key={b.id} onPress={() => st.select(b.id)} accessibilityRole="radio" accessibilityState={{ selected: sel }} testID={`style-${b.id}`} style={{ width: '47%', flexGrow: 1, alignItems: 'center', padding: 6, borderRadius: 12, borderWidth: 2, borderColor: sel ? C.accent : 'transparent' }}>
+                <Thumb p={b} dark={st.dark} w={120} />
                 <Text style={[s.sub, { fontWeight: '800', color: C.ink, marginTop: 6 }]}>{b.name}</Text>
               </Pressable>
             );
@@ -169,7 +186,7 @@ export function StyleScreen() {
 
       <Card>
         <H>나만의 프리셋</H>
-        {st.custom.length ? null : <Sub>아래 세부 설정을 고치면 지금 스타일을 바탕으로 나만의 프리셋이 만들어져요. 여러 개 저장하고 이름을 붙일 수 있어요.</Sub>}
+        {st.custom.length ? null : <Sub>아래 직접 꾸미기나 세부 설정을 고치면 지금 스타일을 바탕으로 나만의 프리셋이 만들어져요. 여러 개 저장하고 이름을 붙일 수 있어요.</Sub>}
         {st.custom.map((c) => {
           const sel = p.id === c.id;
           const baseName = BUILTIN.find((b) => b.id === c.base)?.name;
@@ -182,7 +199,7 @@ export function StyleScreen() {
                 </Row>
               ) : (
                 <Pressable onPress={() => st.select(c.id)} accessibilityRole="radio" accessibilityState={{ selected: sel }} testID={`preset-${c.id}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                  <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: ACCENTS[c.accent][st.dark ? 'dark' : 'light'] }} />
+                  <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: paletteOf(c.palette, st.dark).acc }} />
                   <View style={{ flex: 1 }}>
                     <Text style={[s.body, { fontWeight: sel ? '800' : '600' }]}>{c.name}</Text>
                     <Sub>
@@ -222,31 +239,17 @@ export function StyleScreen() {
         </Card>
       ) : null}
 
+      <LookBuilder />
+
       <CoachSpot id="style-detail">
       <Card testID="style-detail">
-        <H>지금 프리셋 세부 설정</H>
+        <H>그 밖의 설정</H>
         <Sub>
           지금: {p.name}
           {p.builtin ? ' (기본 스타일을 고치면 복사본이 나만의 프리셋으로 저장돼요)' : ''}
         </Sub>
-        <Text style={[s.label, { marginTop: 12 }]}>디자인</Text>
-        <Option id="top" title="'지금 여행' 위쪽" value={p.top} labels={OPTION_LABEL.top} onChange={(v) => set({ top: v })} />
-        <Option id="budget" title="예산 카드" value={p.budget} labels={OPTION_LABEL.budget} onChange={(v) => set({ budget: v })} />
+        <Text style={[s.label, { marginTop: 12 }]}>디자인 (그 밖)</Text>
         <Option id="layout" title="배치" value={p.layout} labels={OPTION_LABEL.layout} onChange={(v) => set({ layout: v })} />
-        <View style={{ paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: C.line }}>
-          <Text style={[s.body, { fontWeight: '700' }]}>강조 색</Text>
-          <View style={{ flexDirection: 'row', gap: 12, marginTop: 8, flexWrap: 'wrap' }}>
-            {(Object.keys(ACCENTS) as AccentId[]).map((a) => (
-              <Pressable key={a} onPress={() => set({ accent: a })} accessibilityRole="radio" accessibilityLabel={ACCENTS[a].name} accessibilityState={{ selected: p.accent === a }} testID={`opt-accent-${a}`} style={{ alignItems: 'center', gap: 2 }}>
-                <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: ACCENTS[a][st.dark ? 'dark' : 'light'], borderWidth: 3, borderColor: p.accent === a ? C.ink : 'transparent' }} />
-                <Text style={[s.sub, { fontSize: 11 }]}>{ACCENTS[a].name}</Text>
-              </Pressable>
-            ))}
-          </View>
-        </View>
-        <Option id="corner" title="모서리" value={p.corner} labels={OPTION_LABEL.corner} onChange={(v) => set({ corner: v })} />
-        <Option id="text" title="글자 크기" value={bool(p.bigText)} labels={OPTION_LABEL.bigText} onChange={(v) => set({ bigText: v === 'true' })} />
-        <Option id="tab" title="아래 탭" value={p.tab} labels={OPTION_LABEL.tab} onChange={(v) => set({ tab: v })} />
         <Option id="tablabel" title="탭 글자" value={bool(p.tabLabels)} labels={OPTION_LABEL.tabLabels} onChange={(v) => set({ tabLabels: v === 'true' })} />
 
         <Text style={[s.label, { marginTop: 14 }]}>기능</Text>

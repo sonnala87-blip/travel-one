@@ -31,13 +31,13 @@ import { CoachScreen, CoachSpot, HelpButton } from './ui/Coach';
 import { ItineraryScreen } from './screens/ItineraryScreen';
 import { AutoPlanScreen } from './screens/AutoPlanScreen';
 import { useApp } from './store';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useStyle } from './style/StyleProvider';
 import { StyleScreen } from './screens/StyleScreen';
 import { MenuButton } from './ui/MenuButton';
 import { RecapScreen } from './screens/RecapScreen';
 import { C } from './ui/theme';
+import { TabBar } from './ui/TabBar';
 
 export type RootStack = {
   Tabs: undefined;
@@ -139,22 +139,14 @@ const coachLayout = ({ children, route, navigation }: { children: React.ReactEle
 function Tabs() {
   const { ledger } = useApp();
   const { preset } = useStyle();
-  const insets = useSafeAreaInsets();
   const review = ledger.summary().needsReviewCount;
-  const pill = preset.tab === 'pill';
   return (
     <Tab.Navigator
       backBehavior="history"
       initialRouteName={preset.startScreen}
       screenLayout={coachLayout as never}
+      tabBar={(props) => <TabBar {...props} look={preset.tab} labels={preset.tabLabels} />}
       screenOptions={({ navigation, route }) => ({
-        tabBarActiveTintColor: C.accent,
-        tabBarInactiveTintColor: C.mute,
-        tabBarShowLabel: preset.tabLabels,
-        tabBarLabelStyle: { fontWeight: '700', fontSize: 11 },
-        tabBarStyle: pill
-          ? { marginHorizontal: 14, marginBottom: insets.bottom + 10, height: 64, paddingBottom: 8, paddingTop: 6, borderRadius: 32, borderTopWidth: 0, backgroundColor: C.card, elevation: 10, shadowColor: '#000', shadowOpacity: 0.14, shadowRadius: 14, shadowOffset: { width: 0, height: 4 } }
-          : { backgroundColor: C.card, borderTopColor: C.line },
         sceneStyle: { backgroundColor: C.bg },
         headerStyle: { backgroundColor: C.card },
         headerTintColor: C.ink,

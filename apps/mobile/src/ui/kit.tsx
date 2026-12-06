@@ -1,6 +1,7 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
-import { C, onThemeChange } from './theme';
+import { C, cardTone, onThemeChange } from './theme';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { NavigationRouteContext } from '@react-navigation/native';
 import { CoachSpot, useCoach } from './Coach';
 
@@ -55,15 +56,17 @@ export interface ScreenScroll {
 const ScreenScrollCtx = React.createContext<ScreenScroll | null>(null);
 export const useScreenScroll = () => React.useContext(ScreenScrollCtx);
 
-export function Card({ children, style, onPress, testID }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void; testID?: string }) {
+/** tone: 파스텔 채움 카드일 때 카드마다 다른 옅은 색 (0~3). */
+export function Card({ children, style, onPress, testID, tone }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void; testID?: string; tone?: number }) {
+  const t = tone != null && C.cardKind === 'tinted' ? { backgroundColor: cardTone(tone) } : null;
   if (onPress)
     return (
-      <Pressable testID={testID} onPress={onPress} style={({ pressed }) => [s.card, pressed && { opacity: 0.7 }, style]} accessibilityRole="button">
+      <Pressable testID={testID} onPress={onPress} style={({ pressed }) => [s.card, t, pressed && { opacity: 0.7 }, style]} accessibilityRole="button">
         {children}
       </Pressable>
     );
   return (
-    <View testID={testID} style={[s.card, style]}>
+    <View testID={testID} style={[s.card, t, style]}>
       {children}
     </View>
   );
@@ -173,7 +176,7 @@ export function Banner({ text, tone = 'warn', onPress, action }: { text: string;
 export function ListItem({ title, subtitle, right, rightSub, onPress, icon, testID }: { title: string; subtitle?: string; right?: string; rightSub?: string; onPress?: () => void; icon?: string; testID?: string }) {
   return (
     <Pressable testID={testID} onPress={onPress} disabled={!onPress} style={({ pressed }) => [s.item, pressed && { backgroundColor: C.soft2 }]}>
-      {icon ? <Text style={s.icon}>{icon}</Text> : null}
+      {icon ? (iconKeyOf(icon) && C.icon !== 'emoji' ? <View style={{ width: 40 }}><Ico name={icon} size={16} /></View> : <Text style={s.icon}>{icon}</Text>) : null}
       <View style={{ flex: 1 }}>
         <Text style={s.body} numberOfLines={1}>
           {title}
@@ -195,6 +198,93 @@ export function ListItem({ title, subtitle, right, rightSub, onPress, icon, test
   );
 }
 
+type IonName = React.ComponentProps<typeof Ionicons>['name'];
+/** 아이콘 이름 → 선 아이콘·이모지. */
+export const ICON_SET: Record<string, { ion: string; emoji: string }> = {
+  train: { ion: 'train', emoji: '🚇' },
+  walk: { ion: 'walk', emoji: '🚶' },
+  sun: { ion: 'sunny', emoji: '☀️' },
+  cloud: { ion: 'partly-sunny', emoji: '🌤️' },
+  rain: { ion: 'rainy', emoji: '🌧️' },
+  snow: { ion: 'snow', emoji: '❄️' },
+  coin: { ion: 'wallet', emoji: '👛' },
+  ppl: { ion: 'people', emoji: '👥' },
+  food: { ion: 'restaurant', emoji: '🍜' },
+  bag: { ion: 'bag-handle', emoji: '🛍️' },
+  bus: { ion: 'bus', emoji: '🚌' },
+  bed: { ion: 'bed', emoji: '🏨' },
+  plane: { ion: 'airplane', emoji: '✈️' },
+  ticket: { ion: 'ticket', emoji: '🎟️' },
+  pin: { ion: 'location', emoji: '📍' },
+  card: { ion: 'card', emoji: '💳' },
+  bell: { ion: 'notifications', emoji: '🔔' },
+  map: { ion: 'map', emoji: '🗺️' },
+  receipt: { ion: 'receipt', emoji: '🧾' },
+  camera: { ion: 'camera', emoji: '📷' },
+  cal: { ion: 'calendar', emoji: '📅' },
+  check: { ion: 'checkmark-circle', emoji: '✅' },
+  add: { ion: 'add-circle', emoji: '➕' },
+  gift: { ion: 'gift', emoji: '🎁' },
+  star: { ion: 'star', emoji: '⭐' },
+  home: { ion: 'home', emoji: '🏠' },
+};
+/** 이모지 → 아이콘 이름 (예전 화면이 이모지로 넘기는 아이콘). */
+const FROM_EMOJI: Record<string, string> = Object.fromEntries(Object.entries(ICON_SET).map(([k, v]) => [v.emoji, k]));
+Object.assign(FROM_EMOJI, { '🍽️': 'food', '🍱': 'food', '☕': 'food', '🚕': 'bus', '🚆': 'train', '🚄': 'train', '🛫': 'plane', '🏠': 'home', '🗓️': 'cal', '💰': 'coin', '💵': 'coin', '🎫': 'ticket', '🛒': 'bag', '⛅': 'cloud', '☁️': 'cloud', '🌦️': 'rain' });
+export const iconKeyOf = (emoji: string) => FROM_EMOJI[emoji];
+
+/**
+ * 고른 아이콘 모양으로 그린다: 옅은 네모 칸·선만·색 동그라미·두 가지 색·이모지.
+ * name은 ICON_SET 이름 또는 이모지. 모르는 이모지는 그대로 보인다.
+ */
+export function Ico({ name, size = 19, color }: { name: string; size?: number; color?: string }) {
+  const key = ICON_SET[name] ? name : iconKeyOf(name);
+  const set = key ? ICON_SET[key] : undefined;
+  const box = Math.round(size * 1.9);
+  const mode = C.icon;
+  const emoji = set?.emoji ?? name;
+  if (mode === 'emoji' || !set) {
+    return (
+      <View style={{ width: box, height: box, borderRadius: box / 2, backgroundColor: mode === 'emoji' ? C.soft : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+        <Text style={{ fontSize: size }}>{emoji}</Text>
+      </View>
+    );
+  }
+  const filled = set.ion as IonName;
+  const outline = `${set.ion}-outline` as IonName;
+  if (mode === 'line') return <Ionicons name={outline} size={size + 3} color={color ?? C.accentInk} />;
+  if (mode === 'solid')
+    return (
+      <View style={{ width: box, height: box, borderRadius: box / 2, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' }}>
+        <Ionicons name={outline} size={size} color={C.onAccent} />
+      </View>
+    );
+  if (mode === 'duo')
+    return (
+      <View style={{ width: box, height: box, borderRadius: Math.round(C.radius * 0.6) + 4, backgroundColor: cardMix(C.accent2, 0.2), alignItems: 'center', justifyContent: 'center' }}>
+        <Ionicons name={filled} size={size} color={cardMix(C.accent, 0.35)} style={{ position: 'absolute' }} />
+        <Ionicons name={outline} size={size} color={C.accentInk} />
+      </View>
+    );
+  return (
+    <View style={{ width: box, height: box, borderRadius: Math.round(C.radius * 0.6), backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}>
+      <Ionicons name={outline} size={size} color={color ?? C.accentInk} />
+    </View>
+  );
+}
+const cardMix = (c: string, t: number) => {
+  // 카드 색에 c를 t만큼 섞기
+  const h = (x: string) => parseInt(x.slice(1, 7), 16);
+  const a = h(C.card);
+  const b = h(c);
+  const ch = (n: number, sh: number) => {
+    const x = (a >> sh) & 255;
+    const y = (n >> sh) & 255;
+    return Math.round(x + (y - x) * t);
+  };
+  return `#${[16, 8, 0].map((sh) => ch(b, sh).toString(16).padStart(2, '0')).join('')}`;
+};
+
 export function Empty({ text }: { text: string }) {
   return <Text style={[s.sub, { textAlign: 'center', paddingVertical: 24 }]}>{text}</Text>;
 }
@@ -204,8 +294,16 @@ const f = (n: number) => Math.round(n * C.font);
 const make = () =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: C.bg },
-    screenPad: { padding: 16, paddingBottom: 48, gap: 12 },
-    card: { backgroundColor: C.card, borderRadius: C.radius, padding: 16, borderWidth: C.cardBorder === 0.5 ? StyleSheet.hairlineWidth : C.cardBorder, borderColor: C.line },
+    screenPad: { padding: 16, paddingBottom: 48, gap: C.gap },
+    card: {
+      backgroundColor: C.cardBg,
+      borderRadius: C.radius,
+      padding: C.pad,
+      borderWidth: C.cardBorder === 0.5 ? StyleSheet.hairlineWidth : C.cardBorder,
+      borderColor: C.cardBorderColor,
+      ...(C.cardEdge ? { borderLeftWidth: C.cardEdge, borderLeftColor: C.accent } : null),
+      ...(C.shadow ? { boxShadow: C.shadow } : null),
+    },
     h: { fontSize: f(17), fontWeight: '800', color: C.ink, marginBottom: 8 },
     sub: { fontSize: f(13), color: C.mute, lineHeight: f(18) },
     body: { fontSize: f(15), color: C.ink, lineHeight: f(21) },

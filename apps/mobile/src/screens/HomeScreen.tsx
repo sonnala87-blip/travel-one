@@ -21,6 +21,7 @@ import { detailTargets } from '../tripStops';
 import { itineraryMeta } from './ItineraryScreen';
 import { WidgetEditor } from './StyleScreen';
 import { RecapPrompt } from './RecapScreen';
+import { TripMenu } from '../ui/TripMenu';
 
 type Go = (name: string, params?: object) => void;
 const POSTER = require('../../assets/media/sapporo-poster.jpg');
@@ -129,6 +130,9 @@ function useDayRoute(ctx: Ctx) {
 
 function Top({ ctx }: { ctx: Ctx }) {
   const { ledger: l } = useApp();
+  const nav = useNavigation();
+  // 지운 뒤에는 이 여행 화면에 머무르지 않고 앞 화면으로
+  const more = (light?: boolean) => <TripMenu tripId={l.trip.tripId} tripName={l.trip.name} light={light} testID="home-trip-more" onDeleted={() => nav.canGoBack() && nav.goBack()} />;
   const { preset } = useStyle();
   const { when, city } = useWhen(ctx);
   const route = useDayRoute(ctx);
@@ -141,6 +145,7 @@ function Top({ ctx }: { ctx: Ctx }) {
       <View style={{ height: 190, borderRadius: C.radius, overflow: 'hidden', backgroundColor: C.accent }} testID="home-top-photo">
         <Image source={photo?.url ? { uri: photo.url } : POSTER} style={{ position: 'absolute', width: '100%', height: '100%' }} resizeMode="cover" />
         <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: C.dark ? 'rgba(5,8,14,0.55)' : 'rgba(15,22,34,0.28)' }} />
+        <View style={{ position: 'absolute', top: 8, right: 8, zIndex: 1 }}>{more(true)}</View>
         <View style={{ flex: 1, justifyContent: 'flex-end', padding: 16 }}>
           <Text style={{ color: 'rgba(255,255,255,0.92)', fontWeight: '700' }}>{dateLabel}</Text>
           <Text style={{ color: '#fff', fontWeight: '900', fontSize: Math.round(28 * C.font), textShadowColor: 'rgba(0,0,0,0.4)', textShadowRadius: 8 }}>
@@ -158,9 +163,12 @@ function Top({ ctx }: { ctx: Ctx }) {
       <View testID="home-top-map">
         {pts.length ? <RouteMap points={pts} height={190} current={0} /> : null}
         <Card style={{ marginTop: pts.length ? -28 : 0, marginHorizontal: pts.length ? 10 : 0 }}>
-          <Sub>
-            {l.trip.name} · {when}
-          </Sub>
+          <Row style={{ alignItems: 'flex-start' }}>
+            <Sub style={{ flex: 1 }}>
+              {l.trip.name} · {when}
+            </Sub>
+            {more()}
+          </Row>
           <Text style={[s.body, { fontWeight: '800', fontSize: Math.round(18 * C.font) }]}>
             {ctx.ph.phase === 'during' ? '오늘' : `${route.day + 1}일차`} {route.list.length}곳{minutes ? ` · 이동 ${Math.floor(minutes / 60) ? `${Math.floor(minutes / 60)}시간 ` : ''}${minutes % 60}분` : ''}
           </Text>
@@ -219,10 +227,13 @@ function Top({ ctx }: { ctx: Ctx }) {
 
   return (
     <View style={{ paddingTop: 4 }} testID="home-top-title">
-      <Sub>
-        {when}
-        {city ? ` · ${city}` : ''}
-      </Sub>
+      <Row style={{ alignItems: 'flex-start' }}>
+        <Sub style={{ flex: 1 }}>
+          {when}
+          {city ? ` · ${city}` : ''}
+        </Sub>
+        {more()}
+      </Row>
       <Text style={[s.big, { fontSize: Math.round(26 * C.font) }]}>{l.trip.name}</Text>
     </View>
   );

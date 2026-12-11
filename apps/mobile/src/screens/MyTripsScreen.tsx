@@ -17,6 +17,7 @@ import { TripRouteMap, type StopSel, type TripPlace } from '../ui/TripRouteMap';
 import { C } from '../ui/theme';
 import { CoachSpot, useCoachVariant } from '../ui/Coach';
 import { MediaTile } from '../ui/MediaGrid';
+import { TripMenu } from '../ui/TripMenu';
 import type { RootStack } from '../navigation';
 
 type Go = (name: string, params?: object) => void;
@@ -234,7 +235,10 @@ function UpcomingCard({ t, now }: { t: TripSummary; now: string }) {
             {city || '도시 미정'} · 일정 {items.length}개
           </Sub>
         </View>
-        <Text style={{ color: C.mute }}>{open ? '접기' : '전체 일정'}</Text>
+        <View style={{ alignItems: 'flex-end', alignSelf: 'stretch', justifyContent: 'space-between' }}>
+          <TripMenu tripId={t.id} tripName={t.name} testID={`upcoming-more-${t.id}`} />
+          <Text style={{ color: C.mute }}>{open ? '접기' : '전체 일정'}</Text>
+        </View>
       </Row>
       </Pressable>
       {open ? (

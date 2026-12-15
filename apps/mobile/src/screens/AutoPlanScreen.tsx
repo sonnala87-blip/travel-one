@@ -398,7 +398,7 @@ export function AutoPlanScreen() {
           <CoachSpot id="search">
             <Button title={haveFlight && haveHotel ? '🗺️ 코스 바로 짜 줘' : haveFlight ? '🏨 호텔부터 찾아 줘' : '✈️ 항공편부터 찾아 줘'} onPress={findFlights} disabled={!draft || !!draftError || busy} testID="auto-find" />
           </CoachSpot>
-          <Sub>항공편을 고르면 그 날짜로 호텔을 찾고, 호텔에서 출발하는 최적 경로 코스를 여러 개 만들어 드려요. {user ? '서버에 실제 검색이 켜져 있으면 실제 항공권·호텔·장소로, 아니면 예시 데이터로 찾아요.' : '로그인하면 실제 검색을 쓸 수 있어요. 지금은 예시 데이터예요 (실제 예약·가격 아님).'}</Sub>
+          <Sub>항공편을 고르면 그 날짜로 호텔을 찾고, 호텔에서 출발하는 최적 경로 코스를 여러 개 만들어 드려요. {user ? '서버에 실제 검색이 켜져 있으면 실제 항공권·호텔·장소로, 아니면 예시 데이터로 찾아요.' : '로그인하면 실제 검색을 쓸 수 있어요. 지금은 예시 가격이에요 (테스트용).'}</Sub>
         </>
       ) : null}
 
@@ -807,7 +807,7 @@ function PriceNote({ live, at, what, url }: { live: boolean; at: Date | null; wh
 
 function SourceBadge({ source, live }: { source?: DataSource; live: string }) {
   if (!source) return null;
-  return source === 'live' ? <Banner tone="ok" text={`✅ ${live}`} /> : <Banner tone="review" text="예시 데이터예요 (실제 가격·일정 아님). 서버에 실제 검색 키를 넣으면 바뀌어요." />;
+  return source === 'live' ? <Banner tone="ok" text={`✅ ${live}`} /> : <Banner tone="review" text="테스트 버전이라 예시 가격·장소를 보여 드려요. 정식 버전에서는 실제 항공권·호텔 가격으로 바뀌어요. 각 카드의 '예약 사이트 ↗'에서 실제 가격을 볼 수 있어요." />;
 }
 
 /** 호텔 지도의 시내 중심 (예시 데이터에 있는 도시만). */

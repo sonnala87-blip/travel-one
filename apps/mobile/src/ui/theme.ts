@@ -57,7 +57,7 @@ const PAL: Record<PaletteId, { name: string; light: Swatch; dark?: Swatch; darkO
     name: '모래 베이지',
     light: L({ bg: '#f5efe4', card: '#fffcf6', ink: '#2b2419', mute: '#776b5a', line: '#e6dccb', soft: '#efe5d3', acc: '#c2571a', acc2: '#2f6f73', on: '#ffffff' }),
     // 밤 모래: 따뜻한 갈색 바탕에 모래빛 글자, 강조색은 밝힌 주황·청록
-    dark: { bg: '#1a1611', card: '#25201a', ink: '#f2e9da', mute: '#ab9d88', line: '#3a3228', soft: '#2f2820', acc: '#e98a4c', acc2: '#6fb3b3', on: '#1a1208' },
+    dark: { bg: '#1a1611', card: '#25201a', ink: '#f2e9da', mute: '#bcae98', line: '#3a3228', soft: '#2f2820', acc: '#e98a4c', acc2: '#6fb3b3', on: '#1a1208' },
   },
   lime: { name: '먹색 + 라임', light: L({ bg: '#efefea', card: '#ffffff', ink: '#111111', mute: '#5f5f5a', line: '#dcdcd5', soft: '#e9f6c4', acc: '#b5e61d', acc2: '#ff5b2e', on: '#111111', ai: '#4a7300' }), dark: { bg: '#101010', card: '#1b1b1a', ink: '#f0f0ea', mute: '#a3a39b', line: '#2e2e2b', soft: '#2a3214', acc: '#c4f03a', acc2: '#ff7b55', on: '#111111' } },
   mint: { name: '민트 바다', light: L({ bg: '#ebf7f6', card: '#ffffff', ink: '#0d2a2c', mute: '#55706f', line: '#cfe7e5', soft: '#dcf1ef', acc: '#0b8f8c', acc2: '#ffb547', on: '#ffffff' }) },

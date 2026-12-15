@@ -243,7 +243,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const text = t
         ? `${money(t.originalAmount, t.originalCurrency)} ${ledger.merchantOf(t)} ${ACTION_TEXT[r.action] ?? r.action}${r.action === 'created' ? ` · ${ledger.categoryOf(t)}` : ''}${results.length > 1 ? ` (${results.length}건)` : ''}`
         : (ACTION_TEXT[r.action] ?? r.action) + (r.reason ? ` · ${r.reason}` : '');
-      showToast({ text, transactionId: t?.transactionId });
+      // 승인 금액(환율 추정)과 카드사 확정 금액이 다르면 왜 남은 돈이 바뀌었는지 알려 준다
+      const diff = t && t.confirmedBaseAmount != null && (r.action === 'updated' || r.action === 'merged') ? t.confirmedBaseAmount - t.estimatedBaseAmount : 0;
+      const sign = diff > 0 ? '+' : '−';
+      showToast({ text: diff ? `${ledger.merchantOf(t!)} · 카드사 확정 금액으로 바뀌었어요 (${sign}${won(Math.abs(diff))})` : text, transactionId: t?.transactionId });
     },
     [ledger, showToast],
   );

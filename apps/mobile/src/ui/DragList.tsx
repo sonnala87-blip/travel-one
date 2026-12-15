@@ -94,9 +94,9 @@ export function DragList<K extends string>({ keys, onReorder, renderRow, testID 
             {...responderFor(k).panHandlers}
             accessibilityLabel="끌어서 순서 바꾸기"
             testID={testID ? `${testID}-handle-${k}` : undefined}
-            style={{ width: 34, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: on ? C.tint : 'transparent' }}
+            style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: on ? C.tint : 'transparent' }}
           >
-            <Text style={{ fontSize: 20, color: on ? C.accent : C.mute, fontWeight: '900' }}>≡</Text>
+            <Text style={{ fontSize: 24, color: on ? C.accent : C.mute, fontWeight: '900' }}>≡</Text>
           </View>
         );
         return (

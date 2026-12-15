@@ -115,6 +115,8 @@ export function AutoPlanScreen() {
   const [haveHotel, setHaveHotel] = useState(false);
   const [ownHotelName, setOwnHotelName] = useState('');
   const [busy, setBusy] = useState(false);
+  /** 지금 찾는 것 (대기 화면 안내). */
+  const [busyWhat, setBusyWhat] = useState<'flights' | 'hotels' | 'courses'>('flights');
   const [error, setError] = useState<string | null>(null);
   const [req, setReq] = useState<PlanRequest | null>(null);
   const [flights, setFlights] = useState<FlightOffer[]>([]);
@@ -179,6 +181,7 @@ export function AutoPlanScreen() {
     run(async () => {
       if (!draft) return;
       setReq(draft);
+      setBusyWhat(haveFlight ? (haveHotel ? 'courses' : 'hotels') : 'flights');
       if (haveFlight) {
         // 항공권이 이미 있으면 항공 단계를 건너뛴다
         const info = await providers.places.cityInfo(draft);
@@ -201,6 +204,7 @@ export function AutoPlanScreen() {
       await toCourses(r, f, ownHotel(r, info, { name: ownHotelName }));
       return;
     }
+    setBusyWhat('hotels');
     setHotels(await searchHotels(r, f, providers));
     setSearchedAt(new Date());
     setHotelView(TIER_START);
@@ -211,6 +215,7 @@ export function AutoPlanScreen() {
   const toCourses = async (r: PlanRequest, f: FlightOffer, h: HotelOffer) => {
     setFlight(f);
     setHotel(h);
+    setBusyWhat('courses');
     const [list, pl, info] = await Promise.all([suggestCourses(r, f, h, providers, records, planPrefs), providers.places.searchPlaces(r), providers.places.cityInfo(r)]);
     setCityPlaces(pl);
     setCityInfo(info);
@@ -306,7 +311,7 @@ export function AutoPlanScreen() {
       ) : null}
 
       {error ? <Banner text={error} /> : null}
-      {busy ? <ActivityIndicator style={{ marginVertical: 16 }} /> : null}
+      {busy ? <WaitCard what={busyWhat} skipFlight={haveFlight} skipHotel={haveHotel} /> : null}
 
       {step === 'input' ? (
         <>
@@ -789,6 +794,39 @@ function TipRow({ t, open, onToggle, theme }: { t: CourseTip; open: boolean; onT
 const toMin = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 
 /** 실제 검색인지 예시인지 한 줄로. */
+/** 찾는 동안: 어느 단계인지, 몇 초째인지, 왜 걸리는지. */
+function WaitCard({ what, skipFlight, skipHotel }: { what: 'flights' | 'hotels' | 'courses'; skipFlight: boolean; skipHotel: boolean }) {
+  const [sec, setSec] = useState(0);
+  useEffect(() => {
+    setSec(0);
+    const h = setInterval(() => setSec((x) => x + 1), 1000);
+    return () => clearInterval(h);
+  }, [what]);
+  const steps: Array<['flights' | 'hotels' | 'courses', string, boolean]> = [
+    ['flights', '항공편 찾기', skipFlight],
+    ['hotels', '그 날짜 호텔 찾기', skipHotel],
+    ['courses', '호텔에서 출발하는 코스 짜기', false],
+  ];
+  const at = steps.findIndex(([k]) => k === what);
+  return (
+    <Card testID="auto-wait" style={{ marginVertical: 8 }}>
+      <Row>
+        <Text style={[s.body, { fontWeight: '800' }]}>{steps[at]?.[1]} 중… {sec}초</Text>
+        <ActivityIndicator />
+      </Row>
+      <View style={{ marginTop: 8, gap: 4 }}>
+        {steps.map(([k, label, skipped], i) => (
+          <Sub key={k} style={i === at ? { color: C.accentInk, fontWeight: '800' } : undefined}>
+            {skipped ? '↷' : i < at ? '✓' : i === at ? '●' : '○'} {label}
+            {skipped ? ' (이미 예약함)' : ''}
+          </Sub>
+        ))}
+      </View>
+      {sec >= 4 ? <Sub style={{ marginTop: 6 }}>실제 가격을 찾을 때는 10~20초쯤 걸릴 수 있어요. 같은 조건으로 다시 찾으면 10분 동안은 바로 나와요.</Sub> : null}
+    </Card>
+  );
+}
+
 /** 가격 옆 안내: 언제 찾은 가격인지, 세금 포함 여부, 예약 사이트로 가는 링크. */
 function PriceNote({ live, at, what, url }: { live: boolean; at: Date | null; what: '항공' | '호텔'; url: string }) {
   const hhmm = at ? `${at.getMonth() + 1}/${at.getDate()} ${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}` : '';

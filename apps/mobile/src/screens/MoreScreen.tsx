@@ -57,7 +57,7 @@ export function MoreScreen() {
           testID="more-coach-reset"
         />
       </Card>
-      <Sub>Travel One v0.4 · {l.trip.name}</Sub>
+      <Sub>Travel One v0.5 · {l.trip.name}</Sub>
     </Screen>
   );
 }

@@ -23,6 +23,10 @@ const mock = mockTravelProviders();
 /** 서버에 키가 없다고 한 번 들으면 이번 실행 동안은 다시 묻지 않는다. */
 let serverOff = false;
 
+/** 최근 검색 결과 (같은 조건 10분). */
+const recent = new Map<string, { at: number; value: unknown }>();
+const RECENT_MS = 10 * 60 * 1000;
+
 export function liveTravelProviders(auth: AuthClient, signedIn: boolean, onSource?: (kind: 'flights' | 'hotels' | 'places', source: DataSource) => void): TravelProviders {
   /** 도시별 실제 장소 (장소·도시 정보가 같은 검색을 두 번 하지 않게). */
   const placeCache = new Map<string, Promise<{ places: Place[]; center: { lat: number; lng: number } | null } | null>>();
@@ -30,8 +34,14 @@ export function liveTravelProviders(auth: AuthClient, signedIn: boolean, onSourc
   async function tryServer<T>(path: string, params: Record<string, string | number | undefined>): Promise<T | null> {
     if (!signedIn || serverOff) return null;
     const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => [k, String(v)]));
+    const key = `${path}?${q.toString()}`;
+    // 같은 조건은 10분 동안 다시 묻지 않는다 (검색 횟수 아끼기 + 바로 보여 주기)
+    const hit = recent.get(key);
+    if (hit && Date.now() - hit.at < RECENT_MS) return hit.value as T;
     try {
-      return await auth.request<T>('GET', `/search/${path}?${q.toString()}`);
+      const v = await auth.request<T>('GET', `/search/${key}`);
+      recent.set(key, { at: Date.now(), value: v });
+      return v;
     } catch (e) {
       if ((e as { status?: number })?.status === 501) serverOff = true;
       return null;

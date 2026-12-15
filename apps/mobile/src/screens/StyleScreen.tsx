@@ -6,6 +6,7 @@ import React, { useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../store';
+import { LAYOUTS } from '../style/layouts';
 import { useStyle } from '../style/StyleProvider';
 import { ALL_WIDGETS, BUILTIN, MODE_LABEL, OPTION_LABEL, WIDGETS, type ModeSetting, type StylePreset, type WidgetId } from '../style/presets';
 import { C, CARDS, FONTS, PALETTES, paletteOf } from '../ui/theme';
@@ -163,6 +164,33 @@ export function StyleScreen() {
 
   return (
     <Screen>
+      <Card testID="structure-card">
+        <H>화면 구조</H>
+        <Sub>앱을 열었을 때 무엇이 먼저 보일지, 아래 탭을 어떻게 나눌지 골라요. 색·글씨는 그대로예요.</Sub>
+        <View style={{ gap: 8, marginTop: 8 }}>
+          {LAYOUTS.map((lo) => {
+            const sel = st.structure.id === lo.id;
+            return (
+              <Pressable
+                key={lo.id}
+                onPress={() => st.setStructure(lo.id)}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: sel }}
+                testID={`structure-${lo.id}`}
+                style={{ padding: 12, borderRadius: C.radiusSm, borderWidth: 2, borderColor: sel ? C.accent : C.line, backgroundColor: sel ? C.tint : C.card, minHeight: 44 }}
+              >
+                <Text style={[s.body, { fontWeight: '800' }]}>
+                  {sel ? '● ' : '○ '}
+                  {lo.name}
+                </Text>
+                <Sub>{lo.desc}</Sub>
+                <Sub style={{ color: C.accentInk }}>탭: {lo.tabs.map((t) => t.label).join(' · ')}</Sub>
+              </Pressable>
+            );
+          })}
+        </View>
+      </Card>
+
       <Card>
         <H>화면 모드</H>
         <Sub>스타일·프리셋을 바꿔도 여기서 고른 모드가 그대로 유지돼요.</Sub>

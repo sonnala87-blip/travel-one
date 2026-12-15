@@ -17,9 +17,14 @@ const ICON: Record<string, { ion: string; emoji: string }> = {
   Money: { ion: 'wallet', emoji: '👛' },
   Transactions: { ion: 'receipt', emoji: '🧾' },
   Settlement: { ion: 'people', emoji: '👥' },
+  Me: { ion: 'person', emoji: '🙋' },
 };
+const HOME_EMOJI: Record<string, string> = { sunny: '☀️', map: '🗺️', sparkles: '✨', home: '🏠' };
 
-export function TabBar({ state, descriptors, navigation, look, labels }: BottomTabBarProps & { look: TabStyle; labels: boolean }) {
+export function TabBar({ state, descriptors, navigation, look, labels, hidden = {}, homeIcon = 'home' }: BottomTabBarProps & { look: TabStyle; labels: boolean; hidden?: Record<string, string | undefined>; homeIcon?: string }) {
+  // 숨긴 탭에 있으면 그 탭을 묶은 탭에 불을 켠다
+  const curName = state.routes[state.index]?.name;
+  const lit = (curName && hidden[curName]) || curName;
   const insets = useSafeAreaInsets();
   const pill = look === 'pill';
   const bottom = insets.bottom;
@@ -34,15 +39,16 @@ export function TabBar({ state, descriptors, navigation, look, labels }: BottomT
             : { borderTopWidth: 1, borderTopColor: C.line, paddingBottom: bottom + (look === 'dot' ? 14 : 8), paddingTop: look === 'top' ? 0 : look === 'dot' ? 12 : 8, paddingHorizontal: 6 },
         ]}
       >
-        {state.routes.map((route, i) => {
-          const on = state.index === i;
+        {state.routes.map((route) => {
+          if (hidden[route.name]) return null;
+          const on = lit === route.name;
           const { options } = descriptors[route.key];
           const label = typeof options.tabBarLabel === 'string' ? options.tabBarLabel : (options.title ?? route.name);
           const badge = options.tabBarBadge;
-          const ic = ICON[route.name] ?? { ion: 'ellipse', emoji: '•' };
+          const ic = route.name === 'Home' ? { ion: homeIcon, emoji: HOME_EMOJI[homeIcon] ?? '🏠' } : (ICON[route.name] ?? { ion: 'ellipse', emoji: '•' });
           const press = () => {
             const e = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-            if (!on && !e.defaultPrevented) navigation.navigate(route.name, route.params);
+            if (curName !== route.name && !e.defaultPrevented) navigation.navigate(route.name, route.params);
           };
           const block = look === 'block' && on;
           const color = block ? C.onAccent : on ? C.accentInk : C.mute;

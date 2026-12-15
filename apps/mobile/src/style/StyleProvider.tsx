@@ -10,6 +10,7 @@ import { BUNDLED_FONTS, FONTS, applyTheme, makeTokens } from '../ui/theme';
 import { useApp } from '../store';
 import { BUILTIN, DEFAULT_PRESET, builtinOf, lookOf, normalizePreset, type ModeSetting, type StylePreset } from './presets';
 import { installFontText } from '../ui/fontText';
+import { DEFAULT_LAYOUT, layoutOf, type LayoutDef, type LayoutId } from './layouts';
 
 const KEY = 'travel-one/style/v1';
 /** 저장 형식 판: 2부터 '직접 꾸미기' 10개 항목. */
@@ -26,6 +27,8 @@ interface Saved {
   /** 첫 실행 때 스타일을 골랐는지. */
   picked: boolean;
   format?: number;
+  /** 화면 구조 (오늘 중심·지도 중심·AI 동행·예전 구조). */
+  layout?: LayoutId;
 }
 
 const initial: Saved = { mode: 'light', activeId: DEFAULT_PRESET, custom: [], perTrip: {}, picked: false, format: FORMAT };
@@ -73,6 +76,9 @@ interface StyleApi {
   canUndo: boolean;
   /** 고른 글씨체를 내려받는 중이면 'loading', 못 받았으면 'error'. */
   fontState: 'ready' | 'loading' | 'error';
+  /** 화면 구조. */
+  structure: LayoutDef;
+  setStructure: (id: LayoutId) => void;
 }
 
 const Ctx = createContext<StyleApi | null>(null);
@@ -250,6 +256,11 @@ export function StyleProvider({ children }: { children: React.ReactNode }) {
     undo: () => undoRef.current(),
     canUndo: !!prev.current,
     fontState,
+    structure: layoutOf(st.layout ?? DEFAULT_LAYOUT),
+    setStructure: (id) => {
+      save((s) => ({ ...s, layout: id }), true);
+      toastUndo(`화면 구조를 '${layoutOf(id).name}'(으)로 바꿨어요`);
+    },
   };
 
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>;

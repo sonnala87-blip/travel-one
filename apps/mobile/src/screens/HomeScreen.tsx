@@ -32,20 +32,23 @@ const TIPS: Array<{ emoji: string; title: string; text: string; to: string }> = 
   { emoji: '🧾', title: '영수증은 사진으로', text: '사진은 이 휴대폰에만 두고 금액만 기록해요.', to: 'Add' },
 ];
 
-export function HomeScreen() {
-  const app = useApp();
-  const { ledger: l, forecast: f } = app;
-  const { preset, update } = useStyle();
+/** 지금 여행 화면들(오늘·지도·AI 동행)이 같이 쓰는 문맥: 탭 이동, 오늘이 며칠째인지, 기억해 둔 장소. */
+export function useHomeCtx(): Ctx {
+  const { ledger: l } = useApp();
   const { placesOf } = useMemories();
   const nav = useNavigation();
-  // 이 화면은 탭 밖(스택)에 있으니 탭 화면은 'Tabs' 안으로 간다
-  const TABS = ['Home', 'Plan', 'Money', 'Transactions', 'Settlement'];
+  // 이 화면이 탭 밖(스택)에 있어도 탭 화면은 'Tabs' 안으로 간다
+  const TABS = ['Home', 'Plan', 'Money', 'Transactions', 'Settlement', 'Me'];
   const go: Go = (name, params) => (nav.navigate as unknown as Go)(...((TABS.includes(name) ? ['Tabs', { screen: name, params }] : [name, params]) as [string, object?]));
-  const [editing, setEditing] = useState(false);
-
   const ph = tripPhase(l.trip, l.now());
   const fromDay = ph.phase === 'during' ? l.today : 0;
-  const ctx: Ctx = { go, fromDay, ph, places: placesOf(l.trip.tripId) };
+  return { go, fromDay, ph, places: placesOf(l.trip.tripId) };
+}
+
+export function HomeScreen() {
+  const { preset, update } = useStyle();
+  const ctx = useHomeCtx();
+  const [editing, setEditing] = useState(false);
 
   const widgets = preset.widgets;
   const toggle = (w: WidgetId) => update({ widgets: widgets.includes(w) ? widgets.filter((x) => x !== w) : [...widgets, w] });
@@ -101,7 +104,7 @@ export function HomeScreen() {
   );
 }
 
-interface Ctx {
+export interface Ctx {
   go: Go;
   fromDay: number;
   ph: ReturnType<typeof tripPhase>;
@@ -117,7 +120,7 @@ function useWhen(ctx: Ctx) {
 }
 
 /** 오늘(여행 전이면 첫날) 동선. */
-function useDayRoute(ctx: Ctx) {
+export function useDayRoute(ctx: Ctx) {
   const { ledger: l } = useApp();
   const items = l.timeline();
   const day = ctx.fromDay;
@@ -228,7 +231,7 @@ function Top({ ctx }: { ctx: Ctx }) {
   );
 }
 
-function Widget({ id, ctx, half }: { id: WidgetId; ctx: Ctx; half: boolean }) {
+export function Widget({ id, ctx, half }: { id: WidgetId; ctx: Ctx; half: boolean }) {
   switch (id) {
     case 'budget':
       return <BudgetWidget ctx={ctx} />;

@@ -1,0 +1,72 @@
+name: Android release bundle
+
+# Google Play에 올릴 출시용 앱 묶음(AAB)을 만든다. 공개 Release는 만들지 않고, 실행 결과의 파일(Artifact)로만 남긴다.
+# 필요한 저장소 Secrets (Settings > Secrets and variables > Actions):
+#   ANDROID_UPLOAD_KEYSTORE_BASE64  업로드 키 저장소(.jks)를 base64로 바꾼 값
+#   ANDROID_UPLOAD_KEYSTORE_PASSWORD, ANDROID_UPLOAD_KEY_ALIAS, ANDROID_UPLOAD_KEY_PASSWORD
+# 필요한 저장소 Variables: PROD_API_URL (운영 서버 주소, 예: https://api.example.com/api/v1)
+on:
+  workflow_dispatch:
+    inputs:
+      track_note:
+        description: "메모 (예: 비공개 테스트 1차)"
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  aab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Check signing secrets
+        env:
+          KS: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KS" ]; then echo "::error::ANDROID_UPLOAD_KEYSTORE_BASE64 secret이 없어요. docs/release-android.md를 보고 넣어 주세요."; exit 1; fi
+      - run: npm ci
+      - run: npm run build
+      - name: Prebuild Android project
+        working-directory: apps/mobile
+        run: npx expo prebuild --platform android --no-install
+        env:
+          CI: "1"
+      - name: Set version code
+        working-directory: apps/mobile/android
+        run: sed -i "s/versionCode [0-9]*/versionCode $((1000 + ${{ github.run_number }}))/" app/build.gradle && grep -n "versionCode\|versionName" app/build.gradle
+      - name: Build AAB
+        working-directory: apps/mobile/android
+        run: ./gradlew bundleRelease --no-daemon
+        env:
+          NODE_ENV: production
+          EXPO_PUBLIC_API_URL: ${{ vars.PROD_API_URL }}
+      - name: Sign with upload key
+        env:
+          KS: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+        run: |
+          echo "$KS" | base64 -d > upload.jks
+          AAB=apps/mobile/android/app/build/outputs/bundle/release/app-release.aab
+          # prebuild 기본 설정은 디버그 키로 서명하므로, 그 서명을 지우고 업로드 키로 다시 서명한다
+          zip -d "$AAB" 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/*.EC' 'META-INF/*.DSA' >/dev/null 2>&1 || true
+          jarsigner -sigalg SHA256withRSA -digestalg SHA-256 -keystore upload.jks -storepass "$KS_PASS" -keypass "$KEY_PASS" "$AAB" "$KEY_ALIAS"
+          jarsigner -verify "$AAB" | tail -1
+          cp "$AAB" travel-one-${{ github.run_number }}.aab
+          rm upload.jks
+      - uses: actions/upload-artifact@v4
+        with:
+          name: travel-one-release-aab
+          path: travel-one-${{ github.run_number }}.aab
+          retention-days: 5

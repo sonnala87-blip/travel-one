@@ -157,6 +157,15 @@ export class AuthClient {
     if (rt) await post('/auth/logout', { refreshToken: rt }).catch(() => {});
   }
 
+  /** 계정 삭제 (서버의 계정·설정·혼자 쓰던 여행을 지운다). 끝나면 이 휴대폰에서도 로그아웃. */
+  async deleteAccount(): Promise<{ deletedTrips: number; leftSharedTrips: number }> {
+    const r = await this.request<{ deletedTrips: number; leftSharedTrips: number }>('DELETE', '/me', { confirm: 'DELETE' });
+    this.access = null;
+    this.user = null;
+    await secure.clear();
+    return r;
+  }
+
   async logoutEverywhere(): Promise<void> {
     const t = await this.token();
     if (t) await post('/me/logout-all', {}, t).catch(() => {});

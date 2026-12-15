@@ -214,6 +214,7 @@ export function parseSerpHotels(r: SerpHotelsResponse, q: HotelQuery, center: { 
       emoji: stars >= 5 ? '🏰' : stars >= 4 ? '🏨' : h.type && /rental|숙소/i.test(h.type) ? '🏠' : '🏢',
       provider: `${SERPAPI_PROVIDER} 호텔`,
       tags: [],
+      ...(h.link && /^https:\/\//.test(h.link) ? { bookingUrl: h.link } : {}),
     });
   }
   return out;

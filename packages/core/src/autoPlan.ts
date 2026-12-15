@@ -89,6 +89,8 @@ export interface FlightOffer {
   tags: string[];
   /** 예산 대비 항공권 비율 (searchFlights가 붙인다). */
   budgetShare?: number;
+  /** 예약 사이트 주소 (검색 결과에 있으면). 없으면 flightSearchUrl로 검색 링크. */
+  bookingUrl?: string;
 }
 
 export interface HotelQuery {
@@ -128,6 +130,8 @@ export interface HotelOffer {
   tags: string[];
   /** 항공권을 뺀 남은 예산으로 감당되는지 (searchHotels가 붙인다). */
   fitsBudget?: boolean;
+  /** 예약 사이트 주소 (검색 결과에 있으면). 없으면 hotelSearchUrl로 검색 링크. */
+  bookingUrl?: string;
 }
 
 // ───────────────────────── Provider ─────────────────────────
@@ -998,7 +1002,7 @@ export function courseItinerary(req: PlanRequest, flight: FlightOffer, hotel: Ho
   const items: PlannedItem[] = [];
   const dayOf = (iso: string) => Math.max(0, Math.min(days - 1, tripDayCount(req.startDate, iso.slice(0, 10)) - 1));
   const perPerson = (n: number) => Math.round(n / req.travelers);
-  items.push({ day: 0, title: `${flight.airline} ${flight.outbound.flightNo} ${flight.outbound.from}→${flight.outbound.to}`, category: '교통', estimatedCost: flight.pricePerPerson, time: flight.outbound.departAt.slice(11), place: flight.outbound.from, transport: '항공', essential: true });
+  items.push({ day: 0, title: `${[flight.airline, flight.outbound.flightNo].filter(Boolean).join(' ')} ${flight.outbound.from}→${flight.outbound.to}`, category: '교통', estimatedCost: flight.pricePerPerson, time: flight.outbound.departAt.slice(11), place: flight.outbound.from, transport: '항공', essential: true });
   items.push({ day: dayOf(hotel.checkIn), title: `${hotel.name} 체크인 (${hotel.nights}박)`, category: '숙박', estimatedCost: perPerson(hotel.totalPrice), place: hotel.area, essential: true });
   for (const d of course.days)
     for (const s of d.stops)
@@ -1012,7 +1016,7 @@ export function courseItinerary(req: PlanRequest, flight: FlightOffer, hotel: Ho
         transport: s.travel ? `${s.travel.mode} ${s.travel.minutes}분` : undefined,
         essential: !!s.meal || s.cost > 0,
       });
-  items.push({ day: dayOf(flight.inbound.departAt), title: `${flight.airline} ${flight.inbound.flightNo} ${flight.inbound.from}→${flight.inbound.to} 귀국`, category: '교통', estimatedCost: 0, time: flight.inbound.departAt.slice(11), place: flight.inbound.from, transport: '항공', essential: false });
+  items.push({ day: dayOf(flight.inbound.departAt), title: `${[flight.airline, flight.inbound.flightNo].filter(Boolean).join(' ')} ${flight.inbound.from}→${flight.inbound.to} 귀국`, category: '교통', estimatedCost: 0, time: flight.inbound.departAt.slice(11), place: flight.inbound.from, transport: '항공', essential: false });
   return items;
 }
 
@@ -1151,4 +1155,75 @@ export function routeSteps(from: LatLng & { name: string }, to: LatLng & { name:
     { icon: '🗺️', title: `약 ${travel.minutes}분 · ${travel.km}km`, text: `${dir}쪽으로 가요. 1인 약 ${travel.cost.toLocaleString('ko-KR')}원 (일행이 나눠 낸 기준).` },
     { icon: '📱', title: '목적지 보여 주기', text: `기사님께 '${to.name}' 이름이나 지도 화면을 보여 주면 편해요.` },
   ];
+}
+
+// ───────────────────────── 이미 예약한 항공·숙소 (건너뛰기) ─────────────────────────
+
+/**
+ * '항공권 이미 있음': 검색 없이 다음 단계로 가려고 쓰는 자리표시 항공편. 값은 0원 (이미 낸 돈은 결제 내역으로 들어온다).
+ * 시간은 오전 9시 출발·마지막 날 저녁 6시 귀국으로 두고, 일정에서 고칠 수 있다.
+ */
+export function ownFlight(req: PlanRequest, info: Pick<CityInfo, 'airport' | 'flightMin'>, at?: { departTime?: string; returnTime?: string }): FlightOffer {
+  const dep = at?.departTime && /^\d{2}:\d{2}$/.test(at.departTime) ? at.departTime : '09:00';
+  const ret = at?.returnTime && /^\d{2}:\d{2}$/.test(at.returnTime) ? at.returnTime : '18:00';
+  const add = (hhmm: string, min: number) => {
+    const t = Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3)) + min;
+    return `${String(Math.floor(t / 60) % 24).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+  };
+  const dur = info.flightMin || 150;
+  return {
+    id: 'own-flight',
+    airline: '이미 예약한 항공권',
+    outbound: { flightNo: '', from: 'ICN', to: info.airport, departAt: `${req.startDate}T${dep}`, arriveAt: `${req.startDate}T${add(dep, dur)}`, durationMin: dur, stops: 0 },
+    inbound: { flightNo: '', from: info.airport, to: 'ICN', departAt: `${req.endDate}T${ret}`, arriveAt: `${req.endDate}T${add(ret, dur)}`, durationMin: dur, stops: 0 },
+    pricePerPerson: 0,
+    totalPrice: 0,
+    baggage: '',
+    cabin: '',
+    seatsLeft: 0,
+    provider: '이미 예약함',
+    tags: ['이미 예약함'],
+  };
+}
+
+/** '숙소 이미 있음': 시내 중심(또는 받은 좌표)에 둔 0원 숙소. 이름은 사용자가 적은 값. */
+export function ownHotel(req: PlanRequest, info: Pick<CityInfo, 'center'>, opts: { name?: string; lat?: number; lng?: number } = {}): HotelOffer {
+  const nights = Math.max(0, Math.round((Date.parse(`${req.endDate}T00:00:00Z`) - Date.parse(`${req.startDate}T00:00:00Z`)) / 864e5));
+  return {
+    id: 'own-hotel',
+    name: opts.name?.trim() || '이미 예약한 숙소',
+    area: req.city,
+    lat: opts.lat ?? info.center.lat,
+    lng: opts.lng ?? info.center.lng,
+    stars: 0,
+    rating: 0,
+    reviewCount: 0,
+    nightlyRate: 0,
+    rooms: 1,
+    nights,
+    checkIn: req.startDate,
+    checkOut: req.endDate,
+    totalPrice: 0,
+    distanceKm: 0,
+    amenities: [],
+    freeCancel: false,
+    emoji: '🏨',
+    provider: '이미 예약함',
+    tags: ['이미 예약함'],
+  };
+}
+
+// ───────────────────────── 예약 사이트로 가는 링크 ─────────────────────────
+
+/** 항공권 예약 링크: 검색 결과에 주소가 있으면 그것, 없으면 구글 항공권 검색 (같은 날짜·노선). */
+export function flightBookingUrl(f: FlightOffer): string {
+  if (f.bookingUrl && /^https:\/\//.test(f.bookingUrl)) return f.bookingUrl;
+  const q = `Flights from ${f.outbound.from} to ${f.outbound.to} on ${f.outbound.departAt.slice(0, 10)} through ${f.inbound.departAt.slice(0, 10)}`;
+  return `https://www.google.com/travel/flights?q=${encodeURIComponent(q)}&hl=ko&curr=KRW`;
+}
+
+/** 호텔 예약 링크: 검색 결과 주소, 없으면 구글 호텔 검색 (이름·도시·날짜). */
+export function hotelBookingUrl(h: HotelOffer, city: string): string {
+  if (h.bookingUrl && /^https:\/\//.test(h.bookingUrl)) return h.bookingUrl;
+  return `https://www.google.com/travel/hotels?q=${encodeURIComponent(`${h.name} ${city}`)}&checkin=${h.checkIn}&checkout=${h.checkOut}&hl=ko&curr=KRW`;
 }

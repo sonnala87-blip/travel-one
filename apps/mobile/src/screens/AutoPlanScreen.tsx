@@ -41,6 +41,10 @@ import {
   filterSort,
   flightSortValue,
   hotelSortValue,
+  ownFlight,
+  ownHotel,
+  flightBookingUrl,
+  hotelBookingUrl,
 } from '@travel-one/core';
 import { useApp } from '../store';
 import { liveTravelProviders, type DataSource } from '../liveProviders';
@@ -104,6 +108,12 @@ export function AutoPlanScreen() {
   const [budget, setBudget] = useState(fromTrip && l.budget.entry ? String(l.budget.entry.mode === 'group' ? l.budget.entry.amount : l.budget.entry.amount * l.trip.members.length) : '');
 
   const [step, setStep] = useState<Step>('input');
+  /** 이미 산 항공권·숙소가 있으면 그 단계를 건너뛴다. */
+  const [haveFlight, setHaveFlight] = useState(false);
+  /** 가격을 찾은 시각 (가격 옆 '검색 시점' 표시). */
+  const [searchedAt, setSearchedAt] = useState<Date | null>(null);
+  const [haveHotel, setHaveHotel] = useState(false);
+  const [ownHotelName, setOwnHotelName] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [req, setReq] = useState<PlanRequest | null>(null);
@@ -168,36 +178,60 @@ export function AutoPlanScreen() {
   const findFlights = () =>
     run(async () => {
       if (!draft) return;
-      const list = await searchFlights(draft, providers);
       setReq(draft);
+      if (haveFlight) {
+        // 항공권이 이미 있으면 항공 단계를 건너뛴다
+        const info = await providers.places.cityInfo(draft);
+        const f = ownFlight(draft, info);
+        if (haveHotel) await toCourses(draft, f, ownHotel(draft, info, { name: ownHotelName }));
+        else await toHotels(draft, f);
+        return;
+      }
+      const list = await searchFlights(draft, providers);
+      setSearchedAt(new Date());
       setFlights(list);
       setFlightView(TIER_START);
       setStep('flights');
     });
 
+  const toHotels = async (r: PlanRequest, f: FlightOffer) => {
+    setFlight(f);
+    if (haveHotel) {
+      const info = await providers.places.cityInfo(r);
+      await toCourses(r, f, ownHotel(r, info, { name: ownHotelName }));
+      return;
+    }
+    setHotels(await searchHotels(r, f, providers));
+    setSearchedAt(new Date());
+    setHotelView(TIER_START);
+    setHotelPin(null);
+    setStep('hotels');
+  };
+
+  const toCourses = async (r: PlanRequest, f: FlightOffer, h: HotelOffer) => {
+    setFlight(f);
+    setHotel(h);
+    const [list, pl, info] = await Promise.all([suggestCourses(r, f, h, providers, records, planPrefs), providers.places.searchPlaces(r), providers.places.cityInfo(r)]);
+    setCityPlaces(pl);
+    setCityInfo(info);
+    setCourses(list);
+    setOpenCourse(list[0]?.id ?? null);
+    setCourseView(TIER_START);
+    setStopFocus(null);
+    setMapDay(list[0]?.days.find((d) => d.stops.length)?.day ?? 0);
+    setStep('courses');
+  };
+
   const pickFlight = (f: FlightOffer) =>
     run(async () => {
       if (!req) return;
-      setFlight(f);
-      setHotels(await searchHotels(req, f, providers));
-      setHotelView(TIER_START);
-      setHotelPin(null);
-      setStep('hotels');
+      await toHotels(req, f);
     });
 
   const pickHotel = (h: HotelOffer) =>
     run(async () => {
       if (!req || !flight) return;
-      setHotel(h);
-      const [list, pl, info] = await Promise.all([suggestCourses(req, flight, h, providers, records, planPrefs), providers.places.searchPlaces(req), providers.places.cityInfo(req)]);
-      setCityPlaces(pl);
-      setCityInfo(info);
-      setCourses(list);
-      setOpenCourse(list[0]?.id ?? null);
-      setCourseView(TIER_START);
-      setStopFocus(null);
-      setMapDay(list[0]?.days.find((d) => d.stops.length)?.day ?? 0);
-      setStep('courses');
+      await toCourses(req, flight, h);
     });
 
   const chooseCourse = (c: Course) => {
@@ -229,7 +263,13 @@ export function AutoPlanScreen() {
     }
   };
 
-  const back = () => setStep(step === 'courses' ? 'hotels' : step === 'hotels' ? 'flights' : 'input');
+  /** 건너뛴 단계는 뒤로 갈 때도 건너뛴다. */
+  const prevStep = (cur: Step): Step => {
+    if (cur === 'courses') return haveHotel ? prevStep('hotels') : 'hotels';
+    if (cur === 'hotels') return haveFlight ? 'input' : 'flights';
+    return 'input';
+  };
+  const back = () => setStep(prevStep(step));
 
   // 화면 위 ← 버튼, 안드로이드 뒤로, 브라우저 뒤로: 코스 → 호텔 → 항공 → 입력 순으로 한 단계씩 돌아간다
   useEffect(
@@ -239,7 +279,7 @@ export function AutoPlanScreen() {
         if (step === 'input' || (t !== 'GO_BACK' && t !== 'POP')) return;
         e.preventDefault();
         setError(null);
-        setStep((cur) => (cur === 'courses' ? 'hotels' : cur === 'hotels' ? 'flights' : 'input'));
+        setStep((cur) => prevStep(cur));
       }),
     [nav, step],
   );
@@ -344,9 +384,19 @@ export function AutoPlanScreen() {
             {num(budget) > 0 ? <Sub>1인당 약 {won(Math.floor(num(budget) / travelers))}</Sub> : null}
           </Card>
 
+          <Card testID="auto-have">
+            <H>이미 예약한 게 있나요?</H>
+            <Sub>있으면 그 단계는 건너뛰고 바로 다음으로 가요. 낸 돈은 결제 내역(카드 알림·예약 메일)으로 들어와요.</Sub>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+              <ChoiceChip label={haveFlight ? '✓ 항공권 이미 있음' : '항공권 이미 있음'} on={haveFlight} onPress={() => setHaveFlight((v) => !v)} testID="auto-have-flight" />
+              <ChoiceChip label={haveHotel ? '✓ 숙소 이미 있음' : '숙소 이미 있음'} on={haveHotel} onPress={() => setHaveHotel((v) => !v)} testID="auto-have-hotel" />
+            </View>
+            {haveHotel ? <Field label="숙소 이름 (선택)" value={ownHotelName} onChangeText={setOwnHotelName} placeholder="예: 신주쿠 그레이서리 호텔" testID="auto-own-hotel" /> : null}
+          </Card>
+
           {draftError ? <Sub style={{ color: C.spent }}>{draftError}</Sub> : null}
           <CoachSpot id="search">
-            <Button title="✈️ 항공편부터 찾아 줘" onPress={findFlights} disabled={!draft || !!draftError || busy} testID="auto-find" />
+            <Button title={haveFlight && haveHotel ? '🗺️ 코스 바로 짜 줘' : haveFlight ? '🏨 호텔부터 찾아 줘' : '✈️ 항공편부터 찾아 줘'} onPress={findFlights} disabled={!draft || !!draftError || busy} testID="auto-find" />
           </CoachSpot>
           <Sub>항공편을 고르면 그 날짜로 호텔을 찾고, 호텔에서 출발하는 최적 경로 코스를 여러 개 만들어 드려요. {user ? '서버에 실제 검색이 켜져 있으면 실제 항공권·호텔·장소로, 아니면 예시 데이터로 찾아요.' : '로그인하면 실제 검색을 쓸 수 있어요. 지금은 예시 데이터예요 (실제 예약·가격 아님).'}</Sub>
         </>
@@ -356,7 +406,7 @@ export function AutoPlanScreen() {
         <>
           <SourceBadge source={sources.flights} live="실제 항공권 · Google 항공권 검색 결과 (가격은 예약 때 바뀔 수 있어요)" />
           <Sub>왕복 항공편 {flights.length}개 · {sortWord(flightView, FLIGHT_SORT)} (가격과 현지에서 보낼 수 있는 시간을 함께 봤어요)</Sub>
-          <CoachSpot id="tiers"><TierBar list={flightTiers} state={flightView} onChange={setFlightView} labels={FLIGHT_SORT} testID="flight-tiers" /></CoachSpot>
+          <CoachSpot id="tiers"><TierBar list={flightTiers} state={flightView} onChange={setFlightView} labels={FLIGHT_SORT} testID="flight-tiers" kind="flight" /></CoachSpot>
           {!shownFlights.length ? <Sub>이 칸에 맞는 항공편이 없어요.</Sub> : null}
           {shownFlights.map(({ item: f, ...t }, fi) => (
             <Spot key={f.id} on={fi === 0}>
@@ -379,6 +429,7 @@ export function AutoPlanScreen() {
                   {req.travelers}명 {won(f.totalPrice)} <Text style={s.sub}>(예산의 {Math.round((f.budgetShare ?? 0) * 100)}%)</Text>
                 </Text>
               </Row>
+              <PriceNote live={sources.flights === 'live'} at={searchedAt} what="항공" url={flightBookingUrl(f)} />
             </Card>
             </Spot>
           ))}
@@ -413,7 +464,7 @@ export function AutoPlanScreen() {
           <Sub>
             {md(hotels[0]?.checkIn ?? req.startDate)}~{md(hotels[0]?.checkOut ?? req.endDate)} · {hotels[0]?.nights ?? 0}박 · 객실 {Math.ceil(req.travelers / 2)}개 · {sortWord(hotelView, HOTEL_SORT)}. 지도 번호를 누르면 그 호텔로 가요. 남은 예산 {won(req.budget - flight.totalPrice)}의 절반 안이면 &apos;예산 안&apos;.
           </Sub>
-          {hotels.length === 0 ? <Banner text="이 항공편은 현지에서 묵는 밤이 없어요. 다른 항공편을 골라 주세요." /> : <CoachSpot id="tiers"><TierBar list={hotelTiers} state={hotelView} onChange={(v) => (setHotelView(v), setHotelPin(null))} labels={HOTEL_SORT} testID="hotel-tiers" /></CoachSpot>}
+          {hotels.length === 0 ? <Banner text="이 항공편은 현지에서 묵는 밤이 없어요. 다른 항공편을 골라 주세요." /> : <CoachSpot id="tiers"><TierBar list={hotelTiers} state={hotelView} onChange={(v) => (setHotelView(v), setHotelPin(null))} labels={HOTEL_SORT} testID="hotel-tiers" kind="hotel" /></CoachSpot>}
           {hotels.length && !shownHotels.length ? <Sub>이 칸에 맞는 호텔이 없어요.</Sub> : null}
           {shownHotels.map(({ item: h, ...t }, hi) => (
             <Spot key={h.id} on={hi === 0}>
@@ -449,6 +500,7 @@ export function AutoPlanScreen() {
                 <Sub>1박 {won(h.nightlyRate)} × {h.nights}박 × {h.rooms}실</Sub>
                 <Text style={[s.body, s.num]}>{won(h.totalPrice)}</Text>
               </Row>
+              <PriceNote live={sources.hotels === 'live'} at={searchedAt} what="호텔" url={hotelBookingUrl(h, req.city)} />
             </Card>
             </View>
             </Spot>
@@ -473,7 +525,7 @@ export function AutoPlanScreen() {
           />
           </CoachSpot>
           <Sub>{hotel.name}에서 출발해 가까운 곳끼리 묶고 이동이 가장 짧은 순서로 짰어요 · {sortWord(courseView, COURSE_SORT)}. 지도 번호를 누르면 그 일정으로 가요.</Sub>
-          <CoachSpot id="tiers"><TierBar list={courseTiers} state={courseView} onChange={setCourseView} labels={COURSE_SORT} testID="course-tiers" /></CoachSpot>
+          <CoachSpot id="tiers"><TierBar list={courseTiers} state={courseView} onChange={setCourseView} labels={COURSE_SORT} testID="course-tiers" kind="course" /></CoachSpot>
           {!shownCourses.length ? <Sub>이 칸에 맞는 코스가 없어요.</Sub> : null}
           {shownCourses.map(({ item: c, ...t }, ci) => (
             <Spot key={c.id} on={ci === 0}>
@@ -737,6 +789,22 @@ function TipRow({ t, open, onToggle, theme }: { t: CourseTip; open: boolean; onT
 const toMin = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 
 /** 실제 검색인지 예시인지 한 줄로. */
+/** 가격 옆 안내: 언제 찾은 가격인지, 세금 포함 여부, 예약 사이트로 가는 링크. */
+function PriceNote({ live, at, what, url }: { live: boolean; at: Date | null; what: '항공' | '호텔'; url: string }) {
+  const hhmm = at ? `${at.getMonth() + 1}/${at.getDate()} ${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}` : '';
+  const text = live
+    ? `${hhmm} 검색 가격 · ${what === '항공' ? '세금 포함, 수하물·좌석 선택은 별도일 수 있어요' : '세금 포함 추정, 사이트마다 수수료가 다를 수 있어요'}`
+    : '예시 가격이에요 (테스트 버전). 실제 가격은 예약 사이트에서 확인해 주세요';
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 }}>
+      <Text style={[s.sub, { flex: 1, fontSize: 12 }]}>{text}</Text>
+      <Pressable onPress={() => Linking.openURL(url).catch(() => {})} accessibilityRole="link" hitSlop={8} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 12, borderWidth: 1, borderColor: C.line, minHeight: 32, justifyContent: 'center' }} testID={`book-${what}`}>
+        <Text style={[s.sub, { fontWeight: '800', color: C.accentInk }]}>예약 사이트 ↗</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 function SourceBadge({ source, live }: { source?: DataSource; live: string }) {
   if (!source) return null;
   return source === 'live' ? <Banner tone="ok" text={`✅ ${live}`} /> : <Banner tone="review" text="예시 데이터예요 (실제 가격·일정 아님). 서버에 실제 검색 키를 넣으면 바뀌어요." />;

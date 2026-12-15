@@ -626,7 +626,7 @@ function WeatherWidget({ ctx, half }: { ctx: Ctx; half: boolean }) {
         </Text>
       )}
       <Sub style={{ fontSize: 11, marginTop: 4 }}>
-        {w.status === 'error' ? '날씨를 못 받았어요 · 눌러서 다시' : w.status === 'loading' && !w.data ? '실시간 날씨 받는 중' : show.length ? '실시간 예보 · Open-Meteo' : reaches ? '실시간 · Open-Meteo' : '여행 16일 전부터 여행 날짜 예보 · 위는 이맘때 평균'}
+        {w.status === 'error' ? `${w.reason === 'offline' ? '인터넷 연결이 없어 날씨를 못 받았어요' : w.reason === 'city' ? '이 도시 날씨를 찾지 못했어요' : '날씨 서버가 답하지 않아요'} · 눌러서 다시` : w.status === 'loading' && !w.data ? '실시간 날씨 받는 중' : show.length ? '실시간 예보 · Open-Meteo' : reaches ? '실시간 · Open-Meteo' : '실제 예보는 출발 16일 전부터 나와요 · 위는 이맘때 평균'}
       </Sub>
     </Card>
   );

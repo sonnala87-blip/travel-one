@@ -53,22 +53,52 @@ export async function loadWeather(country: string, city: string, force = false):
   return w;
 }
 
-export type WeatherState = { status: 'idle' | 'loading' | 'ok' | 'error'; data: LiveWeather | null; reload: () => void };
+export type WeatherState = {
+  status: 'idle' | 'loading' | 'ok' | 'error';
+  data: LiveWeather | null;
+  reload: () => void;
+  /** 못 받은 이유 (화면 안내용): 인터넷이 없음 · 날씨 서버 문제 · 도시를 못 찾음. */
+  reason?: 'offline' | 'server' | 'city';
+};
+
+/** 못 받은 이유 가늠: fetch가 던진 TypeError·중단은 연결 문제, HTTP 오류는 서버 문제. */
+function reasonOf(e: unknown): 'offline' | 'server' {
+  const m = e instanceof Error ? `${e.name} ${e.message}` : String(e);
+  return /HTTP \d/.test(m) ? 'server' : 'offline';
+}
 
 export function useLiveWeather(country?: string, city?: string): WeatherState {
   const [data, setData] = useState<LiveWeather | null>(null);
   const [status, setStatus] = useState<WeatherState['status']>('idle');
   const [n, setN] = useState(0);
+  const [reason, setReason] = useState<WeatherState['reason']>();
   useEffect(() => {
     if (!country || !city) return;
     let alive = true;
+    let retry: ReturnType<typeof setTimeout> | undefined;
     setStatus('loading');
-    loadWeather(country, city, n > 0)
-      .then((w) => alive && (setData(w), setStatus(w ? 'ok' : 'error')))
-      .catch(() => alive && setStatus('error'));
+    // 못 받으면 4초 뒤 한 번 더 자동으로 (그래도 안 되면 이유를 보여 주고 눌러서 다시)
+    const attempt = (left: number) =>
+      loadWeather(country, city, n > 0 || left < 1)
+        .then((w) => {
+          if (!alive) return;
+          setData(w);
+          setStatus(w ? 'ok' : 'error');
+          setReason(w ? undefined : 'city');
+        })
+        .catch((e) => {
+          if (!alive) return;
+          if (left > 0) retry = setTimeout(() => attempt(left - 1), 4000);
+          else {
+            setStatus('error');
+            setReason(reasonOf(e));
+          }
+        });
+    attempt(1);
     return () => {
       alive = false;
+      if (retry) clearTimeout(retry);
     };
   }, [country, city, n]);
-  return { status, data, reload: () => setN((x) => x + 1) };
+  return { status, data, reason, reload: () => setN((x) => x + 1) };
 }

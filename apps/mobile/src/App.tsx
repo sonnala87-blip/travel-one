@@ -15,6 +15,10 @@ import { RecapProvider, onRecapNotification } from './recaps';
 
 const navRef = createNavigationContainerRef<RootStack>();
 import { C } from './ui/theme';
+import { loadLiveFx } from './fxLive';
+
+// 앱을 열 때 실시간 환율을 받아 둔다 (저장된 값 먼저, 6시간마다 새로)
+loadLiveFx();
 
 function ToastView() {
   const { toast, dismissToast } = useApp();

@@ -2,7 +2,7 @@
 import React, { useMemo, useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { DEFAULT_CATEGORIES, classifyCategory, toMinor, type PaymentSignal } from '@travel-one/core';
+import { DEFAULT_CATEGORIES, classifyCategory, fxRateInfo, toMinor, type CurrencyCode, type PaymentSignal } from '@travel-one/core';
 import { useApp } from '../store';
 import { money, won } from '../format';
 import { Button, Card, Field, Screen, Segmented, Sub, Toggle, s } from '../ui/kit';
@@ -11,6 +11,11 @@ import type { Nav } from '../navigation';
 import { pickReceiptPhoto, saveReceiptPhoto } from '../receiptPhoto';
 
 type Method = 'cash' | 'card' | 'transit_card';
+
+function fxNote(c: CurrencyCode): string {
+  const i = fxRateInfo(c);
+  return i.source === 'live' && i.asOf ? `${i.asOf.slice(5).replace('-', '/')} 실시간 환율` : '예시 환율';
+}
 
 export function AddExpenseScreen() {
   const { ledger: l, ingest } = useApp();
@@ -111,7 +116,7 @@ export function AddExpenseScreen() {
           options={[...new Set([local, l.trip.baseCurrency])].map((c) => ({ value: c, label: c === 'KRW' ? '원 (KRW)' : c === 'JPY' ? '엔 (JPY)' : c }))}
         />
         <Field label="금액" value={amountText} onChangeText={setAmountText} keyboardType="decimal-pad" placeholder="0" autoFocus testID="amount" style={[s.input, { fontSize: 32, fontWeight: '800', minHeight: 64 }]} />
-        {amount > 0 && currency !== l.trip.baseCurrency ? <Sub>약 {won(amount * rate)} (현재 환율 기준)</Sub> : null}
+        {amount > 0 && currency !== l.trip.baseCurrency ? <Sub>약 {won(amount * rate)} ({fxNote(currency)})</Sub> : null}
         <View style={{ height: 8 }} />
         <Field label="어디서 썼나요" value={name} onChangeText={setName} placeholder="예: 라멘집" testID="merchant" />
         <Text style={s.label}>결제 수단</Text>

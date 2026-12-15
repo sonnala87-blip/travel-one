@@ -79,11 +79,64 @@ export const SAMPLE_KRW_RATES: Record<CurrencyCode, number> = {
   NZD: 830,
 };
 
-/** 예시 환율로 만든 환율표 (모든 통화 쌍, 원을 거쳐 계산). base는 예전 호출 호환용. */
+/** 실시간 환율 (1 단위 = ? 원). 앱이 받아 오면 채우고, 없는 통화는 예시 값을 쓴다. */
+const liveKrw: Partial<Record<CurrencyCode, number>> = {};
+let liveAsOf: string | null = null;
+
+/** 실시간 환율을 넣는다. rates는 '1 단위 = ? 원'. 0 이하·숫자가 아닌 값은 버린다. */
+export function setLiveKrwRates(rates: Partial<Record<CurrencyCode, number>>, asOf: string): void {
+  for (const [c, v] of Object.entries(rates)) if (typeof v === 'number' && Number.isFinite(v) && v > 0) liveKrw[c as CurrencyCode] = v;
+  liveAsOf = asOf;
+}
+
+/** 지금 쓰는 환율이 실시간인지 (화면 안내용). */
+export function fxRateInfo(currency?: CurrencyCode): { source: 'live' | 'sample'; asOf: string | null } {
+  const live = currency ? liveKrw[currency] != null || currency === 'KRW' : Object.keys(liveKrw).length > 0;
+  return live && liveAsOf ? { source: 'live', asOf: liveAsOf } : { source: 'sample', asOf: null };
+}
+
+/** 테스트용: 실시간 환율 지우기. */
+export function clearLiveKrwRates(): void {
+  for (const k of Object.keys(liveKrw)) delete liveKrw[k as CurrencyCode];
+  liveAsOf = null;
+}
+
+/**
+ * Frankfurter(유럽중앙은행 기준 환율, 키 없음) 응답을 '1 단위 = ? 원'으로 바꾼다.
+ * 요청: https://api.frankfurter.dev/v1/latest?base=KRW → { base: 'KRW', date, rates: { JPY: 0.107, ... } }
+ */
+export function parseFrankfurterKrw(json: unknown): { rates: Partial<Record<CurrencyCode, number>>; asOf: string } | null {
+  const j = json as { base?: string; date?: string; rates?: Record<string, number> } | null;
+  if (!j || j.base !== 'KRW' || !j.rates || typeof j.date !== 'string') return null;
+  const rates: Partial<Record<CurrencyCode, number>> = { KRW: 1 };
+  for (const [c, perKrw] of Object.entries(j.rates)) if (typeof perKrw === 'number' && perKrw > 0) rates[c as CurrencyCode] = 1 / perKrw;
+  return Object.keys(rates).length > 1 ? { rates, asOf: j.date } : null;
+}
+
+/** 원을 거쳐 계산하는 환율표: 실시간 값이 있으면 그것, 없으면 예시 값. set()으로 넣은 쌍이 가장 우선. */
+class KrwCrossRates extends StaticFxRates {
+  private own: Record<string, number> = {};
+  constructor() {
+    super({});
+  }
+  override set(quote: CurrencyCode, base: CurrencyCode, rate: number): void {
+    this.own[`${quote}/${base}`] = rate;
+  }
+  override rate(quote: CurrencyCode, base: CurrencyCode): number {
+    if (quote === base) return 1;
+    const own = this.own[`${quote}/${base}`];
+    if (own != null) return own;
+    const k = (c: CurrencyCode) => liveKrw[c] ?? SAMPLE_KRW_RATES[c];
+    const q = k(quote);
+    const b = k(base);
+    if (q == null || b == null) throw new Error(`환율 없음: ${quote}/${base}`);
+    return q / b;
+  }
+}
+
+/** 환율표 (모든 통화 쌍, 원을 거쳐 계산). 실시간 환율을 받으면 그 값으로 바뀐다. base는 예전 호출 호환용. */
 export function sampleFxRates(_base: CurrencyCode = 'KRW'): StaticFxRates {
-  const table: Record<string, number> = {};
-  for (const [q, qk] of Object.entries(SAMPLE_KRW_RATES)) for (const [b, bk] of Object.entries(SAMPLE_KRW_RATES)) if (q !== b) table[`${q}/${b}`] = qk / bk;
-  return new StaticFxRates(table);
+  return new KrwCrossRates();
 }
 
 /** 카테고리별 예산 기본 비율 (전체 예산에서 비상금을 뺀 금액 기준). */

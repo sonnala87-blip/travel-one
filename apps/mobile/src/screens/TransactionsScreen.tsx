@@ -1,4 +1,5 @@
 /** S-03 거래 목록 */
+import { merchantLabel } from '@travel-one/core';
 import React, { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -48,7 +49,7 @@ export function TxRow({ t, onPress, onLongPress }: { t: Transaction; onPress: ()
       <Text style={s.icon}>{SOURCE_ICON[t.paymentSource]}</Text>
       <View style={{ flex: 1 }}>
         <Text style={s.body} numberOfLines={1}>
-          {l.merchantOf(t)}
+          {merchantLabel(l.merchantOf(t))}
         </Text>
         <Sub>
           {timeLabel(l.dateOf(t), l.trip.utcOffsetMinutes)} · {l.categoryOf(t)}

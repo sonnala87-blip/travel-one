@@ -2,6 +2,7 @@
  * 앱 상태: 기기 안의 결제 원장(TripLedger)을 그대로 쓴다 (오프라인 우선).
  * 1단계에서 서버 동기화(SyncQueue → /api/v1)와 로컬 암호화 저장을 붙인다.
  */
+import { merchantLabel } from '@travel-one/core';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BudgetForecastEngine,
@@ -241,7 +242,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const t = r.transaction;
       // 자동 등록 알림: '¥1,200 로손 시부야점 등록됨 · 식비'
       const text = t
-        ? `${money(t.originalAmount, t.originalCurrency)} ${ledger.merchantOf(t)} ${ACTION_TEXT[r.action] ?? r.action}${r.action === 'created' ? ` · ${ledger.categoryOf(t)}` : ''}${results.length > 1 ? ` (${results.length}건)` : ''}`
+        ? `${money(t.originalAmount, t.originalCurrency)} ${merchantLabel(ledger.merchantOf(t))} ${ACTION_TEXT[r.action] ?? r.action}${r.action === 'created' ? ` · ${ledger.categoryOf(t)}` : ''}${results.length > 1 ? ` (${results.length}건)` : ''}`
         : (ACTION_TEXT[r.action] ?? r.action) + (r.reason ? ` · ${r.reason}` : '');
       // 승인 금액(환율 추정)과 카드사 확정 금액이 다르면 왜 남은 돈이 바뀌었는지 알려 준다
       const diff = t && t.confirmedBaseAmount != null && (r.action === 'updated' || r.action === 'merged') ? t.confirmedBaseAmount - t.estimatedBaseAmount : 0;

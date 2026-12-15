@@ -3,6 +3,7 @@
  * 카드는 프리셋의 widgets 순서대로. 바둑판(벤토) 배치면 반칸 카드(다음 일정·날씨·오늘 쓴 돈·정산)를 2열로.
  * 화면을 길게 누르면 편집 모드: 카드 켜고 끄기, 순서 바꾸기.
  */
+import { merchantLabel } from '@travel-one/core';
 import React, { useMemo, useState } from 'react';
 import { Image, Pressable, ScrollView, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -653,7 +654,7 @@ function RecentWidget({ ctx }: { ctx: Ctx }) {
               <Ico name={CAT_ICON[l.categoryOf(t)] ?? 'card'} size={17} />
               <View style={{ flex: 1 }}>
                 <Text style={[s.body, { fontWeight: '700' }]} numberOfLines={1}>
-                  {l.merchantOf(t)}
+                  {merchantLabel(l.merchantOf(t))}
                 </Text>
                 <Sub>{l.categoryOf(t)}</Sub>
               </View>

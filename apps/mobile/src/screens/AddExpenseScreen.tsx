@@ -2,13 +2,14 @@
 import React, { useMemo, useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { DEFAULT_CATEGORIES, classifyCategory, fxRateInfo, toMinor, type CurrencyCode, type PaymentSignal } from '@travel-one/core';
+import { DEFAULT_CATEGORIES, classifyCategory, fxRateInfo, parseReceiptText, toMinor, type CurrencyCode, type PaymentSignal } from '@travel-one/core';
 import { useApp } from '../store';
 import { money, won } from '../format';
 import { Button, Card, Field, Screen, Segmented, Sub, Toggle, s } from '../ui/kit';
 import { C } from '../ui/theme';
 import type { Nav } from '../navigation';
 import { pickReceiptPhoto, saveReceiptPhoto } from '../receiptPhoto';
+import { isSupported as ocrSupported, recognizeReceipt } from '../../modules/receipt-ocr';
 
 type Method = 'cash' | 'card' | 'transit_card';
 
@@ -31,12 +32,33 @@ export function AddExpenseScreen() {
   const [items, setItems] = useState('');
   const [photoErr, setPhotoErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [ocrNote, setOcrNote] = useState<string | null>(null);
+
+  /** 사진 속 글자를 읽어 비어 있는 칸만 채운다 (이미 적은 값은 그대로). */
+  const readPhoto = async (uri: string) => {
+    if (!ocrSupported) return;
+    setOcrNote('영수증 글자를 읽는 중…');
+    try {
+      const script = local === 'JPY' ? 'ja' : local === 'CNY' || local === 'TWD' || local === 'HKD' ? 'zh' : 'ko';
+      const g = parseReceiptText(await recognizeReceipt(uri, script), local);
+      const opts = [local, l.trip.baseCurrency];
+      if (g.currency && opts.includes(g.currency)) setCurrency(g.currency);
+      if (g.total != null) setAmountText((t) => t || String(g.total));
+      if (g.merchant) setName((n) => n || g.merchant!);
+      setOcrNote(g.total == null ? '금액을 찾지 못했어요. 사진을 보며 적어 주세요' : g.confidence >= 0.7 ? '영수증에서 읽은 값을 넣었어요. 맞는지 확인해 주세요' : '금액을 추측해서 넣었어요. 꼭 확인해 주세요');
+    } catch {
+      setOcrNote('글자를 읽지 못했어요. 사진을 보며 적어 주세요');
+    }
+  };
 
   const pick = async (from: 'camera' | 'library') => {
     setPhotoErr(null);
     try {
       const uri = await pickReceiptPhoto(from);
-      if (uri) setPhoto(uri);
+      if (uri) {
+        setPhoto(uri);
+        readPhoto(uri);
+      }
     } catch (e) {
       setPhotoErr(e instanceof Error ? e.message : '사진을 가져오지 못했어요');
     }
@@ -93,8 +115,11 @@ export function AddExpenseScreen() {
           <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
             <Image source={{ uri: photo }} style={{ width: 72, height: 96, borderRadius: 8, backgroundColor: C.soft }} resizeMode="cover" testID="receipt-thumb" />
             <View style={{ flex: 1, gap: 6 }}>
-              <Sub>사진은 이 휴대폰에만 저장돼요. 사진을 보며 금액과 가게 이름을 적어 주세요. 카드 결제 알림과 같은 결제면 하나로 합쳐요.</Sub>
-              <Button small kind="ghost" title="사진 빼기" onPress={() => setPhoto(null)} />
+              <Sub>{ocrNote ?? '사진은 이 휴대폰에만 저장돼요. 사진을 보며 금액과 가게 이름을 적어 주세요.'} 카드 결제 알림과 같은 결제면 하나로 합쳐요.</Sub>
+              <Button small kind="ghost" title="사진 빼기" onPress={() => {
+                setPhoto(null);
+                setOcrNote(null);
+              }} />
             </View>
           </View>
         ) : (

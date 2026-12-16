@@ -260,28 +260,32 @@ export function makeTokens(o: { dark: boolean; look: Look; fontsReady?: (name: s
   const f = FONTS[lk.font] ?? FONTS.noto;
   const ready = o.fontsReady ?? (() => false);
   const cardKind = lk.card;
-  const sc1 = dark ? 'rgba(0,0,0,0.35)' : 'rgba(16,24,40,0.07)';
+  const sc1 = dark ? 'rgba(0,0,0,0.35)' : 'rgba(16,24,40,0.10)';
   const sc2 = dark ? 'rgba(0,0,0,0.75)' : 'rgba(16,24,40,0.38)';
   const shadow = {
-    none: undefined,
+    // '없음'이어도 카드가 바탕에서 떠 보이도록 아주 옅은 그림자는 둔다 (밝은 화면)
+    none: dark ? undefined : `0px 1px 3px rgba(16,24,40,0.10)`,
     soft: `0px 1px 2px ${sc1}, 0px 4px 12px ${sc1}`,
     float: `0px 16px 32px -14px ${sc2}`,
     hard: `4px 4px 0px ${p.ink}`,
     glow: `0px 10px 30px -10px ${alpha(p.acc, 0.8)}`,
   }[lk.shadow];
+  // 색 대비 (test-22): 파스텔 바탕 위 카드·칸·버튼이 묻히지 않게
+  // - 바탕은 한 톤 진하게, 카드는 흰(밝은) 바탕에 가깝게 + 또렷한 테두리 + 옅은 그림자
+  const line = mix(p.line, p.ink, dark ? 0.12 : 0.16);
   const cardBg =
-    cardKind === 'outline' ? p.bg : cardKind === 'tinted' ? mix(p.card, p.acc, dark ? 0.12 : 0.09) : cardKind === 'glass' ? alpha(p.card, dark ? 0.6 : 0.62) : p.card;
-  const cardBorder = cardKind === 'outline' ? 1.5 : cardKind === 'brutal' ? 2 : cardKind === 'glass' ? 1 : cardKind === 'tinted' ? 0 : 0.5;
+    cardKind === 'outline' ? p.bg : cardKind === 'tinted' ? mix(p.card, p.acc, dark ? 0.08 : 0.04) : cardKind === 'glass' ? alpha(p.card, dark ? 0.72 : 0.78) : p.card;
+  const cardBorder = cardKind === 'outline' ? 1.5 : cardKind === 'brutal' ? 2 : cardKind === 'glass' ? 1 : cardKind === 'tinted' ? 1.5 : 1;
   const cardBorderColor =
-    cardKind === 'outline' ? mix(p.line, p.ink, 0.22) : cardKind === 'brutal' ? p.ink : cardKind === 'glass' ? (dark ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.7)') : p.line;
+    cardKind === 'outline' ? mix(p.line, p.ink, 0.3) : cardKind === 'brutal' ? p.ink : cardKind === 'glass' ? (dark ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.9)') : cardKind === 'tinted' ? mix(p.line, p.acc, dark ? 0.35 : 0.3) : line;
   return {
     dark,
-    bg: cardKind === 'glass' ? mix(p.bg, p.acc, dark ? 0.08 : 0.07) : p.bg,
+    bg: cardKind === 'glass' ? mix(p.bg, p.acc, dark ? 0.08 : 0.07) : dark ? p.bg : mix(p.bg, p.line, 0.45),
     card: p.card,
     cardBg,
     ink: p.ink,
     mute: p.mute,
-    line: p.line,
+    line,
     accent: p.ai && !dark ? p.ai : p.acc,
     accent2: p.acc2,
     onAccent: p.on,

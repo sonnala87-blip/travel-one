@@ -145,6 +145,8 @@ export function AutoPlanScreen() {
   const [mapDay, setMapDay] = useState(0);
   const [stopFocus, setStopFocus] = useState<StopFocus | null>(null);
   const [hotelJump, setHotelJump] = useState<{ id: string; n: number } | null>(null);
+  /** 눌러서 강조만 한 항공편 (확정은 카드 오른쪽 위 '선택' 버튼). */
+  const [flightMark, setFlightMark] = useState<string | null>(null);
 
   useEffect(() => {
     nav.setOptions({ title: { input: '여행 계획하기', flights: '1. 항공편 고르기', hotels: '2. 호텔 고르기', courses: '3. 코스 고르기' }[step] });
@@ -367,11 +369,7 @@ export function AutoPlanScreen() {
                 <DateField label="돌아오는 날" value={end} onChange={setEnd} min={isIsoDate(start) ? start : todayIso()} testID="auto-end" />
               </View>
             </Row>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-              {[1, 2, 3, 4, 5].map((n) => (
-                <ChoiceChip key={n} label={`${n}박 ${n + 1}일`} on={days === n + 1} onPress={() => isIsoDate(start) && setEnd(addDays(start, n))} />
-              ))}
-            </View>
+            <TripLengthChips start={start} days={days} onNights={(n) => isIsoDate(start) && setEnd(addDays(start, n))} />
           </Card>
 
           <Card>
@@ -415,8 +413,13 @@ export function AutoPlanScreen() {
           {!shownFlights.length ? <Sub>이 칸에 맞는 항공편이 없어요.</Sub> : null}
           {shownFlights.map(({ item: f, ...t }, fi) => (
             <Spot key={f.id} on={fi === 0}>
-            <Card onPress={() => pickFlight(f)} testID={`flight-${f.id}`}>
-              <TierTag t={t} />
+            <Card onPress={() => setFlightMark(f.id)} testID={`flight-${f.id}`} style={flightMark === f.id ? markStyle() : undefined}>
+              <Row style={{ alignItems: 'flex-start', gap: 8 }}>
+                <View style={{ flex: 1 }}>
+                  <TierTag t={t} />
+                </View>
+                <SelectButton on={flightMark === f.id} onPress={() => pickFlight(f)} testID={`flight-select-${f.id}`} />
+              </Row>
               <Row>
                 <Text style={[s.body, { fontWeight: '800', flex: 1 }]}>{f.airline}</Text>
                 {f.tags.map((t) => (
@@ -467,15 +470,20 @@ export function AutoPlanScreen() {
           ) : null}
           <ScrollJump target={hotelJump ? hotelRefs.current.get(hotelJump.id) : null} n={hotelJump?.n ?? 0} />
           <Sub>
-            {md(hotels[0]?.checkIn ?? req.startDate)}~{md(hotels[0]?.checkOut ?? req.endDate)} · {hotels[0]?.nights ?? 0}박 · 객실 {Math.ceil(req.travelers / 2)}개 · {sortWord(hotelView, HOTEL_SORT)}. 지도 번호를 누르면 그 호텔로 가요. 남은 예산 {won(req.budget - flight.totalPrice)}의 절반 안이면 &apos;예산 안&apos;.
+            {md(hotels[0]?.checkIn ?? req.startDate)}~{md(hotels[0]?.checkOut ?? req.endDate)} · {hotels[0]?.nights ?? 0}박 · 객실 {Math.ceil(req.travelers / 2)}개 · {sortWord(hotelView, HOTEL_SORT)}. 지도 번호나 카드를 누르면 강조만 되고, 카드 오른쪽 위 '선택'을 눌러야 정해져요. 남은 예산 {won(req.budget - flight.totalPrice)}의 절반 안이면 &apos;예산 안&apos;.
           </Sub>
           {hotels.length === 0 ? <Banner text="이 항공편은 현지에서 묵는 밤이 없어요. 다른 항공편을 골라 주세요." /> : <CoachSpot id="tiers"><TierBar list={hotelTiers} state={hotelView} onChange={(v) => (setHotelView(v), setHotelPin(null))} labels={HOTEL_SORT} testID="hotel-tiers" kind="hotel" /></CoachSpot>}
           {hotels.length && !shownHotels.length ? <Sub>이 칸에 맞는 호텔이 없어요.</Sub> : null}
           {shownHotels.map(({ item: h, ...t }, hi) => (
             <Spot key={h.id} on={hi === 0}>
             <View ref={(r) => void hotelRefs.current.set(h.id, r)} collapsable={false}>
-            <Card onPress={() => pickHotel(h)} testID={`hotel-${h.id}`} style={hotelPin === hi ? { borderWidth: 2, borderColor: C.accent } : undefined}>
-              <TierTag t={t} />
+            <Card onPress={() => setHotelPin(hi)} testID={`hotel-${h.id}`} style={hotelPin === hi ? markStyle() : undefined}>
+              <Row style={{ alignItems: 'flex-start', gap: 8 }}>
+                <View style={{ flex: 1 }}>
+                  <TierTag t={t} />
+                </View>
+                <SelectButton on={hotelPin === hi} onPress={() => pickHotel(h)} testID={`hotel-select-${h.id}`} />
+              </Row>
               <Row style={{ alignItems: 'flex-start', gap: 10 }}>
                 <View style={{ alignItems: 'center', gap: 4 }}>
                   <View style={{ width: 26, height: 26, borderRadius: 13, borderWidth: 2.5, borderColor: C.accent, backgroundColor: hotelPin === hi ? C.accent : C.card, alignItems: 'center', justifyContent: 'center' }} testID={`hotel-num-${hi + 1}`}>
@@ -541,6 +549,55 @@ export function AutoPlanScreen() {
       ) : null}
       <TopOnStep step={step} />
     </Screen>
+  );
+}
+
+/**
+ * 몇 박 며칠: 1~4박 칩 + '더 보기'(n박을 직접). 달력으로 날짜를 고르면 맞는 칩이 켜지고,
+ * 목록에 없는 기간이면 '더 보기' 칩이 'n박 n+1일'로 바뀌어 켜진다.
+ */
+function TripLengthChips({ start, days, onNights }: { start: string; days: number; onNights: (n: number) => void }) {
+  const nights = days - 1;
+  const quick = [1, 2, 3, 4];
+  const custom = days > 0 && !quick.includes(nights);
+  const [more, setMore] = useState(false);
+  const step = (d: number) => onNights(Math.max(1, Math.min(13, (nights >= 1 ? nights : 4) + d)));
+  return (
+    <>
+      {days > 0 ? (
+        <Text style={[s.body, { fontWeight: '800', marginBottom: 6, color: C.accentInk }]} testID="auto-length">
+          📅 {nights === 0 ? '당일치기' : `${nights}박 ${days}일`} · {md(start)} 출발
+        </Text>
+      ) : null}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+        {quick.map((n) => (
+          <ChoiceChip key={n} label={`${n}박 ${n + 1}일`} on={days === n + 1} onPress={() => (onNights(n), setMore(false))} testID={`auto-nights-${n}`} />
+        ))}
+        <ChoiceChip label={custom ? `${nights === 0 ? '당일' : `${nights}박 ${days}일`} ▾` : more ? '더 보기 ▴' : '더 보기 ▾'} on={custom} onPress={() => setMore((v) => !v)} testID="auto-nights-more" />
+      </View>
+      {more ? (
+        <Row style={{ marginTop: 10, padding: 10, borderRadius: C.radiusSm, borderWidth: 1.5, borderColor: C.line, backgroundColor: C.card }} >
+          <Text style={[s.body, { fontWeight: '700' }]}>직접 정하기</Text>
+          <Row style={{ gap: 10 }}>
+            <Button small kind="secondary" title="−" onPress={() => step(-1)} testID="auto-nights-minus" />
+            <Text style={[s.body, s.num, { minWidth: 84, textAlign: 'center' }]}>{nights <= 0 ? '당일' : `${nights}박 ${days}일`}</Text>
+            <Button small kind="secondary" title="+" onPress={() => step(1)} testID="auto-nights-plus" />
+          </Row>
+        </Row>
+      ) : null}
+    </>
+  );
+}
+
+/** 눌러서 강조한 카드 테두리. */
+const markStyle = () => ({ borderWidth: 2.5, borderColor: C.accent });
+
+/** 카드 오른쪽 위 '선택' 버튼: 이걸 눌러야 확정된다 (카드·지도 번호는 강조만). */
+function SelectButton({ on, onPress, testID }: { on: boolean; onPress: () => void; testID?: string }) {
+  return (
+    <Pressable onPress={onPress} hitSlop={8} accessibilityRole="button" accessibilityLabel="이걸로 선택" testID={testID} style={({ pressed }) => ({ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999, borderWidth: 2, borderColor: C.accent, backgroundColor: on ? C.accent : C.card, opacity: pressed ? 0.75 : 1 })}>
+      <Text style={{ fontWeight: '900', fontSize: 14, color: on ? C.onAccent : C.accentInk }}>선택</Text>
+    </Pressable>
   );
 }
 
@@ -621,7 +678,7 @@ function CourseCard({ c, req, flight, hotel, open, onToggle, onChoose, fromTrip,
     }
   };
   return (
-    <Card testID={`course-${c.theme}`}>
+    <Card testID={`course-${c.theme}`} style={open ? markStyle() : undefined}>
       <PlaceDetail target={detail} onClose={() => setDetail(null)} />
       <TransitSheet req={transit} onClose={() => setTransit(null)} />
       <EditStopSheet target={edit} onClose={() => setEdit(null)} onApply={(e) => edit && onEdit(edit.day, edit.index, e)} />
@@ -631,6 +688,9 @@ function CourseCard({ c, req, flight, hotel, open, onToggle, onChoose, fromTrip,
           <Text style={[s.body, { fontWeight: '800', fontSize: 17, flex: 1 }]}>
             {c.emoji} {c.title}
           </Text>
+          <SelectButton on={open} onPress={onChoose} testID={`course-select-${c.theme}`} />
+        </Row>
+        <Row style={{ justifyContent: 'flex-start' }}>
           <Chip label={b.fits ? `예산 안 · ${won(b.remaining)} 남음` : `${won(-b.remaining)} 초과`} tone={b.fits ? 'ok' : 'warn'} />
         </Row>
         {c.recommended ? <Text style={[s.sub, { color: C.free, fontWeight: '700', marginTop: 2 }]}>⭐ {c.recommended}</Text> : null}

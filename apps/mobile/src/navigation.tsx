@@ -30,6 +30,7 @@ import { GalleryScreen } from './screens/GalleryScreen';
 import { CoachScreen, CoachSpot, HelpButton } from './ui/Coach';
 import { ItineraryScreen } from './screens/ItineraryScreen';
 import { AutoPlanScreen } from './screens/AutoPlanScreen';
+import { BookFlowScreen } from './screens/BookFlowScreen';
 import { useApp } from './store';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useStyle } from './style/StyleProvider';
@@ -66,6 +67,8 @@ export type RootStack = {
   Add: undefined;
   /** 여행 계획하기 (항공 → 호텔 → 코스). fromTrip: 지금 여행의 일정을 바꾼다. 없으면 새 여행. */
   AutoPlan: { fromTrip?: boolean } | undefined;
+  /** 일정 확정 후 단계별 예약 (항공편 → 호텔 → 여행지 → 이동편). */
+  BookFlow: undefined;
   /** 지금 여행 한눈에 (예전 홈). */
   TripHome: undefined;
   /** 내 일정 관리: 다가오는 일정 | 지나간 추억. */
@@ -267,6 +270,7 @@ export function RootNavigator() {
       <Stack.Screen name="TripSetup" component={TripSetupScreen} options={({ route }) => ({ title: route.params?.edit ? '여행 정보' : '새 여행' })} />
       <Stack.Screen name="AutoPlan" component={AutoPlanScreen} options={{ title: '여행 계획하기' }} />
       <Stack.Screen name="Add" component={AddExpenseScreen} options={{ title: '결제 직접 추가' }} />
+      <Stack.Screen name="BookFlow" component={BookFlowScreen} options={{ title: '단계별 예약' }} />
       <Stack.Screen name="TxDetail" component={TxDetailScreen} options={{ title: '결제 상세' }} />
       <Stack.Screen name="Replan" component={ReplanScreen} options={{ title: '일정 재설계' }} />
       <Stack.Screen name="Review" component={ReviewScreen} options={{ title: '확인 필요' }} />

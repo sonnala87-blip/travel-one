@@ -1,11 +1,16 @@
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
+import { Dimensions, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
 import { C, cardTone, onThemeChange } from './theme';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { NavigationRouteContext } from '@react-navigation/native';
 import { CoachSpot, useCoach } from './Coach';
 
-export function Screen({ children, scroll = true }: { children: React.ReactNode; scroll?: boolean }) {
+/**
+ * sticky: 첫 덩어리(요약 카드)를 스크롤해도 화면 위에 붙여 둔다.
+ * onScrolled: 조금이라도 내려갔는지 알려 준다 (붙은 카드를 작게 줄일 때).
+ */
+export function Screen({ children, scroll = true, sticky, onScrolled }: { children: React.ReactNode; scroll?: boolean; sticky?: boolean; onScrolled?: (past: boolean) => void }) {
+  const past = React.useRef(false);
   const coach = useCoach();
   const route = React.useContext(NavigationRouteContext);
   const ref = React.useRef<ScrollView>(null);
@@ -18,6 +23,31 @@ export function Screen({ children, scroll = true }: { children: React.ReactNode;
     return () => coach.scroller(key, null);
   }, [coach, route?.key, scroll]);
   const [locked, setLocked] = React.useState(false);
+  // 키보드가 올라오면: 그 높이만큼 아래 여백을 주고, 누른 입력칸이 키보드에 가려지면 위로 올린다
+  // (edge-to-edge 화면에서는 안드로이드가 화면을 줄여 주지 않는다)
+  const [kb, setKb] = React.useState(0);
+  React.useEffect(() => {
+    if (!scroll || Platform.OS === 'web') return;
+    const show = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', (e) => {
+      const h = e.endCoordinates.height;
+      setKb(h);
+      setTimeout(() => {
+        const input = TextInput.State.currentlyFocusedInput?.() as unknown as View | null;
+        if (!input?.measureInWindow) return;
+        try {
+          input.measureInWindow((_x, y, _w, ih) => {
+            const kbTop = Dimensions.get('window').height - h;
+            const over = y + ih + 24 - kbTop;
+            if (over > 0) ref.current?.scrollTo({ y: offset.current + over, animated: true });
+          });
+        } catch {
+          /* 잴 수 없으면 그대로 */
+        }
+      }, 60);
+    });
+    const hide = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setKb(0));
+    return () => (show.remove(), hide.remove());
+  }, [scroll]);
   const api = React.useMemo<ScreenScroll>(
     () => ({
       scrollIntoView: (target, margin = 12) => {
@@ -39,8 +69,12 @@ export function Screen({ children, scroll = true }: { children: React.ReactNode;
   const [first, ...rest] = React.Children.toArray(children);
   return (
     <ScreenScrollCtx.Provider value={api}>
-      <ScrollView ref={ref} style={s.screen} contentContainerStyle={s.screenPad} scrollEnabled={!locked} keyboardShouldPersistTaps="handled" scrollEventThrottle={32} onScroll={(e) => (offset.current = e.nativeEvent.contentOffset.y)}>
-        {first ? <CoachSpot id="content">{first}</CoachSpot> : null}
+      <ScrollView ref={ref} style={s.screen} contentContainerStyle={[s.screenPad, kb ? { paddingBottom: 48 + kb } : null]} scrollEnabled={!locked} keyboardShouldPersistTaps="handled" scrollEventThrottle={32} stickyHeaderIndices={sticky ? [0] : undefined} onScroll={(e) => {
+        offset.current = e.nativeEvent.contentOffset.y;
+        const p = offset.current > 40;
+        if (onScrolled && p !== past.current) (past.current = p, onScrolled(p));
+      }}>
+        {first ? <CoachSpot id="content">{sticky ? <View style={{ backgroundColor: C.bg, marginHorizontal: -16, paddingHorizontal: 16, marginTop: -16, paddingTop: 8, paddingBottom: 6 }}>{first}</View> : first}</CoachSpot> : null}
         {rest}
       </ScrollView>
     </ScreenScrollCtx.Provider>
@@ -317,14 +351,14 @@ const make = () =>
     btnT: { fontSize: f(16), fontWeight: '700' },
     btnPri: { backgroundColor: C.btn },
     btnPriT: { color: C.onBtn },
-    btnSec: { backgroundColor: C.card, borderWidth: 1, borderColor: C.line },
-    btnSecT: { color: C.ink },
+    btnSec: { backgroundColor: C.card, borderWidth: 1.5, borderColor: C.dark ? C.line : C.accent },
+    btnSecT: { color: C.dark ? C.ink : C.accentInk },
     btnDanger: { backgroundColor: C.spent },
     btnDangerT: { color: '#ffffff' },
     btnGhost: { backgroundColor: 'transparent' },
     btnGhostT: { color: C.accent },
     label: { fontSize: f(13), color: C.mute, marginBottom: 4, fontWeight: '600' },
-    input: { minHeight: 46, borderWidth: 1, borderColor: C.line, borderRadius: C.radiusSm, paddingHorizontal: 12, fontSize: f(16), color: C.ink, backgroundColor: C.card },
+    input: { minHeight: 46, borderWidth: 1.5, borderColor: C.line, borderRadius: C.radiusSm, paddingHorizontal: 12, fontSize: f(16), color: C.ink, backgroundColor: C.card },
     seg: { flexDirection: 'row', backgroundColor: C.soft, borderRadius: C.radiusSm, padding: 3, gap: 3 },
     segItem: { flex: 1, paddingVertical: 8, borderRadius: Math.max(2, C.radiusSm - 2), alignItems: 'center' },
     segOn: { backgroundColor: C.btn },

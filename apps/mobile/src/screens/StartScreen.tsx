@@ -144,6 +144,13 @@ export function StartScreen() {
         </Pressable>
       )}
 
+      {/* 순서 (Son 2026-12-17): 가까운 여행 → 추천 여행·숙소 → 사용법 → 광고 */}
+      {t ? (
+        <View style={{ marginTop: 14, gap: 14 }}>
+          <RecsWidget ctx={ctx} />
+          <GuideWidget ctx={ctx} />
+        </View>
+      ) : null}
       {VIDEO_ADS.map((a, i) => (
         <VideoAd key={a.id} ad={a} n={i + 1} />
       ))}
@@ -159,12 +166,6 @@ export function StartScreen() {
         </View>
       ))}
 
-      {t ? (
-        <View style={{ marginTop: 14, gap: 14 }}>
-          <GuideWidget ctx={ctx} />
-          <RecsWidget ctx={ctx} />
-        </View>
-      ) : null}
     </Screen>
   );
 }

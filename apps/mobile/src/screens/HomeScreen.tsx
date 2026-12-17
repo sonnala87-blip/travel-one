@@ -39,7 +39,7 @@ export function useHomeCtx(): Ctx {
   const { placesOf } = useMemories();
   const nav = useNavigation();
   // 이 화면이 탭 밖(스택)에 있어도 탭 화면은 'Tabs' 안으로 간다
-  const TABS = ['Home', 'Plan', 'Money', 'Transactions', 'Settlement', 'Me'];
+  const TABS = ['Start', 'Home', 'Plan', 'Money', 'Transactions', 'Settlement', 'Me'];
   const go: Go = (name, params) => (nav.navigate as unknown as Go)(...((TABS.includes(name) ? ['Tabs', { screen: name, params }] : [name, params]) as [string, object?]));
   const ph = tripPhase(l.trip, l.now());
   const fromDay = ph.phase === 'during' ? l.today : 0;

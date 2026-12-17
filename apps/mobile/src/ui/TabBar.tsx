@@ -12,12 +12,13 @@ import type { TabStyle } from '../style/presets';
 
 type IonName = React.ComponentProps<typeof Ionicons>['name'];
 const ICON: Record<string, { ion: string; emoji: string }> = {
+  Start: { ion: 'home', emoji: '🏠' },
   Home: { ion: 'home', emoji: '🏠' },
   Plan: { ion: 'calendar', emoji: '🗓️' },
   Money: { ion: 'wallet', emoji: '👛' },
   Transactions: { ion: 'receipt', emoji: '🧾' },
   Settlement: { ion: 'people', emoji: '👥' },
-  Me: { ion: 'person', emoji: '🙋' },
+  Me: { ion: 'ellipsis-horizontal-circle', emoji: '⋯' },
 };
 const HOME_EMOJI: Record<string, string> = { sunny: '☀️', map: '🗺️', sparkles: '✨', home: '🏠' };
 

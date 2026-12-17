@@ -1,5 +1,5 @@
-import React, { useEffect } from 'react';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Animated, Pressable, Text, View } from 'react-native';
 import { NavigationContainer, DarkTheme, DefaultTheme, createNavigationContainerRef, type NavigationState } from '@react-navigation/native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -109,6 +109,24 @@ function Gate() {
   );
 }
 
+/** 앱을 켜면 약 3초: 무채색 배경 가운데 'Travel One' (그 사이 뒤에서 데이터를 불러온다). */
+export const SPLASH_MS = 3000;
+function Splash() {
+  const [on, setOn] = useState(true);
+  const fade = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    const h = setTimeout(() => Animated.timing(fade, { toValue: 0, duration: 300, useNativeDriver: false }).start(() => setOn(false)), SPLASH_MS);
+    return () => clearTimeout(h);
+  }, [fade]);
+  if (!on) return null;
+  return (
+    <Animated.View testID="splash" accessibilityLabel="Travel One" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: '#1c1c1e', alignItems: 'center', justifyContent: 'center', opacity: fade, zIndex: 1000 }}>
+      <StatusBar style="light" />
+      <Text style={{ color: '#ffffff', fontSize: 40, fontWeight: '800', letterSpacing: 1 }}>Travel One</Text>
+    </Animated.View>
+  );
+}
+
 function ThemedStatusBar() {
   const { dark } = useStyle();
   return <StatusBar style={dark ? 'light' : 'dark'} />;
@@ -128,6 +146,7 @@ export default function App() {
           </MemoryProvider>
           <ToastView />
           <ThemedStatusBar />
+          <Splash />
         </StyleProvider>
       </AppProvider>
     </SafeAreaProvider>

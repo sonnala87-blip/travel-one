@@ -27,3 +27,6 @@ export * from './transit.js';
 export * from './serpapi.js';
 export * from './planTiers.js';
 export * from './weather.js';
+export * from './receiptOcr.js';
+export * from './merchantNames.js';
+export * from './dayRetime.js';

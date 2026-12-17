@@ -110,7 +110,9 @@ describe('코스', () => {
   it('테마가 다른 코스를 여러 개 만든다', async () => {
     const { courses } = await setup();
     expect(courses.length).toBeGreaterThanOrEqual(2);
-    expect(new Set(courses.map((c) => c.theme)).size).toBe(courses.length);
+    // 테마마다 가성비·기본·프리미엄 세 가지
+    expect(new Set(courses.map((c) => `${c.theme}-${c.style}`)).size).toBe(courses.length);
+    expect(new Set(courses.map((c) => c.theme)).size).toBe(courses.length / 3);
     for (const c of courses) {
       expect(c.days).toHaveLength(4);
       expect(c.highlights.length).toBeGreaterThan(0);
@@ -169,7 +171,7 @@ describe('코스', () => {
     const { f, h } = await setup();
     const few = placesFor('JP', '오사카').filter((p) => p.kind === 'food' || p.id === 'osa-castle');
     const list = buildCourses(osaka, f, h, few, cityInfoFor('JP', '오사카'));
-    const keys = list.map((c) => c.days.map((d) => d.stops.map((s) => s.placeId).join()).join('|'));
+    const keys = list.map((c) => `${c.style}:${c.days.map((d) => d.stops.map((s) => s.placeId).join()).join('|')}`);
     expect(new Set(keys).size).toBe(keys.length);
   });
 });
@@ -297,5 +299,35 @@ describe('가는 방법 자세히', () => {
     expect(tr.some((s) => /한 번 갈아탈/.test(s.text))).toBe(true);
     expect(tr.some((s) => /길찾기/.test(s.text))).toBe(true);
     expect(routeSteps(a, b, { mode: '택시', minutes: 20, km: 15, cost: 9000 })[0].icon).toBe('🚕');
+  });
+});
+
+describe('이미 예약한 항공·숙소 건너뛰기', () => {
+  it('자리표시 항공·숙소로 코스 일정을 만들 수 있고 0원으로 들어간다', async () => {
+    const { ownFlight, ownHotel, courseItinerary, suggestCourses, mockTravelProviders, cityInfoFor } = await import('../src/index.js');
+    const req = { country: 'JP', city: '도쿄', startDate: '2027-01-10', endDate: '2027-01-13', travelers: 2, budget: 2_000_000 };
+    const info = cityInfoFor('JP', '도쿄');
+    const f = ownFlight(req, info, { departTime: '07:30' });
+    const h = ownHotel(req, info, { name: '신주쿠 에어비앤비' });
+    expect(f.outbound.departAt).toBe('2027-01-10T07:30');
+    expect(h.nights).toBe(3);
+    const courses = await suggestCourses(req, f, h, mockTravelProviders());
+    const items = courseItinerary(req, f, h, courses[0]);
+    expect(items.find((i) => i.transport === '항공')?.title).toBe(`이미 예약한 항공권 ICN→${info.airport}`);
+    expect(items.find((i) => i.category === '숙박')).toMatchObject({ title: '신주쿠 에어비앤비 체크인 (3박)', estimatedCost: 0 });
+  });
+});
+
+describe('예약 사이트 링크', () => {
+  it('주소가 있으면 그것, 없으면 구글 검색', async () => {
+    const { ownFlight, ownHotel, flightBookingUrl, hotelBookingUrl } = await import('../src/index.js');
+    const req = { country: 'JP', city: '도쿄', startDate: '2027-01-10', endDate: '2027-01-13', travelers: 2, budget: 2_000_000 };
+    const f = ownFlight(req, { airport: 'HND', flightMin: 140 });
+    expect(flightBookingUrl(f)).toContain('google.com/travel/flights');
+    expect(flightBookingUrl(f)).toContain(encodeURIComponent('2027-01-10'));
+    const h = ownHotel(req, { center: { lat: 35.6, lng: 139.7 } }, { name: '호텔 A' });
+    expect(hotelBookingUrl(h, '도쿄')).toContain('checkin=2027-01-10');
+    expect(hotelBookingUrl({ ...h, bookingUrl: 'https://hotel.example/a' }, '도쿄')).toBe('https://hotel.example/a');
+    expect(hotelBookingUrl({ ...h, bookingUrl: 'javascript:alert(1)' }, '도쿄')).toContain('google.com');
   });
 });

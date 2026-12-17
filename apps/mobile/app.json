@@ -2,7 +2,7 @@
   "expo": {
     "name": "Travel One",
     "slug": "travel-one",
-    "version": "0.4.0",
+    "version": "0.5.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -10,7 +10,7 @@
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
+      "backgroundColor": "#1c1c1e"
     },
     "ios": {
       "supportsTablet": true,

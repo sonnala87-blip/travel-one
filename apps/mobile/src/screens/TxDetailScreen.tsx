@@ -1,4 +1,5 @@
 /** S-04 거래 상세·편집 */
+import { merchantLabel } from '@travel-one/core';
 import React, { useEffect, useState } from 'react';
 import { Image, Linking, Pressable, Text, View } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
@@ -99,7 +100,7 @@ export function TxDetailScreen() {
         <Row>
           <Text style={{ fontSize: 28 }}>{SOURCE_ICON[t.paymentSource]}</Text>
           <View style={{ flex: 1, marginLeft: 8 }}>
-            <Text style={[s.body, { fontWeight: '700', fontSize: 18 }]}>{l.merchantOf(t)}</Text>
+            <Text style={[s.body, { fontWeight: '700', fontSize: 18 }]}>{merchantLabel(l.merchantOf(t))}</Text>
             <Sub>
               {dateLabel(l.dateOf(t), off)} {timeLabel(l.dateOf(t), off)}
             </Sub>

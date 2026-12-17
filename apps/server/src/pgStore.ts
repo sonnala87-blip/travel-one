@@ -242,6 +242,23 @@ export class PostgresStore implements Store {
     const r = (await this.db.query('SELECT * FROM user_doc WHERE user_id=$1 AND kind=$2 AND doc_key=$3', [userId, kind, key])).rows[0];
     return r ? this.toDoc(r) : null;
   }
+  async deleteUser(userId: string, tripIds: string[]) {
+    await this.db.transaction(async (q) => {
+      // 로그인·세션·복구 코드는 app_user를 지우면 함께 지워진다 (ON DELETE CASCADE)
+      for (const sql of [
+        'DELETE FROM user_doc WHERE user_id=$1',
+        'DELETE FROM inbox_item WHERE user_id=$1',
+        'DELETE FROM inbound_address WHERE user_id=$1',
+        'DELETE FROM service_connection WHERE user_id=$1',
+        'DELETE FROM user_settings WHERE user_id=$1',
+        'DELETE FROM trip_member WHERE user_id=$1',
+        'DELETE FROM app_user WHERE id=$1',
+      ])
+        await q.query(sql, [userId]);
+      if (tripIds.length) await q.query('DELETE FROM trip WHERE id = ANY($1::text[])', [tripIds]);
+    });
+  }
+
   async putUserDoc(d: UserDocRecord) {
     await this.db.query('INSERT INTO user_doc(user_id, kind, doc_key, body, updated_at) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (user_id, kind, doc_key) DO UPDATE SET body=EXCLUDED.body, updated_at=EXCLUDED.updated_at', [d.userId, d.kind, d.key, json(d.body), d.updatedAt]);
   }

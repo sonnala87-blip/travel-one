@@ -89,6 +89,89 @@ export interface FlightOffer {
   tags: string[];
   /** 예산 대비 항공권 비율 (searchFlights가 붙인다). */
   budgetShare?: number;
+  /** 예약 사이트 주소 (검색 결과에 있으면). 없으면 flightSearchUrl로 검색 링크. */
+  bookingUrl?: string;
+  /** 국내 여행 이동 수단 (항공편이 아닐 때). 'none'은 이동 필요 없음. */
+  mode?: DomesticMode;
+}
+
+/** 국내 여행 이동 수단 (Son 2026-12-17: 국내는 항공편 대신 고른다). */
+export type DomesticMode = 'SRT' | 'KTX' | '새마을' | '고속버스' | '자차' | '도보' | 'none';
+export const DOMESTIC_MODE_LABEL: Record<DomesticMode, string> = { SRT: 'SRT', KTX: 'KTX', 새마을: '새마을호', 고속버스: '고속버스', 자차: '자차', 도보: '도보', none: '이동 필요 없음' };
+export const DOMESTIC_MODE_ICON: Record<DomesticMode, string> = { SRT: '🚄', KTX: '🚅', 새마을: '🚆', 고속버스: '🚌', 자차: '🚗', 도보: '🚶', none: '🏠' };
+
+/** 국내 도시(서울 출발 기준) 편도 [분, 1인 요금(자차는 차 한 대 기름값·통행료)]. 예시 값이라 실제와 다를 수 있다. */
+const DOMESTIC_TABLE: Record<string, Partial<Record<DomesticMode, [number, number]>>> = {
+  부산: { SRT: [150, 52_600], KTX: [160, 59_800], 새마을: [330, 42_600], 고속버스: [260, 34_000], 자차: [300, 80_000] },
+  강릉: { KTX: [115, 27_600], 고속버스: [160, 18_000], 자차: [170, 45_000] },
+  경주: { SRT: [130, 45_000], KTX: [125, 49_300], 고속버스: [225, 26_000], 자차: [240, 65_000] },
+  여수: { SRT: [170, 46_000], KTX: [175, 47_200], 고속버스: [270, 33_000], 자차: [270, 75_000] },
+  전주: { SRT: [100, 30_000], KTX: [100, 34_500], 새마을: [200, 24_000], 고속버스: [165, 17_000], 자차: [170, 45_000] },
+  속초: { 고속버스: [150, 23_000], 자차: [170, 45_000] },
+  서울: { 자차: [40, 10_000], 도보: [30, 0] },
+};
+const DOMESTIC_DEFAULT: Partial<Record<DomesticMode, [number, number]>> = { KTX: [150, 40_000], 고속버스: [200, 25_000], 자차: [200, 50_000] };
+
+/** 국내 여행인데 항공이 아닌 이동 수단으로 고르는 곳인지 (제주는 항공편 그대로). */
+export const isDomesticGround = (req: Pick<PlanRequest, 'country' | 'city'>) => req.country === 'KR' && req.city !== '제주';
+
+/**
+ * 국내 이동 수단 후보: SRT·KTX·새마을·고속버스·자차·(서울이면 도보)·이동 필요 없음.
+ * 항공편과 같은 모양(FlightOffer)이라 호텔·코스 단계가 그대로 쓴다. 가는 날 9시 출발, 오는 날 17시 출발.
+ */
+export function domesticTransport(req: PlanRequest): FlightOffer[] {
+  const table = DOMESTIC_TABLE[req.city] ?? DOMESTIC_DEFAULT;
+  const add = (date: string, hhmm: string, min: number) => {
+    const t = Date.parse(`${date}T${hhmm}:00Z`) + min * 60000;
+    return new Date(t).toISOString().slice(0, 16);
+  };
+  const order: DomesticMode[] = ['SRT', 'KTX', '새마을', '고속버스', '자차', '도보'];
+  const out: FlightOffer[] = [];
+  for (const mode of order) {
+    const v = table[mode];
+    if (!v) continue;
+    const [min, fare] = v;
+    const car = mode === '자차';
+    // 자차는 차 한 대 왕복, 나머지는 1인 왕복
+    const total = car ? fare * 2 : fare * 2 * req.travelers;
+    out.push({
+      id: `kr-${mode}`,
+      airline: DOMESTIC_MODE_LABEL[mode],
+      outbound: { flightNo: '', from: '서울', to: req.city, departAt: `${req.startDate}T09:00`, arriveAt: add(req.startDate, '09:00', min), durationMin: min, stops: 0 },
+      inbound: { flightNo: '', from: req.city, to: '서울', departAt: `${req.endDate}T17:00`, arriveAt: add(req.endDate, '17:00', min), durationMin: min, stops: 0 },
+      pricePerPerson: Math.round(total / req.travelers),
+      totalPrice: total,
+      baggage: '',
+      cabin: car ? '기름값·통행료 (차 한 대)' : mode === '도보' ? '' : '일반실',
+      seatsLeft: 0,
+      provider: '예시',
+      tags: [],
+      mode,
+      budgetShare: req.budget > 0 ? total / req.budget : 0,
+    });
+  }
+  out.push({
+    id: 'kr-none',
+    airline: DOMESTIC_MODE_LABEL.none,
+    outbound: { flightNo: '', from: req.city, to: req.city, departAt: `${req.startDate}T09:00`, arriveAt: `${req.startDate}T09:00`, durationMin: 0, stops: 0 },
+    inbound: { flightNo: '', from: req.city, to: req.city, departAt: `${req.endDate}T20:00`, arriveAt: `${req.endDate}T20:00`, durationMin: 0, stops: 0 },
+    pricePerPerson: 0,
+    totalPrice: 0,
+    baggage: '',
+    cabin: '',
+    seatsLeft: 0,
+    provider: '예시',
+    tags: [],
+    mode: 'none',
+    budgetShare: 0,
+  });
+  // 가장 싼 것·가장 빠른 것 표시 (이동 필요 없음·도보 빼고)
+  const real = out.filter((f) => f.mode !== 'none' && f.mode !== '도보');
+  const cheap = [...real].sort((a, b) => a.totalPrice - b.totalPrice)[0];
+  const fast = [...real].sort((a, b) => a.outbound.durationMin - b.outbound.durationMin)[0];
+  if (cheap) cheap.tags.push('최저가');
+  if (fast && fast !== cheap) fast.tags.push('최단 시간');
+  return out;
 }
 
 export interface HotelQuery {
@@ -128,6 +211,8 @@ export interface HotelOffer {
   tags: string[];
   /** 항공권을 뺀 남은 예산으로 감당되는지 (searchHotels가 붙인다). */
   fitsBudget?: boolean;
+  /** 예약 사이트 주소 (검색 결과에 있으면). 없으면 hotelSearchUrl로 검색 링크. */
+  bookingUrl?: string;
 }
 
 // ───────────────────────── Provider ─────────────────────────
@@ -569,6 +654,48 @@ export interface Course {
   tips: CourseTip[];
   /** 지난 여행 기록으로 추천하는 이유. */
   recommended?: string;
+  /** 같은 동선을 얼마나 쓰며 다니는지 (저가형·균형형·고급형). 있으면 등급은 이 값을 따른다. */
+  style?: SpendStyle;
+}
+
+/** 쓰는 수준 (Son 2026-12-17: 등급마다 비용이 비슷해 의미가 없었다 → 식사·이동을 실제로 다르게). */
+export type SpendStyle = 'budget' | 'balanced' | 'premium';
+const STYLE_INFO: Record<SpendStyle, { name: string; meal: number; summary: string }> = {
+  budget: { name: '가성비', meal: 0.55, summary: '식사는 현지 분식·시장 위주, 이동은 대중교통·도보로 아껴요.' },
+  balanced: { name: '기본', meal: 1, summary: '평점 좋은 식당과 대중교통으로 무난하게 다녀요.' },
+  premium: { name: '프리미엄', meal: 2.4, summary: '식사는 고급 레스토랑, 이동은 택시로 편하게 다녀요.' },
+};
+
+/**
+ * 같은 코스를 쓰는 수준에 맞게 바꾼다: 식사 값(가성비 ×0.55, 프리미엄 ×2.4), 프리미엄은 대중교통 구간을 택시로.
+ * 동선·시간표는 그대로라 영업시간 검사도 그대로 맞다.
+ */
+export function styleCourse(c: Course, style: SpendStyle, info: Pick<CityInfo, 'transitFare'>, travelers: number): Course {
+  const st = STYLE_INFO[style];
+  const taxi = (t: Travel): Travel => (style === 'premium' && t.mode === '대중교통' ? { ...t, mode: '택시', cost: round100((3000 + t.km * 1200) / Math.min(4, Math.max(1, travelers))) } : t);
+  const days = c.days.map((d) => {
+    const stops = d.stops.map((x) => ({
+      ...x,
+      ...(x.meal ? { cost: round1000(x.cost * st.meal) } : {}),
+      ...(x.meal && style === 'premium' && x.placeId?.startsWith('generic-') ? { name: x.meal === 'lunch' ? '근처 고급 레스토랑에서 점심' : '근처 고급 레스토랑에서 저녁' } : {}),
+      ...(x.travel ? { travel: taxi(x.travel) } : {}),
+    }));
+    const back = d.backToHotel ? taxi(d.backToHotel) : undefined;
+    return { ...d, stops, ...(back ? { backToHotel: back } : {}), cost: stops.reduce((a, x) => a + x.cost + (x.travel?.cost ?? 0), 0) + (back?.cost ?? 0) };
+  });
+  const perPersonCost = days.reduce((a, d) => a + d.cost, 0);
+  void info;
+  return {
+    ...c,
+    id: `${c.id}-${style}`,
+    style,
+    title: `${c.title} · ${st.name}`,
+    summary: `${c.summary} ${st.summary}`,
+    days,
+    perPersonCost,
+    totalCost: perPersonCost * travelers,
+    restaurants: c.restaurants.map((r) => ({ ...r, cost: round1000(r.cost * st.meal) })),
+  };
 }
 
 export interface PlanBudget {
@@ -687,12 +814,23 @@ export function dayWindows(req: PlanRequest, flight: FlightOffer, info: CityInfo
       out.push({ day: d, date, start: 0, end: 0, note: '이동하는 날 (기내)' });
       continue;
     }
-    if (date === arriveDate) {
+    if (flight.mode && date === arriveDate) {
+      // 국내 이동: 역·터미널 → 숙소 20분 + 짐 맡기기 20분. 이동 필요 없음이면 그대로
+      if (flight.mode !== 'none') {
+        start = Math.max(start, minutesOf(flight.outbound.arriveAt) + 40);
+        note = `${flight.outbound.arriveAt.slice(11)} ${flight.airline}로 ${req.city} 도착`;
+      }
+    } else if (date === arriveDate) {
       // 입국 심사·짐 찾기 40분 + 공항 → 호텔 + 체크인·짐 맡기기 30분
       start = Math.max(start, minutesOf(flight.outbound.arriveAt) + 40 + info.airportTransferMin + 30);
       note = `${flight.outbound.arriveAt.slice(11)} ${info.airportName} 도착 → ${info.airportTransfer}`;
     }
-    if (date === leaveDate) {
+    if (flight.mode && date === leaveDate) {
+      if (flight.mode !== 'none') {
+        end = Math.min(end, minutesOf(flight.inbound.departAt) - 40);
+        note = `${note ? `${note} / ` : ''}${flight.inbound.departAt.slice(11)} ${flight.airline}로 돌아가기`;
+      }
+    } else if (date === leaveDate) {
       // 출발 2시간 전 공항 도착
       end = Math.min(end, minutesOf(flight.inbound.departAt) - 120 - info.airportTransferMin);
       note = `${note ? `${note} / ` : ''}${flight.inbound.departAt.slice(11)} 귀국편 · 2시간 전 공항 도착`;
@@ -740,6 +878,22 @@ function toStop(p: Place, start: number, travel: Travel | undefined, meal?: Cour
   };
 }
 
+/** 영업시간 [여는 시각, 닫는 시각] (분). '종일'·없음이면 null. 닫는 시각이 여는 시각보다 이르면 다음 날 새벽까지. */
+function openHours(hours?: string): [number, number] | null {
+  const m = hours ? /(\d{1,2}):(\d{2})\s*[~\-–]\s*(\d{1,2}):(\d{2})/.exec(hours) : null;
+  if (!m) return null;
+  const open = Number(m[1]) * 60 + Number(m[2]);
+  let close = Number(m[3]) * 60 + Number(m[4]);
+  if (close <= open) close += 24 * 60;
+  return [open, close];
+}
+/** 그 시각에 도착해서 다 보고 나올 때까지 문을 여는지 (앱이 짜는 코스에는 이용 불가가 없게, Son 2026-12-17). */
+export function fitsHours(hours: string | undefined, arrive: number, stay: number): boolean {
+  const h = openHours(hours);
+  if (!h) return true;
+  return arrive >= h[0] && arrive + stay <= h[1];
+}
+
 /** 정해진 순서대로 시간을 매기고 점심·저녁(·간식)을 가까운 맛집으로 끼워 넣는다. */
 function schedule(theme: CourseTheme, hotel: Pt, route: Place[], win: { start: number; end: number }, meals: Place[], usedMeals: Set<string>, info: CityInfo, travelers: number): Sched {
   const stops: CourseStop[] = [];
@@ -757,6 +911,7 @@ function schedule(theme: CourseTheme, hotel: Pt, route: Place[], win: { start: n
     let bestS = -Infinity;
     for (const m of meals) {
       if (usedMeals.has(m.id) || used.includes(m.id) || routeIds.has(m.id) || !pred(m)) continue;
+      if (!fitsHours(m.hours, t + estimateTravel(from, m, info, travelers).minutes, m.durationMin)) continue;
       // 다음 장소 쪽으로 가는 길에 있는 맛집이 좋다
       const sc = mealScore(theme, m, from) - (next ? haversineKm(m, next) * 0.8 : 0);
       if (sc > bestS) {
@@ -800,8 +955,23 @@ function schedule(theme: CourseTheme, hotel: Pt, route: Place[], win: { start: n
     }
   };
 
-  for (const p of route) {
+  // 문 여는 시간에만 넣는다: 너무 이르면 90분까지는 기다리고, 그보다 이르면 뒤로 미뤄 다시 보고, 닫은 뒤면 뺀다
+  const queue = [...route];
+  const deferred = new Set<string>();
+  while (queue.length) {
+    const p = queue.shift()!;
     maybeMeals(p);
+    const arrive = t + estimateTravel(cur, p, info, travelers).minutes;
+    const h = openHours(p.hours);
+    if (h && !fitsHours(p.hours, arrive, p.durationMin)) {
+      if (arrive < h[0] && h[0] - arrive <= 90 && h[0] + p.durationMin <= h[1]) {
+        t += h[0] - arrive;
+      } else if (arrive < h[0] && !deferred.has(p.id)) {
+        deferred.add(p.id);
+        queue.push(p);
+        continue;
+      } else continue;
+    }
     visit(p);
   }
   maybeMeals();
@@ -925,15 +1095,17 @@ export function buildCourse(theme: CourseTheme, req: PlanRequest, flight: Flight
     totalDistanceKm: Math.round(days.reduce((a, d) => a + d.distanceKm, 0) * 10) / 10,
     highlights,
     restaurants,
-    tips: cityTips(req.city, info, allStops, hotel),
+    tips: cityTips(req.city, info, allStops, hotel, flight.mode),
   };
 }
 
-function cityTips(city: string, info: CityInfo, stops: CourseStop[], hotel: Pick<HotelOffer, 'lat' | 'lng' | 'name'>): CourseTip[] {
+function cityTips(city: string, info: CityInfo, stops: CourseStop[], hotel: Pick<HotelOffer, 'lat' | 'lng' | 'name'>, ground?: DomesticMode): CourseTip[] {
   const plugOk = /220V|230V/.test(info.plug) && !/어댑터/.test(info.plug);
   const tips: CourseTip[] = [
     { icon: '🚇', title: '교통·패스', text: info.transitTip, detail: [`대중교통 1회 평균 약 ${info.transitFare.toLocaleString('ko-KR')}원으로 계산했어요.`, '코스의 장소를 누르면 앞 장소에서 가는 길을 지도 앱으로 열 수 있어요.'], links: [{ label: `${city} 교통 패스 찾아보기`, url: searchUrl(`${city} 교통 패스`) }] },
-    { icon: '✈️', title: '공항 → 호텔', text: info.airportTransfer, detail: [`${info.airportName}에서 ${hotel.name}까지 약 ${info.airportTransferMin}분으로 잡았어요.`, '도착 날은 입국 심사·짐 찾기 40분과 체크인 30분을 더해 일정을 시작해요.'], links: [{ label: '공항에서 호텔까지 길찾기', url: directionsUrl(info.airportName, hotel, '대중교통') }] },
+    ground
+      ? { icon: '🧳', title: '도착 → 숙소', text: ground === 'none' ? '이동 없이 바로 일정을 시작해요.' : `${DOMESTIC_MODE_LABEL[ground]}로 ${city}에 도착해 숙소로 가요.`, detail: ['도착하면 짐 맡기기까지 40분쯤 잡고 일정을 시작해요.'], links: [{ label: `${city}에서 숙소까지 길찾기`, url: directionsUrl(city, hotel, '대중교통') }] }
+      : { icon: '✈️', title: '공항 → 호텔', text: info.airportTransfer, detail: [`${info.airportName}에서 ${hotel.name}까지 약 ${info.airportTransferMin}분으로 잡았어요.`, '도착 날은 입국 심사·짐 찾기 40분과 체크인 30분을 더해 일정을 시작해요.'], links: [{ label: '공항에서 호텔까지 길찾기', url: directionsUrl(info.airportName, hotel, '대중교통') }] },
     { icon: '🌤️', title: '날씨·옷차림', text: info.weather, links: [{ label: `${city} 날씨 예보 보기`, url: searchUrl(`${city} 날씨`) }] },
     { icon: '🔌', title: '전압·플러그', text: info.plug, detail: [plugOk ? '한국 충전기를 그대로 쓸 수 있어요.' : '휴대폰·노트북 충전기는 대부분 100~240V를 지원해 어댑터만 있으면 돼요. 드라이기·고데기는 전압을 꼭 확인하세요.'] },
     { icon: '💁', title: '팁 문화', text: info.tipping },
@@ -947,14 +1119,16 @@ function cityTips(city: string, info: CityInfo, stops: CourseStop[], hotel: Pick
 
 /** 테마별 코스 여러 개 (같은 장소만 반복되는 코스는 뺀다). */
 export function buildCourses(req: PlanRequest, flight: FlightOffer, hotel: Pick<HotelOffer, 'lat' | 'lng' | 'name'>, places: Place[], info: CityInfo, themes: CourseTheme[] = ['classic', 'food', 'relaxed']): Course[] {
-  const out: Course[] = [];
+  const base: Course[] = [];
   for (const th of themes) {
     const c = buildCourse(th, req, flight, hotel, places, info);
     const key = c.days.map((d) => d.stops.map((s) => s.placeId).join(',')).join('|');
-    if (out.some((o) => o.days.map((d) => d.stops.map((s) => s.placeId).join(',')).join('|') === key)) continue;
-    out.push(c);
+    if (base.some((o) => o.days.map((d) => d.stops.map((s) => s.placeId).join(',')).join('|') === key)) continue;
+    base.push(c);
   }
-  return out;
+  // 코스마다 가성비·기본·프리미엄 세 가지 (같은 동선, 식사·이동 수준만 다르게). 추천순은 기본 → 가성비 → 프리미엄
+  const styles: SpendStyle[] = ['balanced', 'budget', 'premium'];
+  return styles.flatMap((st) => base.map((c) => styleCourse(c, st, info, req.travelers)));
 }
 
 /** Provider로 장소·도시 정보를 받아 코스를 만든다. */
@@ -998,7 +1172,8 @@ export function courseItinerary(req: PlanRequest, flight: FlightOffer, hotel: Ho
   const items: PlannedItem[] = [];
   const dayOf = (iso: string) => Math.max(0, Math.min(days - 1, tripDayCount(req.startDate, iso.slice(0, 10)) - 1));
   const perPerson = (n: number) => Math.round(n / req.travelers);
-  items.push({ day: 0, title: `${flight.airline} ${flight.outbound.flightNo} ${flight.outbound.from}→${flight.outbound.to}`, category: '교통', estimatedCost: flight.pricePerPerson, time: flight.outbound.departAt.slice(11), place: flight.outbound.from, transport: '항공', essential: true });
+  const ground = flight.mode;
+  if (ground !== 'none') items.push({ day: 0, title: `${[flight.airline, flight.outbound.flightNo].filter(Boolean).join(' ')} ${flight.outbound.from}→${flight.outbound.to}`, category: '교통', estimatedCost: flight.pricePerPerson, time: flight.outbound.departAt.slice(11), place: flight.outbound.from, transport: ground ?? '항공', essential: true });
   items.push({ day: dayOf(hotel.checkIn), title: `${hotel.name} 체크인 (${hotel.nights}박)`, category: '숙박', estimatedCost: perPerson(hotel.totalPrice), place: hotel.area, essential: true });
   for (const d of course.days)
     for (const s of d.stops)
@@ -1012,7 +1187,7 @@ export function courseItinerary(req: PlanRequest, flight: FlightOffer, hotel: Ho
         transport: s.travel ? `${s.travel.mode} ${s.travel.minutes}분` : undefined,
         essential: !!s.meal || s.cost > 0,
       });
-  items.push({ day: dayOf(flight.inbound.departAt), title: `${flight.airline} ${flight.inbound.flightNo} ${flight.inbound.from}→${flight.inbound.to} 귀국`, category: '교통', estimatedCost: 0, time: flight.inbound.departAt.slice(11), place: flight.inbound.from, transport: '항공', essential: false });
+  if (ground !== 'none') items.push({ day: dayOf(flight.inbound.departAt), title: `${[flight.airline, flight.inbound.flightNo].filter(Boolean).join(' ')} ${flight.inbound.from}→${flight.inbound.to} ${ground ? '돌아가기' : '귀국'}`, category: '교통', estimatedCost: 0, time: flight.inbound.departAt.slice(11), place: flight.inbound.from, transport: ground ?? '항공', essential: false });
   return items;
 }
 
@@ -1024,7 +1199,9 @@ const clockMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5
 export type StopEdit =
   | { type: 'replace'; place: Place }
   | { type: 'custom'; name: string; minutes?: number; cost?: number; area?: string }
-  | { type: 'delete' };
+  | { type: 'delete' }
+  /** 같은 날 안에서 앞(-1)·뒤(1)로 한 칸 옮긴다. 시간은 첫 일정 시작부터 다시 매긴다. */
+  | { type: 'move'; dir: -1 | 1 };
 
 /** 이 자리에 대신 넣을 만한 곳: 식사면 다른 맛집, 아니면 다른 명소. 가까운 순. 코스에 이미 있는 곳은 뺀다. */
 export function stopAlternatives(course: Course, day: number, index: number, places: Place[], limit = 8): Place[] {
@@ -1056,6 +1233,11 @@ export function editCourseStop(course: Course, day: number, index: number, edit:
     const startMin = clockMin(old.start);
     const oldLen = Math.max(30, clockMin(old.end) - startMin);
     if (edit.type === 'delete') stops.splice(index, 1);
+    else if (edit.type === 'move') {
+      const j = index + edit.dir;
+      if (j < 0 || j >= stops.length) return d;
+      [stops[index], stops[j]] = [stops[j], stops[index]];
+    }
     else if (edit.type === 'replace') {
       const p = edit.place;
       const len = old.meal ? oldLen : p.durationMin;
@@ -1073,6 +1255,16 @@ export function editCourseStop(course: Course, day: number, index: number, edit:
         continue;
       }
       stops[i] = { ...stops[i], travel: estimateTravel(from, stops[i], ctx.info, ctx.travelers) };
+    }
+    if (edit.type === 'move') {
+      // 순서를 바꾸면 첫 일정 시작 시각부터 이동·머무는 시간을 더해 다시 매긴다
+      const lens = stops.map((x) => Math.max(15, clockMin(x.end) - clockMin(x.start)));
+      let t = Math.min(...d.stops.map((x) => clockMin(x.start)));
+      for (let i = 0; i < stops.length; i++) {
+        if (i > 0) t += stops[i].travel?.minutes ?? 0;
+        stops[i] = { ...stops[i], start: hhmm(t), end: hhmm(t + lens[i]) };
+        t += lens[i];
+      }
     }
     const last = stops[stops.length - 1];
     const back = d.backToHotel && last ? estimateTravel(last, ctx.hotel, ctx.info, ctx.travelers) : undefined;
@@ -1151,4 +1343,75 @@ export function routeSteps(from: LatLng & { name: string }, to: LatLng & { name:
     { icon: '🗺️', title: `약 ${travel.minutes}분 · ${travel.km}km`, text: `${dir}쪽으로 가요. 1인 약 ${travel.cost.toLocaleString('ko-KR')}원 (일행이 나눠 낸 기준).` },
     { icon: '📱', title: '목적지 보여 주기', text: `기사님께 '${to.name}' 이름이나 지도 화면을 보여 주면 편해요.` },
   ];
+}
+
+// ───────────────────────── 이미 예약한 항공·숙소 (건너뛰기) ─────────────────────────
+
+/**
+ * '항공권 이미 있음': 검색 없이 다음 단계로 가려고 쓰는 자리표시 항공편. 값은 0원 (이미 낸 돈은 결제 내역으로 들어온다).
+ * 시간은 오전 9시 출발·마지막 날 저녁 6시 귀국으로 두고, 일정에서 고칠 수 있다.
+ */
+export function ownFlight(req: PlanRequest, info: Pick<CityInfo, 'airport' | 'flightMin'>, at?: { departTime?: string; returnTime?: string }): FlightOffer {
+  const dep = at?.departTime && /^\d{2}:\d{2}$/.test(at.departTime) ? at.departTime : '09:00';
+  const ret = at?.returnTime && /^\d{2}:\d{2}$/.test(at.returnTime) ? at.returnTime : '18:00';
+  const add = (hhmm: string, min: number) => {
+    const t = Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3)) + min;
+    return `${String(Math.floor(t / 60) % 24).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+  };
+  const dur = info.flightMin || 150;
+  return {
+    id: 'own-flight',
+    airline: '이미 예약한 항공권',
+    outbound: { flightNo: '', from: 'ICN', to: info.airport, departAt: `${req.startDate}T${dep}`, arriveAt: `${req.startDate}T${add(dep, dur)}`, durationMin: dur, stops: 0 },
+    inbound: { flightNo: '', from: info.airport, to: 'ICN', departAt: `${req.endDate}T${ret}`, arriveAt: `${req.endDate}T${add(ret, dur)}`, durationMin: dur, stops: 0 },
+    pricePerPerson: 0,
+    totalPrice: 0,
+    baggage: '',
+    cabin: '',
+    seatsLeft: 0,
+    provider: '이미 예약함',
+    tags: ['이미 예약함'],
+  };
+}
+
+/** '숙소 이미 있음': 시내 중심(또는 받은 좌표)에 둔 0원 숙소. 이름은 사용자가 적은 값. */
+export function ownHotel(req: PlanRequest, info: Pick<CityInfo, 'center'>, opts: { name?: string; lat?: number; lng?: number; area?: string } = {}): HotelOffer {
+  const nights = Math.max(0, Math.round((Date.parse(`${req.endDate}T00:00:00Z`) - Date.parse(`${req.startDate}T00:00:00Z`)) / 864e5));
+  return {
+    id: 'own-hotel',
+    name: opts.name?.trim() || '이미 예약한 숙소',
+    area: opts.area?.trim() || req.city,
+    lat: opts.lat ?? info.center.lat,
+    lng: opts.lng ?? info.center.lng,
+    stars: 0,
+    rating: 0,
+    reviewCount: 0,
+    nightlyRate: 0,
+    rooms: 1,
+    nights,
+    checkIn: req.startDate,
+    checkOut: req.endDate,
+    totalPrice: 0,
+    distanceKm: 0,
+    amenities: [],
+    freeCancel: false,
+    emoji: '🏨',
+    provider: '이미 예약함',
+    tags: ['이미 예약함'],
+  };
+}
+
+// ───────────────────────── 예약 사이트로 가는 링크 ─────────────────────────
+
+/** 항공권 예약 링크: 검색 결과에 주소가 있으면 그것, 없으면 구글 항공권 검색 (같은 날짜·노선). */
+export function flightBookingUrl(f: FlightOffer): string {
+  if (f.bookingUrl && /^https:\/\//.test(f.bookingUrl)) return f.bookingUrl;
+  const q = `Flights from ${f.outbound.from} to ${f.outbound.to} on ${f.outbound.departAt.slice(0, 10)} through ${f.inbound.departAt.slice(0, 10)}`;
+  return `https://www.google.com/travel/flights?q=${encodeURIComponent(q)}&hl=ko&curr=KRW`;
+}
+
+/** 호텔 예약 링크: 검색 결과 주소, 없으면 구글 호텔 검색 (이름·도시·날짜). */
+export function hotelBookingUrl(h: HotelOffer, city: string): string {
+  if (h.bookingUrl && /^https:\/\//.test(h.bookingUrl)) return h.bookingUrl;
+  return `https://www.google.com/travel/hotels?q=${encodeURIComponent(`${h.name} ${city}`)}&checkin=${h.checkIn}&checkout=${h.checkOut}&hl=ko&curr=KRW`;
 }

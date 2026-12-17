@@ -2,7 +2,7 @@
  * 영수증 사진: 찍거나 골라서 이 휴대폰에만 저장한다.
  * - 원장에는 사진이 아니라 'receipt-photo:<id>' 참조만 남는다 (동행자와 공유해도 사진은 서버에 가지 않는다).
  * - 휴대폰: 앱 전용 문서 폴더 receipts/<id>.jpg. 웹 미리보기: 기기 저장소(AsyncStorage)에 작은 사진으로.
- * - 사진 속 글자 자동 읽기(OCR)는 연동 단계에서 휴대폰 안에서 도는 엔진으로 붙인다. 지금은 사진을 보며 직접 적는다.
+ * - 사진 속 글자 자동 읽기(OCR)는 modules/receipt-ocr (안드로이드 ML Kit, 기기 안). 없는 기기는 사진을 보며 직접 적는다.
  */
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';

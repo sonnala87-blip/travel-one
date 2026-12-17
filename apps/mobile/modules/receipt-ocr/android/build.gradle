@@ -1,0 +1,22 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.travelone'
+version = '0.1.0'
+
+android {
+  namespace "expo.modules.receiptocr"
+  defaultConfig {
+    versionCode 1
+    versionName '0.1.0'
+  }
+}
+
+dependencies {
+  // Google ML Kit 글자 읽기 (기기 안에서만 돎, 사진을 밖으로 보내지 않음). 모델은 Play 서비스가 처음 쓸 때 내려받는다.
+  implementation 'com.google.android.gms:play-services-mlkit-text-recognition-korean:16.0.1'
+  implementation 'com.google.android.gms:play-services-mlkit-text-recognition-japanese:16.0.1'
+  implementation 'com.google.android.gms:play-services-mlkit-text-recognition-chinese:16.0.1'
+}

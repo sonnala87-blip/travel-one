@@ -4,14 +4,34 @@ import { Text, View } from 'react-native';
 import { API_URL, loginApi, type LoginMethods, type SocialProvider } from '../api';
 import { PROVIDERS, SOCIAL_MOCK, providerName, providerToken } from '../socialAuth';
 import { useApp } from '../store';
-import { Button, Card, Chip, Field, H, Row, Screen, Sub, s } from '../ui/kit';
+import { Button, Card, Chip, Field, H, Row, Screen, Sub, Toggle, s } from '../ui/kit';
 import { C } from '../ui/theme';
 
 const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' }) : '아직 없음');
 
 export function AccountScreen() {
-  const { user, setUser, setGuest, auth, savedAt, showToast, ledger } = useApp();
+  const { user, setUser, setGuest, auth, savedAt, showToast, ledger, trips, deleteTrip } = useApp();
   const [busy, setBusy] = useState(false);
+  const [delStep, setDelStep] = useState<0 | 1>(0);
+  const [wipeLocal, setWipeLocal] = useState(true);
+  const [delErr, setDelErr] = useState<string | null>(null);
+
+  const removeAccount = async () => {
+    setBusy(true);
+    setDelErr(null);
+    try {
+      const r = await auth.deleteAccount();
+      if (wipeLocal) for (const t of [...trips]) deleteTrip(t.id);
+      setUser(null);
+      setGuest(false);
+      setDelStep(0);
+      showToast({ text: `계정을 지웠어요${r.leftSharedTrips ? ` · 같이 쓰던 여행 ${r.leftSharedTrips}개에서는 내 결제 기록만 지웠어요` : ''}` });
+    } catch (e) {
+      setDelErr((e as Error).message || '지우지 못했어요. 인터넷을 확인하고 다시 해 주세요');
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const out = async (all: boolean) => {
     setBusy(true);
@@ -37,6 +57,20 @@ export function AccountScreen() {
             <View style={{ gap: 8, marginTop: 12 }}>
               <Button kind="secondary" title="로그아웃" onPress={() => out(false)} disabled={busy} testID="logout" />
               <Button kind="ghost" title="모든 기기에서 로그아웃" onPress={() => out(true)} disabled={busy} />
+            </View>
+            <View style={{ marginTop: 16, borderTopWidth: 1, borderTopColor: C.line, paddingTop: 12, gap: 8 }} testID="delete-account">
+              {delStep === 0 ? (
+                <Button kind="ghost" title="계정 삭제" onPress={() => setDelStep(1)} disabled={busy} testID="delete-account-open" />
+              ) : (
+                <>
+                  <Text style={[s.body, { fontWeight: '800', color: C.spent }]}>계정을 지울까요? 되돌릴 수 없어요</Text>
+                  <Sub>로그인 정보, 데이터·권한 설정, 계정 연결, 예약 메일 주소, 혼자 쓰던 여행이 서버에서 모두 지워져요. 동행자와 같이 쓰던 여행에서는 내 결제 기록만 지우고 내 자리는 '탈퇴한 동행자'로 남아요.</Sub>
+                  <Toggle label="이 휴대폰에 저장된 여행도 지우기" value={wipeLocal} onChange={setWipeLocal} />
+                  {delErr ? <Sub style={{ color: C.spent }}>{delErr}</Sub> : null}
+                  <Button title="계정 영구 삭제" onPress={removeAccount} disabled={busy} testID="delete-account-confirm" />
+                  <Button kind="ghost" title="취소" onPress={() => setDelStep(0)} disabled={busy} />
+                </>
+              )}
             </View>
           </>
         ) : (

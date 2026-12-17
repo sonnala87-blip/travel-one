@@ -654,6 +654,48 @@ export interface Course {
   tips: CourseTip[];
   /** 지난 여행 기록으로 추천하는 이유. */
   recommended?: string;
+  /** 같은 동선을 얼마나 쓰며 다니는지 (저가형·균형형·고급형). 있으면 등급은 이 값을 따른다. */
+  style?: SpendStyle;
+}
+
+/** 쓰는 수준 (Son 2026-12-17: 등급마다 비용이 비슷해 의미가 없었다 → 식사·이동을 실제로 다르게). */
+export type SpendStyle = 'budget' | 'balanced' | 'premium';
+const STYLE_INFO: Record<SpendStyle, { name: string; meal: number; summary: string }> = {
+  budget: { name: '가성비', meal: 0.55, summary: '식사는 현지 분식·시장 위주, 이동은 대중교통·도보로 아껴요.' },
+  balanced: { name: '기본', meal: 1, summary: '평점 좋은 식당과 대중교통으로 무난하게 다녀요.' },
+  premium: { name: '프리미엄', meal: 2.4, summary: '식사는 고급 레스토랑, 이동은 택시로 편하게 다녀요.' },
+};
+
+/**
+ * 같은 코스를 쓰는 수준에 맞게 바꾼다: 식사 값(가성비 ×0.55, 프리미엄 ×2.4), 프리미엄은 대중교통 구간을 택시로.
+ * 동선·시간표는 그대로라 영업시간 검사도 그대로 맞다.
+ */
+export function styleCourse(c: Course, style: SpendStyle, info: Pick<CityInfo, 'transitFare'>, travelers: number): Course {
+  const st = STYLE_INFO[style];
+  const taxi = (t: Travel): Travel => (style === 'premium' && t.mode === '대중교통' ? { ...t, mode: '택시', cost: round100((3000 + t.km * 1200) / Math.min(4, Math.max(1, travelers))) } : t);
+  const days = c.days.map((d) => {
+    const stops = d.stops.map((x) => ({
+      ...x,
+      ...(x.meal ? { cost: round1000(x.cost * st.meal) } : {}),
+      ...(x.meal && style === 'premium' && x.placeId?.startsWith('generic-') ? { name: x.meal === 'lunch' ? '근처 고급 레스토랑에서 점심' : '근처 고급 레스토랑에서 저녁' } : {}),
+      ...(x.travel ? { travel: taxi(x.travel) } : {}),
+    }));
+    const back = d.backToHotel ? taxi(d.backToHotel) : undefined;
+    return { ...d, stops, ...(back ? { backToHotel: back } : {}), cost: stops.reduce((a, x) => a + x.cost + (x.travel?.cost ?? 0), 0) + (back?.cost ?? 0) };
+  });
+  const perPersonCost = days.reduce((a, d) => a + d.cost, 0);
+  void info;
+  return {
+    ...c,
+    id: `${c.id}-${style}`,
+    style,
+    title: `${c.title} · ${st.name}`,
+    summary: `${c.summary} ${st.summary}`,
+    days,
+    perPersonCost,
+    totalCost: perPersonCost * travelers,
+    restaurants: c.restaurants.map((r) => ({ ...r, cost: round1000(r.cost * st.meal) })),
+  };
 }
 
 export interface PlanBudget {
@@ -1077,14 +1119,16 @@ function cityTips(city: string, info: CityInfo, stops: CourseStop[], hotel: Pick
 
 /** 테마별 코스 여러 개 (같은 장소만 반복되는 코스는 뺀다). */
 export function buildCourses(req: PlanRequest, flight: FlightOffer, hotel: Pick<HotelOffer, 'lat' | 'lng' | 'name'>, places: Place[], info: CityInfo, themes: CourseTheme[] = ['classic', 'food', 'relaxed']): Course[] {
-  const out: Course[] = [];
+  const base: Course[] = [];
   for (const th of themes) {
     const c = buildCourse(th, req, flight, hotel, places, info);
     const key = c.days.map((d) => d.stops.map((s) => s.placeId).join(',')).join('|');
-    if (out.some((o) => o.days.map((d) => d.stops.map((s) => s.placeId).join(',')).join('|') === key)) continue;
-    out.push(c);
+    if (base.some((o) => o.days.map((d) => d.stops.map((s) => s.placeId).join(',')).join('|') === key)) continue;
+    base.push(c);
   }
-  return out;
+  // 코스마다 가성비·기본·프리미엄 세 가지 (같은 동선, 식사·이동 수준만 다르게). 추천순은 기본 → 가성비 → 프리미엄
+  const styles: SpendStyle[] = ['balanced', 'budget', 'premium'];
+  return styles.flatMap((st) => base.map((c) => styleCourse(c, st, info, req.travelers)));
 }
 
 /** Provider로 장소·도시 정보를 받아 코스를 만든다. */
@@ -1155,7 +1199,9 @@ const clockMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5
 export type StopEdit =
   | { type: 'replace'; place: Place }
   | { type: 'custom'; name: string; minutes?: number; cost?: number; area?: string }
-  | { type: 'delete' };
+  | { type: 'delete' }
+  /** 같은 날 안에서 앞(-1)·뒤(1)로 한 칸 옮긴다. 시간은 첫 일정 시작부터 다시 매긴다. */
+  | { type: 'move'; dir: -1 | 1 };
 
 /** 이 자리에 대신 넣을 만한 곳: 식사면 다른 맛집, 아니면 다른 명소. 가까운 순. 코스에 이미 있는 곳은 뺀다. */
 export function stopAlternatives(course: Course, day: number, index: number, places: Place[], limit = 8): Place[] {
@@ -1187,6 +1233,11 @@ export function editCourseStop(course: Course, day: number, index: number, edit:
     const startMin = clockMin(old.start);
     const oldLen = Math.max(30, clockMin(old.end) - startMin);
     if (edit.type === 'delete') stops.splice(index, 1);
+    else if (edit.type === 'move') {
+      const j = index + edit.dir;
+      if (j < 0 || j >= stops.length) return d;
+      [stops[index], stops[j]] = [stops[j], stops[index]];
+    }
     else if (edit.type === 'replace') {
       const p = edit.place;
       const len = old.meal ? oldLen : p.durationMin;
@@ -1204,6 +1255,16 @@ export function editCourseStop(course: Course, day: number, index: number, edit:
         continue;
       }
       stops[i] = { ...stops[i], travel: estimateTravel(from, stops[i], ctx.info, ctx.travelers) };
+    }
+    if (edit.type === 'move') {
+      // 순서를 바꾸면 첫 일정 시작 시각부터 이동·머무는 시간을 더해 다시 매긴다
+      const lens = stops.map((x) => Math.max(15, clockMin(x.end) - clockMin(x.start)));
+      let t = Math.min(...d.stops.map((x) => clockMin(x.start)));
+      for (let i = 0; i < stops.length; i++) {
+        if (i > 0) t += stops[i].travel?.minutes ?? 0;
+        stops[i] = { ...stops[i], start: hhmm(t), end: hhmm(t + lens[i]) };
+        t += lens[i];
+      }
     }
     const last = stops[stops.length - 1];
     const back = d.backToHotel && last ? estimateTravel(last, ctx.hotel, ctx.info, ctx.travelers) : undefined;
@@ -1314,12 +1375,12 @@ export function ownFlight(req: PlanRequest, info: Pick<CityInfo, 'airport' | 'fl
 }
 
 /** '숙소 이미 있음': 시내 중심(또는 받은 좌표)에 둔 0원 숙소. 이름은 사용자가 적은 값. */
-export function ownHotel(req: PlanRequest, info: Pick<CityInfo, 'center'>, opts: { name?: string; lat?: number; lng?: number } = {}): HotelOffer {
+export function ownHotel(req: PlanRequest, info: Pick<CityInfo, 'center'>, opts: { name?: string; lat?: number; lng?: number; area?: string } = {}): HotelOffer {
   const nights = Math.max(0, Math.round((Date.parse(`${req.endDate}T00:00:00Z`) - Date.parse(`${req.startDate}T00:00:00Z`)) / 864e5));
   return {
     id: 'own-hotel',
     name: opts.name?.trim() || '이미 예약한 숙소',
-    area: req.city,
+    area: opts.area?.trim() || req.city,
     lat: opts.lat ?? info.center.lat,
     lng: opts.lng ?? info.center.lng,
     stars: 0,

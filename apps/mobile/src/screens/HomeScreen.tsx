@@ -26,10 +26,6 @@ import { RecapPrompt } from './RecapScreen';
 type Go = (name: string, params?: object) => void;
 const POSTER = require('../../assets/media/sapporo-poster.jpg');
 
-// 카드 알림·메일 연동 카드는 뺐다: 출시 전엔 영수증 사진 하나로. 재설계는 일정 화면 제목 옆, 같이 쓰고 나누기는 함께 탭으로 (Son 2026-12-17)
-const TIPS: Array<{ emoji: string; title: string; text: string; to: string; params?: object }> = [
-  { emoji: '🧾', title: '영수증', text: '찍거나 고르면 상호·메뉴·금액을 읽고 총금액을 지출로 넣어요.', to: 'Transactions' },
-];
 
 /** 지금 여행 화면들(오늘·지도·AI 동행)이 같이 쓰는 문맥: 탭 이동, 오늘이 며칠째인지, 기억해 둔 장소. */
 export function useHomeCtx(): Ctx {
@@ -777,15 +773,7 @@ export function GuideWidget({ ctx }: { ctx: Ctx }) {
             ))
           : null}
       </Card>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }} testID="home-tips">
-        {TIPS.map((t) => (
-          <Pressable key={t.title} onPress={() => ctx.go(t.to, t.params)} testID={`home-tip-${t.to}`} style={[s.card, { width: 220, padding: 14 }]} accessibilityRole="button">
-            <Text style={{ fontSize: 24 }}>{t.emoji}</Text>
-            <Text style={[s.body, { fontWeight: '800', marginTop: 4 }]}>{t.title}</Text>
-            <Sub>{t.text}</Sub>
-          </Pressable>
-        ))}
-      </ScrollView>
+      {/* 기능 카드(재설계·같이 쓰고 나누기·영수증)는 각 화면으로 옮겼다: 일정 제목 옆·함께 탭·지갑 (Son 2026-12-17) */}
     </View>
   );
 }

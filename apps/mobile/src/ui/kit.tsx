@@ -236,6 +236,8 @@ type IonName = React.ComponentProps<typeof Ionicons>['name'];
 /** 아이콘 이름 → 선 아이콘·이모지. */
 export const ICON_SET: Record<string, { ion: string; emoji: string }> = {
   train: { ion: 'train', emoji: '🚇' },
+  rail: { ion: 'train', emoji: '🚄' },
+  car: { ion: 'car', emoji: '🚗' },
   walk: { ion: 'walk', emoji: '🚶' },
   sun: { ion: 'sunny', emoji: '☀️' },
   cloud: { ion: 'partly-sunny', emoji: '🌤️' },

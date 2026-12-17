@@ -367,6 +367,12 @@ function BudgetWidget({ ctx }: { ctx: Ctx }) {
     const stops = l.trip.stops ?? [];
     const to = stops[0]?.city ?? l.trip.name;
     const code = (x: string) => (CODES[x] ?? x.slice(0, 3)).toUpperCase();
+    // 교통편에 맞는 그림 (Son 2026-12-17): 일정의 첫 교통 일정으로 고른다. 국내(제주 빼고)는 기본 기차
+    const leg = l.itinerary.find((i) => i.category === '교통' && i.transport);
+    const mode = leg?.transport ?? (stops[0]?.country === 'KR' && to !== '제주' ? 'KTX' : '항공');
+    const ground = mode !== '항공';
+    const PASS_ICON: Record<string, string> = { 항공: '✈️', SRT: '🚄', KTX: '🚄', 새마을: '🚆', 고속버스: '🚌', 자차: '🚗', 도보: '🚶' };
+    const vehicle = PASS_ICON[mode] ?? (/버스/.test(mode) ? '🚌' : /기차|열차|SRT|KTX|ITX/.test(mode) ? '🚆' : /차|택시/.test(mode) ? '🚗' : '✈️');
     return (
       <Card onPress={() => ctx.go('Money')} testID="w-budget" tone={0} style={{ padding: 0, overflow: 'hidden' }}>
         <View style={{ padding: 16 }}>
@@ -378,10 +384,17 @@ function BudgetWidget({ ctx }: { ctx: Ctx }) {
           </Row>
           <Row style={{ marginTop: 8 }}>
             <View>
-              <Text style={[s.big, { fontSize: 30 }]}>ICN</Text>
+              <Text style={[s.big, { fontSize: 30 }]}>{ground ? 'SEL' : 'ICN'}</Text>
               <Sub>서울</Sub>
             </View>
-            <Text style={{ color: C.accentInk, fontSize: 16 }}>┈┈ ✈ ┈┈</Text>
+            <View style={{ alignItems: 'center' }} testID="pass-vehicle">
+              <Row style={{ gap: 6 }}>
+                <Text style={{ color: C.accentInk, fontSize: 14 }}>┈┈</Text>
+                <Text style={{ fontSize: 26 }}>{vehicle}</Text>
+                <Text style={{ color: C.accentInk, fontSize: 14 }}>┈┈</Text>
+              </Row>
+              <Text style={{ color: C.accentInk, fontSize: 11, fontWeight: '800' }}>{mode}</Text>
+            </View>
             <View style={{ alignItems: 'flex-end' }}>
               <Text style={[s.big, { fontSize: 30 }]}>{code(to)}</Text>
               <Sub>{to}</Sub>
@@ -427,6 +440,17 @@ function BudgetWidget({ ctx }: { ctx: Ctx }) {
   );
 }
 
+/** 일정 하나의 그림: 교통이면 탈것(비행기·기차·버스·차·도보)에 맞추고, 아니면 분류대로 (Son 2026-12-17). */
+export function itemIcon(i: { category: string; transport?: string; title: string }): string {
+  const t = `${i.transport ?? ''} ${i.title}`;
+  if (/항공|비행|✈|ICN|공항/.test(t)) return 'plane';
+  if (/SRT|KTX|새마을|ITX|무궁화|기차|열차/.test(t)) return 'rail';
+  if (/버스/.test(t)) return 'bus';
+  if (/자차|택시|렌터카|자동차/.test(t)) return 'car';
+  if (/도보/.test(i.transport ?? '') && i.category === '교통') return 'walk';
+  return i.category === '식비' ? 'food' : i.category === '숙박' ? 'bed' : i.category === '교통' ? 'train' : i.category === '항공' ? 'plane' : 'ticket';
+}
+
 const CAT_ICON: Record<string, string> = { 식비: 'food', 쇼핑: 'bag', 교통: 'bus', 숙박: 'bed', 항공: 'plane', 관광: 'ticket', 입장료: 'ticket', 체험: 'ticket', 기타: 'card' };
 
 const CODES: Record<string, string> = { 도쿄: 'TYO', 오사카: 'OSA', 삿포로: 'SPK', 후쿠오카: 'FUK', 교토: 'UKY', 방콕: 'BKK', 다낭: 'DAD', 타이베이: 'TPE', 파리: 'PAR', 런던: 'LON', 뉴욕: 'NYC', 홍콩: 'HKG', 싱가포르: 'SIN', 하노이: 'HAN', 세부: 'CEB', 괌: 'GUM', 오키나와: 'OKA', 나고야: 'NGO' };
@@ -448,7 +472,7 @@ function NextWidget({ ctx, half }: { ctx: Ctx; half: boolean }) {
     <Card testID="w-next" onPress={() => ctx.go('Plan')} tone={2} style={inv ? { backgroundColor: C.btn, borderColor: C.btn, minHeight: 130 } : half ? { minHeight: 130 } : undefined}>
       {half ? (
         <View style={{ marginBottom: 8, alignSelf: 'flex-start' }}>
-          <Ico name={next.category === '식비' ? 'food' : next.category === '숙박' ? 'bed' : next.category === '항공' ? 'plane' : 'train'} color={inv ? C.onBtn : undefined} />
+          <Ico name={itemIcon(next)} color={inv ? C.onBtn : undefined} />
         </View>
       ) : null}
       <Text style={[s.sub, inv && { color: mix(C.btn, C.onBtn, 0.6) }, !inv && { color: C.accentInk, fontWeight: '700' }]}>

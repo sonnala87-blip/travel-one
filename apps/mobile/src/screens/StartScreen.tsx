@@ -3,12 +3,13 @@
  * 첫 칸: 가장 가까운 여행 하나만 (여행지 · n박 n일 · D-day). 누르면 그 여행 화면으로.
  * 둘째 칸부터: 광고 칸 3개 (지금은 자리 표시용. 실제 광고·제휴 연결은 나중에).
  */
-import React from 'react';
+import React, { useState } from 'react';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { tripPhase } from '@travel-one/core';
 import { useApp, type TripSummary } from '../store';
-import { Screen, s } from '../ui/kit';
+import { Button, Row, Screen, s } from '../ui/kit';
 import { C } from '../ui/theme';
 
 type Go = (name: string, params?: object) => void;
@@ -27,7 +28,8 @@ const ADS = [
 ];
 
 export function StartScreen() {
-  const { trips, ledgerOf, switchTrip } = useApp();
+  const { trips, ledgerOf, switchTrip, deleteTrip } = useApp();
+  const [confirmDel, setConfirmDel] = useState(false);
   const nav = useNavigation();
   const go: Go = (name, params) => (nav.navigate as unknown as Go)(name, params);
   const now = new Date().toISOString();
@@ -40,6 +42,7 @@ export function StartScreen() {
   return (
     <Screen>
       {t && p ? (
+        <View>
         <Pressable
           testID="start-trip"
           accessibilityRole="button"
@@ -59,10 +62,26 @@ export function StartScreen() {
               {t.days - 1}박 {t.days}일
             </Text>
           </View>
-          <Text testID="start-dday" style={{ color: C.onBtn, fontSize: 30, fontWeight: '900' }}>
+          <Text testID="start-dday" style={{ color: C.onBtn, fontSize: 30, fontWeight: '900', marginTop: 22 }}>
             {dday}
           </Text>
         </Pressable>
+        {/* 오른쪽 위: 바로 고치기(연필)·지우기(휴지통) (Son 2026-12-17) */}
+        <View style={{ position: 'absolute', top: 10, right: 12, flexDirection: 'row', gap: 6 }}>
+          <IconBtn icon="create-outline" label="여행 정보 고치기" testID="start-edit" onPress={() => (switchTrip(t.id), go('TripSetup', { edit: true }))} />
+          <IconBtn icon="trash-outline" label="여행 지우기" testID="start-delete" onPress={() => setConfirmDel(true)} />
+        </View>
+        {confirmDel ? (
+          <View testID="start-delete-confirm" style={{ marginTop: 10, padding: 14, borderRadius: Math.max(12, C.radius), borderWidth: 1.5, borderColor: C.spent, backgroundColor: C.card }}>
+            <Text style={[s.body, { fontWeight: '800' }]}>'{place}' 여행을 지울까요?</Text>
+            <Text style={{ color: C.mute, marginTop: 4 }}>일정·결제 기록이 모두 지워지고 되돌릴 수 없어요.</Text>
+            <Row style={{ gap: 8, marginTop: 10, justifyContent: 'flex-end' }}>
+              <Button small kind="secondary" title="취소" onPress={() => setConfirmDel(false)} testID="start-delete-cancel" />
+              <Button small kind="danger" title="지우기" onPress={() => (deleteTrip(t.id), setConfirmDel(false))} testID="start-delete-ok" />
+            </Row>
+          </View>
+        ) : null}
+        </View>
       ) : (
         <Pressable
           testID="start-new-trip"
@@ -87,5 +106,13 @@ export function StartScreen() {
         </View>
       ))}
     </Screen>
+  );
+}
+
+function IconBtn({ icon, label, onPress, testID }: { icon: 'create-outline' | 'trash-outline'; label: string; onPress: () => void; testID?: string }) {
+  return (
+    <Pressable onPress={onPress} hitSlop={6} accessibilityRole="button" accessibilityLabel={label} testID={testID} style={({ pressed }) => ({ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? 'rgba(127,127,127,0.35)' : 'rgba(127,127,127,0.18)' })}>
+      <Ionicons name={icon} size={18} color={C.onBtn} />
+    </Pressable>
   );
 }

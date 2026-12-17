@@ -45,6 +45,9 @@ import {
   ownHotel,
   flightBookingUrl,
   hotelBookingUrl,
+  domesticTransport,
+  isDomesticGround,
+  DOMESTIC_MODE_ICON,
 } from '@travel-one/core';
 import { useApp } from '../store';
 import { liveTravelProviders, type DataSource } from '../liveProviders';
@@ -58,6 +61,7 @@ import { TransitSheet, type TransitRequest } from '../ui/TransitSheet';
 import { EditStopSheet, type EditTarget } from '../ui/EditStop';
 import { C } from '../ui/theme';
 import { DateField } from '../ui/DateField';
+import { PageTurn } from '../ui/PageTurn';
 import { CoachSpot, useCoachVariant } from '../ui/Coach';
 import { useRecaps } from '../recaps';
 import { useMemories } from '../memories';
@@ -108,6 +112,13 @@ export function AutoPlanScreen() {
   const [budget, setBudget] = useState(fromTrip && l.budget.entry ? String(l.budget.entry.mode === 'group' ? l.budget.entry.amount : l.budget.entry.amount * l.trip.members.length) : '');
 
   const [step, setStep] = useState<Step>('input');
+  // 책장 넘김 방향: 앞 단계로 돌아가면 반대로 넘긴다
+  const ORDER: Step[] = ['input', 'flights', 'hotels', 'courses'];
+  const turn = useRef<{ step: Step; back: boolean }>({ step: 'input', back: false });
+  if (turn.current.step !== step) turn.current = { step, back: ORDER.indexOf(step) < ORDER.indexOf(turn.current.step) };
+  const turnBack = turn.current.back;
+  /** 국내(제주 빼고)면 항공편 대신 SRT·KTX·새마을·고속버스·자차·도보·이동 필요 없음 중에서 고른다. */
+  const groundIn = country === 'KR' && city !== '' && isDomesticGround({ country, city });
   /** 이미 산 항공권·숙소가 있으면 그 단계를 건너뛴다. */
   const [haveFlight, setHaveFlight] = useState(false);
   /** 가격을 찾은 시각 (가격 옆 '검색 시점' 표시). */
@@ -119,6 +130,7 @@ export function AutoPlanScreen() {
   const [busyWhat, setBusyWhat] = useState<'flights' | 'hotels' | 'courses'>('flights');
   const [error, setError] = useState<string | null>(null);
   const [req, setReq] = useState<PlanRequest | null>(null);
+  const groundReq = !!req && isDomesticGround(req);
   const [flights, setFlights] = useState<FlightOffer[]>([]);
   const [flight, setFlight] = useState<FlightOffer | null>(null);
   const [hotels, setHotels] = useState<HotelOffer[]>([]);
@@ -149,8 +161,8 @@ export function AutoPlanScreen() {
   const [flightMark, setFlightMark] = useState<string | null>(null);
 
   useEffect(() => {
-    nav.setOptions({ title: { input: '여행 계획하기', flights: '1. 항공편 고르기', hotels: '2. 호텔 고르기', courses: '3. 코스 고르기' }[step] });
-  }, [nav, step]);
+    nav.setOptions({ title: { input: '여행 계획하기', flights: groundReq ? '1. 이동 수단 고르기' : '1. 항공편 고르기', hotels: '2. 호텔 고르기', courses: '3. 코스 고르기' }[step] });
+  }, [nav, step, groundReq]);
 
   useCoachVariant(step === 'input' ? null : step);
   const dest = country ? findDestination(country) : undefined;
@@ -166,6 +178,24 @@ export function AutoPlanScreen() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [JSON.stringify(draft)]);
+
+  /** 다음 버튼을 막는 빠진 칸 (누르면 그 칸으로 가서 빨간 테두리로 알려 준다, Son 2026-12-17). */
+  type Field = 'where' | 'when' | 'who';
+  const problem: { field: Field; msg: string } | null = !country
+    ? { field: 'where', msg: '어디로 갈지 나라를 골라 주세요' }
+    : !city
+      ? { field: 'where', msg: '도시를 골라 주세요' }
+      : draftError
+        ? { field: /날짜|돌아오는|출발|자동 추천은/.test(draftError) ? 'when' : /인원|예산/.test(draftError) ? 'who' : 'where', msg: draftError }
+        : null;
+  const [missing, setMissing] = useState<{ field: Field; msg: string; n: number } | null>(null);
+  const fieldRefs = useRef<Partial<Record<Field, View | null>>>({});
+  // 고치면 바로 빨간 표시를 내린다 (다른 칸이 비었으면 그 칸으로 바뀐다)
+  useEffect(() => {
+    setMissing((m) => (!m ? m : !problem ? null : m.field === problem.field && m.msg === problem.msg ? m : { ...problem, n: m.n }));
+  }, [problem?.field, problem?.msg]); // eslint-disable-line react-hooks/exhaustive-deps
+  const mark = (f: Field) => (missing?.field === f ? { borderWidth: 2.5, borderColor: C.spent, borderRadius: C.radius + 2 } : null);
+  const missText = (f: Field) => (missing?.field === f ? <Text testID={`auto-missing-${f}`} style={{ color: C.spent, fontWeight: '800', marginBottom: 6 }}>⚠️ {missing.msg}</Text> : null);
 
   const run = async (fn: () => Promise<void>) => {
     setError(null);
@@ -184,15 +214,17 @@ export function AutoPlanScreen() {
       if (!draft) return;
       setReq(draft);
       setBusyWhat(haveFlight ? (haveHotel ? 'courses' : 'hotels') : 'flights');
+      const ground = isDomesticGround(draft);
       if (haveFlight) {
-        // 항공권이 이미 있으면 항공 단계를 건너뛴다
+        // 항공권(국내면 교통편)이 이미 있으면 그 단계를 건너뛴다
         const info = await providers.places.cityInfo(draft);
-        const f = ownFlight(draft, info);
+        const none = domesticTransport(draft).find((x) => x.mode === 'none')!;
+        const f = ground ? { ...none, id: 'own-ground', airline: '이미 예약한 교통편', tags: ['이미 예약함'] } : ownFlight(draft, info);
         if (haveHotel) await toCourses(draft, f, ownHotel(draft, info, { name: ownHotelName }));
         else await toHotels(draft, f);
         return;
       }
-      const list = await searchFlights(draft, providers);
+      const list = ground ? domesticTransport(draft) : await searchFlights(draft, providers);
       setSearchedAt(new Date());
       setFlights(list);
       setFlightView(TIER_START);
@@ -302,26 +334,30 @@ export function AutoPlanScreen() {
               </Text>
               <Sub>
                 예산 {won(req.budget)}
-                {flight ? ` · ✈️ ${flight.airline}` : ''}
+                {flight ? ` · ${flight.mode ? DOMESTIC_MODE_ICON[flight.mode] : '✈️'} ${flight.airline}` : ''}
                 {hotel && step === 'courses' ? ` · 🏨 ${hotel.name}` : ''}
               </Sub>
             </View>
             <Button small kind="ghost" title="‹ 이전" onPress={back} testID="auto-back" />
           </Row>
-          <StepDots step={step} />
+          <StepDots step={step} ground={groundReq} />
         </Card>
       ) : null}
 
+      <PageTurn pageKey={step} back={turnBack}>
       {error ? <Banner text={error} /> : null}
-      {busy ? <WaitCard what={busyWhat} skipFlight={haveFlight} skipHotel={haveHotel} /> : null}
+      {busy ? <WaitCard what={busyWhat} skipFlight={haveFlight} skipHotel={haveHotel} ground={groundIn} /> : null}
 
       {step === 'input' ? (
         <>
           {fromTrip && (l.trip.stops?.length ?? 0) > 1 ? <Banner tone="review" text={`지금은 한 도시씩 추천해요. 코스를 고르면 이 여행은 고른 도시 하나로 바뀌어요 (지금: ${l.trip.stops!.map((x) => x.city).join(' → ')}).`} /> : null}
           {planPrefs ? <Banner tone="ok" text={`여행 돌아보기에서 고른 대로 짜요: ${describePlanPrefs(planPrefs).slice(0, 3).join(' · ')}`} /> : null}
           {prefs ? <Banner tone="review" text={`지난 여행 ${prefs.trips}번의 기록을 반영해 코스를 짜요 (하루 평균 ${prefs.stopsPerDay}곳${prefs.avoid.length ? `, 지난번에 뺀 곳 ${prefs.avoid.length}곳 제외` : ''}).`} /> : null}
+          <ScrollJump target={missing ? fieldRefs.current[missing.field] : null} n={missing?.n ?? 0} />
           <CoachSpot id="form">
+          <View ref={(r) => void (fieldRefs.current.where = r)} collapsable={false} style={mark('where')}>
           <Card>
+            {missText('where')}
             <H>어디로 가요?</H>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
               {DESTINATIONS.map((d) => (
@@ -357,9 +393,12 @@ export function AutoPlanScreen() {
               </>
             ) : null}
           </Card>
+          </View>
           </CoachSpot>
 
+          <View ref={(r) => void (fieldRefs.current.when = r)} collapsable={false} style={mark('when')}>
           <Card>
+            {missText('when')}
             <H>언제 가요?</H>
             <Row style={{ gap: 10, alignItems: 'flex-start' }}>
               <View style={{ flex: 1 }}>
@@ -371,8 +410,11 @@ export function AutoPlanScreen() {
             </Row>
             <TripLengthChips start={start} days={days} onNights={(n) => isIsoDate(start) && setEnd(addDays(start, n))} />
           </Card>
+          </View>
 
+          <View ref={(r) => void (fieldRefs.current.who = r)} collapsable={false} style={mark('who')}>
           <Card>
+            {missText('who')}
             <H>몇 명, 얼마로?</H>
             <Row>
               <Text style={s.body}>인원 (나 포함)</Text>
@@ -386,26 +428,64 @@ export function AutoPlanScreen() {
             <Field label={`일행 ${travelers}명 전체 예산 (원) · 항공·숙박·현지 경비 포함`} value={budget} onChangeText={setBudget} keyboardType="number-pad" placeholder="3000000" testID="auto-budget" />
             {num(budget) > 0 ? <Sub>1인당 약 {won(Math.floor(num(budget) / travelers))}</Sub> : null}
           </Card>
+          </View>
 
           <Card testID="auto-have">
             <H>이미 예약한 게 있나요?</H>
             <Sub>있으면 그 단계는 건너뛰고 바로 다음으로 가요. 낸 돈은 결제 내역(카드 알림·예약 메일)으로 들어와요.</Sub>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
-              <ChoiceChip label={haveFlight ? '✓ 항공권 이미 있음' : '항공권 이미 있음'} on={haveFlight} onPress={() => setHaveFlight((v) => !v)} testID="auto-have-flight" />
+              <ChoiceChip label={`${haveFlight ? '✓ ' : ''}${groundIn ? '교통편 이미 있음' : '항공권 이미 있음'}`} on={haveFlight} onPress={() => setHaveFlight((v) => !v)} testID="auto-have-flight" />
               <ChoiceChip label={haveHotel ? '✓ 숙소 이미 있음' : '숙소 이미 있음'} on={haveHotel} onPress={() => setHaveHotel((v) => !v)} testID="auto-have-hotel" />
             </View>
             {haveHotel ? <Field label="숙소 이름 (선택)" value={ownHotelName} onChangeText={setOwnHotelName} placeholder="예: 신주쿠 그레이서리 호텔" testID="auto-own-hotel" /> : null}
           </Card>
 
-          {draftError ? <Sub style={{ color: C.spent }}>{draftError}</Sub> : null}
+          {problem ? <Sub style={{ color: C.spent }}>{problem.msg} · 버튼을 누르면 그 칸으로 가요</Sub> : null}
           <CoachSpot id="search">
-            <Button title={haveFlight && haveHotel ? '🗺️ 코스 바로 짜 줘' : haveFlight ? '🏨 호텔부터 찾아 줘' : '✈️ 항공편부터 찾아 줘'} onPress={findFlights} disabled={!draft || !!draftError || busy} testID="auto-find" />
+            <View style={{ opacity: problem ? 0.55 : 1 }}>
+            <Button title={haveFlight && haveHotel ? '🗺️ 코스 바로 짜 줘' : haveFlight ? '🏨 호텔부터 찾아 줘' : groundIn ? '🚄 이동 수단부터 골라 줘' : '✈️ 항공편부터 찾아 줘'} onPress={() => (problem ? setMissing((m) => ({ ...problem, n: (m?.n ?? 0) + 1 })) : findFlights())} disabled={busy} testID="auto-find" />
+            </View>
           </CoachSpot>
           <Sub>항공편을 고르면 그 날짜로 호텔을 찾고, 호텔에서 출발하는 최적 경로 코스를 여러 개 만들어 드려요. {user ? '서버에 실제 검색이 켜져 있으면 실제 항공권·호텔·장소로, 아니면 예시 데이터로 찾아요.' : '로그인하면 실제 검색을 쓸 수 있어요. 지금은 예시 가격이에요 (테스트용).'}</Sub>
         </>
       ) : null}
 
-      {step === 'flights' && req ? (
+      {step === 'flights' && req && groundReq ? (
+        <>
+          <Sub>서울에서 {req.city}까지 갈 방법을 골라 주세요. 시간·요금은 예시 값이에요 (가는 날 9시, 오는 날 17시 출발 기준).</Sub>
+          {flights.map((f, fi) => (
+            <Spot key={f.id} on={fi === 0}>
+              <Card onPress={() => setFlightMark(f.id)} testID={`ground-${f.mode}`} style={flightMark === f.id ? markStyle() : undefined}>
+                <Row style={{ alignItems: 'center', gap: 10 }}>
+                  <Text style={{ fontSize: 28 }}>{f.mode ? DOMESTIC_MODE_ICON[f.mode] : '🚆'}</Text>
+                  <View style={{ flex: 1 }}>
+                    <Row style={{ justifyContent: 'flex-start', gap: 6 }}>
+                      <Text style={[s.body, { fontWeight: '800', fontSize: 17 }]}>{f.airline}</Text>
+                      {f.tags.map((t) => (
+                        <Chip key={t} label={t} tone={t === '최저가' ? 'review' : 'ok'} />
+                      ))}
+                    </Row>
+                    <Sub>
+                      {f.mode === 'none'
+                        ? '이미 현지에 있거나 이동은 따로 해결해요'
+                        : `편도 약 ${dur(f.outbound.durationMin)} · 가는 날 ${f.outbound.departAt.slice(11)} → ${f.outbound.arriveAt.slice(11)} 도착`}
+                    </Sub>
+                    {f.mode !== 'none' ? (
+                      <Text style={[s.body, s.num, { marginTop: 4 }]}>
+                        {f.totalPrice ? `왕복 ${f.mode === '자차' ? '' : `${req.travelers}명 `}${won(f.totalPrice)}` : '요금 없음'}
+                        {f.cabin ? <Text style={s.sub}> · {f.cabin}</Text> : null}
+                      </Text>
+                    ) : null}
+                  </View>
+                  <SelectButton on={flightMark === f.id} onPress={() => pickFlight(f)} testID={`ground-select-${f.mode}`} />
+                </Row>
+              </Card>
+            </Spot>
+          ))}
+        </>
+      ) : null}
+
+      {step === 'flights' && req && !groundReq ? (
         <>
           <SourceBadge source={sources.flights} live="실제 항공권 · Google 항공권 검색 결과 (가격은 예약 때 바뀔 수 있어요)" />
           <Sub>왕복 항공편 {flights.length}개 · {sortWord(flightView, FLIGHT_SORT)} (가격과 현지에서 보낼 수 있는 시간을 함께 봤어요)</Sub>
@@ -547,6 +627,7 @@ export function AutoPlanScreen() {
           ))}
         </>
       ) : null}
+      </PageTurn>
       <TopOnStep step={step} />
     </Screen>
   );
@@ -606,9 +687,9 @@ function Spot({ on, id = 'list', children }: { on: boolean; id?: string; childre
   return on ? <CoachSpot id={id}>{children}</CoachSpot> : <>{children}</>;
 }
 
-function StepDots({ step }: { step: Step }) {
+function StepDots({ step, ground }: { step: Step; ground?: boolean }) {
   const steps: Array<[Step, string]> = [
-    ['flights', '항공'],
+    ['flights', ground ? '이동' : '항공'],
     ['hotels', '호텔'],
     ['courses', '코스'],
   ];
@@ -855,7 +936,7 @@ const toMin = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slic
 
 /** 실제 검색인지 예시인지 한 줄로. */
 /** 찾는 동안: 어느 단계인지, 몇 초째인지, 왜 걸리는지. */
-function WaitCard({ what, skipFlight, skipHotel }: { what: 'flights' | 'hotels' | 'courses'; skipFlight: boolean; skipHotel: boolean }) {
+function WaitCard({ what, skipFlight, skipHotel, ground }: { what: 'flights' | 'hotels' | 'courses'; skipFlight: boolean; skipHotel: boolean; ground?: boolean }) {
   const [sec, setSec] = useState(0);
   useEffect(() => {
     setSec(0);
@@ -863,7 +944,7 @@ function WaitCard({ what, skipFlight, skipHotel }: { what: 'flights' | 'hotels' 
     return () => clearInterval(h);
   }, [what]);
   const steps: Array<['flights' | 'hotels' | 'courses', string, boolean]> = [
-    ['flights', '항공편 찾기', skipFlight],
+    ['flights', ground ? '이동 수단 찾기' : '항공편 찾기', skipFlight],
     ['hotels', '그 날짜 호텔 찾기', skipHotel],
     ['courses', '호텔에서 출발하는 코스 짜기', false],
   ];

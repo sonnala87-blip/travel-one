@@ -22,10 +22,11 @@ const TRANSPORT_ICON: Array<[RegExp, string]> = [
   [/지하철|전철|메트로|유리카모메/, '🚇'],
   [/버스|리무진/, '🚌'],
   [/택시|우버|그랩/, '🚕'],
-  [/기차|열차|신칸센|KTX|철도/, '🚆'],
+  [/SRT|KTX/, '🚄'],
+  [/기차|열차|신칸센|새마을|ITX|무궁화|철도/, '🚆'],
   [/항공|비행/, '✈️'],
   [/페리|배|보트/, '⛴️'],
-  [/렌터카|자동차|운전/, '🚗'],
+  [/자차|렌터카|자동차|운전/, '🚗'],
 ];
 
 /** 일정 한 줄 설명: 장소 · 이동 수단 · 카테고리. */
@@ -178,6 +179,7 @@ export function ItineraryScreen() {
   const where = { country: stops[0]?.country, city: stops[0]?.city, snap: placesOf(l.trip.tripId) };
   // 아무것도 고르지 않은 여행이면 여행 계획하기(추천)로, 일정이 있으면 확정하고 단계별 예약으로
   const planned = l.itinerary.length > 0;
+  const groundTrip = l.itinerary.some((i) => i.category === '교통' && /SRT|KTX|새마을|고속버스|자차/.test(i.transport ?? '')) && !l.itinerary.some((i) => i.transport === '항공');
 
   /** 그날 k번째 일정을 위(-1)·아래(+1)로 옮기고 시각·이동을 다시 계산한다. */
   const moveItem = (d: number, id: string, dir: -1 | 1) => {
@@ -215,7 +217,7 @@ export function ItineraryScreen() {
         )}
         <View style={{ marginTop: compact ? 4 : 10 }}>
           {planned ? (
-            <Button small title="✈️ 일정 확정하고 항공편 예약하러 가기" onPress={() => nav.navigate('BookFlow')} testID="itin-auto" />
+            <Button small title={groundTrip ? '🚄 일정 확정하고 교통편 예약하러 가기' : '✈️ 일정 확정하고 항공편 예약하러 가기'} onPress={() => nav.navigate('BookFlow')} testID="itin-auto" />
           ) : (
             <Button small title="✈️ 여행 계획하기로 코스 받기" onPress={() => nav.navigate('AutoPlan', { fromTrip: true })} testID="itin-auto" />
           )}
@@ -279,10 +281,12 @@ export function ItineraryScreen() {
                 const late = start != null && !flight && i.category !== '숙박' && isLateAt(start);
                 const mi = movable.indexOf(i);
                 const picked = sel?.day === d && sel.k === k;
+                // 테두리는 내가 고른(누른) 칸에만 (Son 2026-12-17). 이용 불가·밤늦음·지금은 칸 안의 표시로 알려 준다
+                const chosen = picked || form?.editing === i.id;
                 return (
                 <View key={i.id} ref={(r) => void itemRefs.current.set(i.id, r)} collapsable={false}>
-                  <View style={{ marginTop: 8, borderRadius: C.radiusSm, borderWidth: closed || isNow || late ? 2.5 : 1.5, borderColor: closed ? C.spent : isNow ? C.accent : late ? C.scheduled : C.line, backgroundColor: picked ? C.tint : C.card, flexDirection: 'row', overflow: 'hidden' }} testID={closed ? 'itin-item-closed' : isNow ? 'itin-item-now' : undefined}>
-                  <Pressable onPress={() => (form?.editing === i.id ? close() : openEdit(i))} style={{ flex: 1, paddingVertical: 10, paddingHorizontal: 8 }} testID="itin-item" accessibilityRole="button">
+                  <View style={{ marginTop: 8, borderRadius: C.radiusSm, borderWidth: chosen ? 2.5 : 1.5, borderColor: chosen ? C.accent : C.line, backgroundColor: chosen ? C.tint : C.card, flexDirection: 'row', overflow: 'hidden' }} testID={chosen ? 'itin-item-chosen' : closed ? 'itin-item-closed' : isNow ? 'itin-item-now' : undefined}>
+                  <Pressable onPress={() => (form?.editing === i.id ? close() : (setSel({ day: d, k }), openEdit(i)))} style={{ flex: 1, paddingVertical: 10, paddingHorizontal: 8 }} testID="itin-item" accessibilityRole="button">
                     {isNow ? <Text style={{ color: C.accentInk, fontWeight: '900', fontSize: 12, marginBottom: 2 }}>● 지금</Text> : null}
                     <Row>
                       <Text style={[s.body, s.num, { width: 52, color: i.time ? C.ink : C.mute }]}>{i.time ?? '—'}</Text>
@@ -290,6 +294,8 @@ export function ItineraryScreen() {
                         {i.title}
                         {i.original ? ' (재설계로 바뀜)' : ''}
                         {i.isUserLocked ? ' 📌' : ''}
+                        {/* 영업시간은 이름 옆에 작게 (Son 2026-12-17) */}
+                        {tg?.stop.hours && !flight && i.category !== '숙박' ? <Text testID="itin-hours" style={{ fontSize: Math.round(11 * C.font), fontWeight: '600', color: closed ? C.spent : C.mute }}>{`  영업 ${tg.stop.hours}`}</Text> : null}
                       </Text>
                       <Text style={[s.body, s.num, { marginLeft: 8 }, i.isPaid && { color: C.mute }]}>{i.isPaid ? '낸 돈' : won(i.estimatedCost)}</Text>
                     </Row>

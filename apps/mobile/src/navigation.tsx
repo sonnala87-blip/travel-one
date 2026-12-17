@@ -65,7 +65,7 @@ export type RootStack = {
   /** edit: 지금 여행 고치기. 없으면 새 여행 만들기. */
   TripSetup: { edit?: boolean } | undefined;
   /** 결제 직접 추가 */
-  Add: undefined;
+  Add: { receipt?: boolean } | undefined;
   /** 여행 계획하기 (항공 → 호텔 → 코스). fromTrip: 지금 여행의 일정을 바꾼다. 없으면 새 여행. */
   AutoPlan: { fromTrip?: boolean } | undefined;
   /** 일정 확정 후 단계별 예약 (항공편 → 호텔 → 여행지 → 이동편). */

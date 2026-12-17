@@ -418,8 +418,8 @@ export function StyleScreen() {
 }
 
 /** 카드 켜고 끄기 + 끌어서(≡) 또는 ▲▼로 순서 바꾸기 (화면 스타일과 '지금 여행' 편집 모드에서 같이 쓴다). */
-export function WidgetEditor({ widgets, onToggle, onMove, onReorder }: { widgets: WidgetId[]; onToggle: (w: WidgetId) => void; onMove: (w: WidgetId, d: -1 | 1) => void; onReorder: (next: WidgetId[]) => void }) {
-  const off = ALL_WIDGETS.filter((w) => !widgets.includes(w));
+export function WidgetEditor({ widgets, onToggle, onMove, onReorder, hide }: { widgets: WidgetId[]; onToggle: (w: WidgetId) => void; onMove: (w: WidgetId, d: -1 | 1) => void; onReorder: (next: WidgetId[]) => void; hide?: WidgetId[] }) {
+  const off = ALL_WIDGETS.filter((w) => !widgets.includes(w) && !hide?.includes(w));
   const row = (w: WidgetId, handle: React.ReactNode | null) => {
     const i = widgets.indexOf(w);
     const shown = i >= 0;

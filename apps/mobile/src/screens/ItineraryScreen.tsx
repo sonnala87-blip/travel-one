@@ -1,4 +1,5 @@
 /** 일정 탭: 도시 경로와 날짜 → 시간 순 일정, 예상 비용 (남은 일정 비용이 예산 계산에 들어간다) */
+import { transportKind } from '../tripTransport';
 import React, { useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { DEFAULT_CATEGORIES, clockToMin, localDayIndex, isClosedAt, isLateAt, isNowSlot, moveInList, retimeDay, stopForDay, transferOnDay, type ItineraryItem } from '@travel-one/core';
@@ -179,7 +180,8 @@ export function ItineraryScreen() {
   const where = { country: stops[0]?.country, city: stops[0]?.city, snap: placesOf(l.trip.tripId) };
   // 아무것도 고르지 않은 여행이면 여행 계획하기(추천)로, 일정이 있으면 확정하고 단계별 예약으로
   const planned = l.itinerary.length > 0;
-  const groundTrip = l.itinerary.some((i) => i.category === '교통' && /SRT|KTX|새마을|고속버스|자차/.test(i.transport ?? '')) && !l.itinerary.some((i) => i.transport === '항공');
+  // 교통편을 이미 골랐으면 그에 맞게: 항공 / 기차·버스·자차 / 필요 없음(숙소부터)
+  const tk = transportKind(l.trip, l.itinerary);
 
   /** 그날 k번째 일정을 위(-1)·아래(+1)로 옮기고 시각·이동을 다시 계산한다. */
   const moveItem = (d: number, id: string, dir: -1 | 1) => {
@@ -217,7 +219,7 @@ export function ItineraryScreen() {
         )}
         <View style={{ marginTop: compact ? 4 : 10 }}>
           {planned ? (
-            <Button small title={groundTrip ? '🚄 일정 확정하고 교통편 예약하러 가기' : '✈️ 일정 확정하고 항공편 예약하러 가기'} onPress={() => nav.navigate('BookFlow')} testID="itin-auto" />
+            <Button small title={tk === 'ground' ? '🚄 일정 확정하고 교통편 예약하러 가기' : tk === 'none' ? '🏨 일정 확정하고 숙소 예약하러 가기' : '✈️ 일정 확정하고 항공편 예약하러 가기'} onPress={() => nav.navigate('BookFlow')} testID="itin-auto" />
           ) : (
             <Button small title="✈️ 여행 계획하기로 코스 받기" onPress={() => nav.navigate('AutoPlan', { fromTrip: true })} testID="itin-auto" />
           )}

@@ -1,9 +1,12 @@
 /**
  * 홈 탭 (아래 탭 맨 앞, 2026-12-17 Son 요청).
  * 첫 칸: 가장 가까운 여행 하나만 (여행지 · n박 n일 · D-day). 누르면 그 여행 화면으로.
- * 둘째 칸부터: 광고 칸 3개 (지금은 자리 표시용. 실제 광고·제휴 연결은 나중에).
+ * 둘째 칸부터: 광고 칸 3개. 1 = 세모귀 홍보 영상, 2 = 가계부 앱 '한달살림' 홍보 영상 (Son 2026-12-17), 3 = 자리 표시용.
+ *   영상은 소리 끈 채 반복 재생, 누르면 소리 켜기/끄기.
+ * 그 아래: '오늘'에 있던 사용법(이렇게 써요)·기능 소개 카드·추천 여행·숙소 (Son 2026-12-17 이동 요청).
  */
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useVideoPlayer, VideoView } from 'expo-video';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -11,6 +14,7 @@ import { tripPhase } from '@travel-one/core';
 import { useApp, type TripSummary } from '../store';
 import { Button, Row, Screen, s } from '../ui/kit';
 import { C } from '../ui/theme';
+import { GuideWidget, RecsWidget, useHomeCtx } from './HomeScreen';
 
 type Go = (name: string, params?: object) => void;
 
@@ -21,15 +25,61 @@ export function nearestTrip(trips: TripSummary[], now: string): TripSummary | un
   return sorted[0];
 }
 
-const ADS = [
-  { tone: 0, title: '광고 자리 1', text: '여행지 맞춤 제휴 상품이 들어갈 자리예요.' },
-  { tone: 1, title: '광고 자리 2', text: '항공·숙소 특가 배너가 들어갈 자리예요.' },
-  { tone: 2, title: '광고 자리 3', text: '여행자 보험·유심 같은 준비물 배너 자리예요.' },
+const VIDEO_ADS = [
+  { id: 'semogwi', src: require('../../assets/ads/semogwi.mp4'), title: '세모귀', text: '귀여운 동물 친구들과 떠나는 모험 RPG', ratio: 9 / 16 },
+  { id: 'hanmonth', src: require('../../assets/ads/hanmonth.mp4'), title: '한달살림 (개발 중)', text: '이번 달 얼마 더 써도 되는지 한눈에 보는 가계부', ratio: 16 / 9 },
 ];
+const ADS = [{ tone: 2, title: '광고 자리 3', text: '여행자 보험·유심 같은 준비물 배너 자리예요.' }];
+
+function VideoAd({ ad, n }: { ad: (typeof VIDEO_ADS)[number]; n: number }) {
+  const [muted, setMuted] = useState(true);
+  const player = useVideoPlayer(ad.src, (p) => {
+    p.loop = true;
+    p.muted = true;
+    p.play();
+  });
+  // 웹은 화면에 붙은 뒤에 재생을 다시 걸어야 자동 재생된다
+  useEffect(() => {
+    const sub = player.addListener('statusChange', ({ status }) => status === 'readyToPlay' && player.play());
+    const t = setTimeout(() => player.play(), 300);
+    return () => {
+      sub.remove();
+      clearTimeout(t);
+    };
+  }, [player]);
+  const vertical = ad.ratio < 1;
+  return (
+    <View testID={`start-ad-${n}`} style={{ marginTop: 14, borderRadius: Math.max(12, C.radius), overflow: 'hidden', backgroundColor: '#111', borderWidth: 1, borderColor: C.line }}>
+      <Pressable
+        onPress={() => {
+          player.muted = !muted;
+          setMuted(!muted);
+          player.play();
+        }}
+        accessibilityRole="button"
+        accessibilityLabel={`${ad.title} 홍보 영상, 누르면 소리 ${muted ? '켜기' : '끄기'}`}
+        style={{ width: '100%', aspectRatio: vertical ? 4 / 5 : ad.ratio }}
+      >
+        <VideoView player={player} style={{ width: '100%', height: '100%' }} contentFit={vertical ? 'contain' : 'cover'} nativeControls={false} pointerEvents="none" />
+        <View style={{ position: 'absolute', top: 10, left: 10, backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2 }}>
+          <Text style={{ color: '#fff', fontSize: 11, fontWeight: '800' }}>AD</Text>
+        </View>
+        <View style={{ position: 'absolute', bottom: 10, right: 10, width: 34, height: 34, borderRadius: 17, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center' }}>
+          <Ionicons name={muted ? 'volume-mute' : 'volume-high'} size={18} color="#fff" />
+        </View>
+      </Pressable>
+      <View style={{ padding: 14, backgroundColor: C.card }}>
+        <Text style={[s.body, { fontWeight: '800', fontSize: 16 }]}>{ad.title}</Text>
+        <Text style={{ color: C.mute, marginTop: 2 }}>{ad.text}</Text>
+      </View>
+    </View>
+  );
+}
 
 export function StartScreen() {
   const { trips, ledgerOf, switchTrip, deleteTrip } = useApp();
   const [confirmDel, setConfirmDel] = useState(false);
+  const ctx = useHomeCtx();
   const nav = useNavigation();
   const go: Go = (name, params) => (nav.navigate as unknown as Go)(name, params);
   const now = new Date().toISOString();
@@ -94,10 +144,13 @@ export function StartScreen() {
         </Pressable>
       )}
 
+      {VIDEO_ADS.map((a, i) => (
+        <VideoAd key={a.id} ad={a} n={i + 1} />
+      ))}
       {ADS.map((a, i) => (
         <View
           key={i}
-          testID={`start-ad-${i + 1}`}
+          testID={`start-ad-${i + 3}`}
           style={{ marginTop: 14, minHeight: 120, borderRadius: Math.max(12, C.radius), borderWidth: 1.5, borderStyle: 'dashed', borderColor: C.line, backgroundColor: C.soft, padding: 18, justifyContent: 'center' }}
         >
           <Text style={{ alignSelf: 'flex-start', fontSize: 11, fontWeight: '800', color: C.mute, borderWidth: 1, borderColor: C.mute, borderRadius: 4, paddingHorizontal: 5, paddingVertical: 1 }}>AD</Text>
@@ -105,6 +158,13 @@ export function StartScreen() {
           <Text style={{ color: C.mute, marginTop: 4 }}>{a.text}</Text>
         </View>
       ))}
+
+      {t ? (
+        <View style={{ marginTop: 14, gap: 14 }}>
+          <GuideWidget ctx={ctx} />
+          <RecsWidget ctx={ctx} />
+        </View>
+      ) : null}
     </Screen>
   );
 }

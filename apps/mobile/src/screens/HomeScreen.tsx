@@ -26,11 +26,11 @@ import { RecapPrompt } from './RecapScreen';
 type Go = (name: string, params?: object) => void;
 const POSTER = require('../../assets/media/sapporo-poster.jpg');
 
-const TIPS: Array<{ emoji: string; title: string; text: string; to: string }> = [
-  { emoji: '🔔', title: '결제는 자동으로', text: '카드 결제 알림·명세서·예약 메일을 모아 지출을 채워요.', to: 'CardAlerts' },
+// 카드 알림·메일 연동 카드는 뺐다: 출시 전엔 영수증 사진 하나로 (Son 2026-12-17)
+const TIPS: Array<{ emoji: string; title: string; text: string; to: string; params?: object }> = [
   { emoji: '🗺️', title: '모자라면 재설계', text: '예산이 넘칠 것 같으면 대체안으로 일정을 다시 짜 줘요.', to: 'Replan' },
   { emoji: '👥', title: '같이 쓰고 나누기', text: '동행자를 초대하면 누가 얼마 보낼지 바로 계산돼요.', to: 'Settlement' },
-  { emoji: '🧾', title: '영수증은 사진으로', text: '사진은 이 휴대폰에만 두고 금액만 기록해요.', to: 'Add' },
+  { emoji: '🧾', title: '영수증', text: '찍거나 고르면 상호·메뉴·금액을 읽고 총금액을 지출로 넣어요.', to: 'Add', params: { receipt: true } },
 ];
 
 /** 지금 여행 화면들(오늘·지도·AI 동행)이 같이 쓰는 문맥: 탭 이동, 오늘이 며칠째인지, 기억해 둔 장소. */
@@ -47,17 +47,22 @@ export function useHomeCtx(): Ctx {
 }
 
 export function HomeScreen() {
-  const { preset, update } = useStyle();
+  const { preset, update, structure } = useStyle();
   const ctx = useHomeCtx();
   const [editing, setEditing] = useState(false);
 
-  const widgets = preset.widgets;
-  const toggle = (w: WidgetId) => update({ widgets: widgets.includes(w) ? widgets.filter((x) => x !== w) : [...widgets, w] });
+  // '홈' 탭이 있는 구조에서는 사용법·기능 소개·추천 칸이 홈으로 옮겨 갔다 (Son 2026-12-17)
+  const onStart = structure.tabs.some((t) => t.route === 'Start');
+  const MOVED: WidgetId[] = ['guide', 'recs'];
+  const all = preset.widgets;
+  const widgets = onStart ? all.filter((w) => !MOVED.includes(w)) : all;
+  const keep = onStart ? all.filter((w) => MOVED.includes(w)) : [];
+  const toggle = (w: WidgetId) => update({ widgets: [...(widgets.includes(w) ? widgets.filter((x) => x !== w) : [...widgets, w]), ...keep] });
   const move = (w: WidgetId, d: -1 | 1) => {
     const i = widgets.indexOf(w);
     const j = i + d;
     if (i < 0 || j < 0 || j >= widgets.length) return;
-    const n = [...widgets];
+    const n = [...widgets, ...keep];
     [n[i], n[j]] = [n[j], n[i]];
     update({ widgets: n });
   };
@@ -83,7 +88,7 @@ export function HomeScreen() {
             <Button small title="완료" onPress={() => setEditing(false)} testID="home-edit-done" />
           </Row>
           <Sub>켜고 끄거나, ≡를 끌거나 ▲▼로 순서를 바꿔요. 기본 스타일을 고치면 나만의 프리셋으로 저장돼요.</Sub>
-          <WidgetEditor widgets={widgets} onToggle={toggle} onMove={move} onReorder={(next) => update({ widgets: next })} />
+          <WidgetEditor widgets={widgets} onToggle={toggle} onMove={move} onReorder={(next) => update({ widgets: [...next, ...keep] })} hide={onStart ? MOVED : undefined} />
         </Card>
       ) : null}
       {rows.map((r) => (
@@ -737,14 +742,14 @@ function ReviewWidget({ ctx }: { ctx: Ctx }) {
   );
 }
 
-function GuideWidget({ ctx }: { ctx: Ctx }) {
+export function GuideWidget({ ctx }: { ctx: Ctx }) {
   const { ledger: l } = useApp();
   const [open, setOpen] = useState(true);
   const steps = [
     { done: true, title: '여행 만들기', text: '나라·도시, 날짜, 동행자', to: 'TripSetup', params: { edit: true } },
     { done: l.itinerary.some((i) => i.time || i.estimatedCost > 0), title: '도시별 일정 고르기', text: '앱이 항공·호텔·맛집 코스를 짜 주면 골라요', to: 'AutoPlan', params: { fromTrip: true } },
     { done: l.budget.total > 0, title: '예산 정하기', text: '개인 예산 또는 일행 전체 예산', to: 'Budget' },
-    { done: l.list({}).length > 0, title: '결제 모으기', text: '카드 알림·명세서·예약 메일·영수증·직접 입력', to: 'Add' },
+    { done: l.list({}).length > 0, title: '결제 모으기', text: '영수증 찍기·고르기 또는 직접 입력', to: 'Add', params: { receipt: true } },
     { done: l.trip.members.length > 1, title: '동행자와 정산하기', text: '초대 코드로 함께 기록하고 나누기', to: 'Settlement' },
   ];
   const doneCount = steps.filter((x) => x.done).length;
@@ -776,7 +781,7 @@ function GuideWidget({ ctx }: { ctx: Ctx }) {
       </Card>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }} testID="home-tips">
         {TIPS.map((t) => (
-          <Pressable key={t.title} onPress={() => ctx.go(t.to)} style={[s.card, { width: 220, padding: 14 }]} accessibilityRole="button">
+          <Pressable key={t.title} onPress={() => ctx.go(t.to, t.params)} testID={`home-tip-${t.to}`} style={[s.card, { width: 220, padding: 14 }]} accessibilityRole="button">
             <Text style={{ fontSize: 24 }}>{t.emoji}</Text>
             <Text style={[s.body, { fontWeight: '800', marginTop: 4 }]}>{t.title}</Text>
             <Sub>{t.text}</Sub>
@@ -787,7 +792,7 @@ function GuideWidget({ ctx }: { ctx: Ctx }) {
   );
 }
 
-function RecsWidget({ ctx }: { ctx: Ctx }) {
+export function RecsWidget({ ctx }: { ctx: Ctx }) {
   const { ledger: l, refresh, showToast } = useApp();
   const [openOffer, setOpenOffer] = useState<string | null>(null);
   const recs = useMemo(() => recommend(l.trip, { limit: 6 }), [l.trip]);

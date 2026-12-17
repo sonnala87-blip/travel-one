@@ -4,12 +4,13 @@
  */
 import React, { useState } from 'react';
 import { View } from 'react-native';
-import { useRoute } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import { DashboardScreen } from './DashboardScreen';
 import { TransactionsScreen } from './TransactionsScreen';
 import { WalletScreen } from './WalletScreen';
 import { SettlementScreen } from './SettlementScreen';
-import { Segmented } from '../ui/kit';
+import { Button, Segmented } from '../ui/kit';
+import type { Nav } from '../navigation';
 import { C } from '../ui/theme';
 import { useStyle } from '../style/StyleProvider';
 import { walletSegs, type WalletSeg } from '../style/layouts';
@@ -18,6 +19,7 @@ const startOf = (route: string): WalletSeg => (route === 'Transactions' ? 'list'
 
 export function WalletTabScreen() {
   const route = useRoute();
+  const nav = useNavigation<Nav>();
   const { structure } = useStyle();
   const segs = walletSegs(structure.id);
   const [seg, setSeg] = useState<WalletSeg>(startOf(route.name));
@@ -26,6 +28,10 @@ export function WalletTabScreen() {
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <View style={{ paddingHorizontal: 16, paddingTop: 10 }} testID="wallet-seg">
         <Segmented options={segs} value={cur} onChange={setSeg} />
+        {/* 영수증: 홈에서 옮김 (Son 2026-12-17). 찍거나 고르면 상호·메뉴·금액을 읽어 지출로 */}
+        <View style={{ marginTop: 8 }}>
+          <Button small kind="secondary" title="🧾 영수증 찍기·고르기" onPress={() => nav.navigate('Add', { receipt: true })} testID="wallet-receipt" />
+        </View>
       </View>
       <View style={{ flex: 1 }}>
         {cur === 'budget' ? <DashboardScreen /> : cur === 'list' ? <TransactionsScreen /> : cur === 'cash' ? <WalletScreen /> : <SettlementScreen />}

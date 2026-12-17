@@ -207,15 +207,23 @@ export function ItineraryScreen() {
     <Screen sticky onScrolled={setCompact}>
       <Card style={{ paddingVertical: compact ? 10 : undefined }} testID="itin-header">
         <Row>
-          <H>{l.trip.name}</H>
-          <Sub>아직 안 낸 비용 {won(total)}</Sub>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1, flexWrap: 'wrap' }}>
+            <H>{l.trip.name}</H>
+            {/* 예산이 모자랄 때 대체안으로 다시 짜기 (홈에서 옮김, Son 2026-12-17) */}
+            <Pressable onPress={() => nav.navigate('Replan')} accessibilityRole="button" testID="itin-replan" style={({ pressed }) => ({ borderWidth: 1, borderColor: C.accent, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 4, opacity: pressed ? 0.7 : 1 })}>
+              <Text style={{ color: C.accent, fontWeight: '800', fontSize: 12 }}>🗺️ 모자라면 재설계</Text>
+            </Pressable>
+          </View>
         </Row>
         {compact ? null : stops.length ? (
-          <Sub>
-            {stops.map((x) => `${l.dayIso(x.startDay).slice(5).replace('-', '/')} ${x.city}${x.nights ? ` ${x.nights}박` : ''}`).join(' → ')}
-          </Sub>
+          <Row>
+            <Sub style={{ flex: 1 }}>
+              {stops.map((x) => `${l.dayIso(x.startDay).slice(5).replace('-', '/')} ${x.city}${x.nights ? ` ${x.nights}박` : ''}`).join(' → ')}
+            </Sub>
+            <Sub>아직 안 낸 비용 {won(total)}</Sub>
+          </Row>
         ) : (
-          <Sub>도시를 정하면 날짜마다 어느 도시에 있는지 보여 줘요.</Sub>
+          <Sub>도시를 정하면 날짜마다 어느 도시에 있는지 보여 줘요. · 아직 안 낸 비용 {won(total)}</Sub>
         )}
         <View style={{ marginTop: compact ? 4 : 10 }}>
           {planned ? (

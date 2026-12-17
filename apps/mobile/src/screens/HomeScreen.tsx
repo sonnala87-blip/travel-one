@@ -26,11 +26,9 @@ import { RecapPrompt } from './RecapScreen';
 type Go = (name: string, params?: object) => void;
 const POSTER = require('../../assets/media/sapporo-poster.jpg');
 
-// 카드 알림·메일 연동 카드는 뺐다: 출시 전엔 영수증 사진 하나로 (Son 2026-12-17)
+// 카드 알림·메일 연동 카드는 뺐다: 출시 전엔 영수증 사진 하나로. 재설계는 일정 화면 제목 옆, 같이 쓰고 나누기는 함께 탭으로 (Son 2026-12-17)
 const TIPS: Array<{ emoji: string; title: string; text: string; to: string; params?: object }> = [
-  { emoji: '🗺️', title: '모자라면 재설계', text: '예산이 넘칠 것 같으면 대체안으로 일정을 다시 짜 줘요.', to: 'Replan' },
-  { emoji: '👥', title: '같이 쓰고 나누기', text: '동행자를 초대하면 누가 얼마 보낼지 바로 계산돼요.', to: 'Settlement' },
-  { emoji: '🧾', title: '영수증', text: '찍거나 고르면 상호·메뉴·금액을 읽고 총금액을 지출로 넣어요.', to: 'Add', params: { receipt: true } },
+  { emoji: '🧾', title: '영수증', text: '찍거나 고르면 상호·메뉴·금액을 읽고 총금액을 지출로 넣어요.', to: 'Transactions' },
 ];
 
 /** 지금 여행 화면들(오늘·지도·AI 동행)이 같이 쓰는 문맥: 탭 이동, 오늘이 며칠째인지, 기억해 둔 장소. */

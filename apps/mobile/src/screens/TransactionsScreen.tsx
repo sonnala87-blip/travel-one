@@ -12,6 +12,38 @@ import { C } from '../ui/theme';
 import type { Nav } from '../navigation';
 
 type Filter = 'all' | 'review' | 'asset' | 'deleted';
+/** 내역 한 줄 높이 (모든 칸을 같은 크기로, 마지막 '+ 추가하기' 칸도 같은 높이). */
+export const ROW_H = 84;
+
+/** 영수증 올리기 칸: 비어 있으면 크게, 내역이 있으면 마지막 줄에 같은 크기로 (Son 2026-12-17). */
+function AddReceipt({ big, onPress }: { big?: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel="영수증 추가하기"
+      testID={big ? 'tx-add-receipt-big' : 'tx-add-receipt'}
+      style={({ pressed }) => ({
+        height: big ? 180 : ROW_H,
+        marginTop: big ? 24 : 6,
+        marginBottom: big ? 0 : 8,
+        borderRadius: Math.max(12, C.radius),
+        borderWidth: 1.5,
+        borderStyle: 'dashed',
+        borderColor: C.accent,
+        alignItems: 'center',
+        justifyContent: 'center',
+        flexDirection: big ? 'column' : 'row',
+        gap: big ? 6 : 8,
+        backgroundColor: pressed ? C.soft2 : 'transparent',
+      })}
+    >
+      <Text style={{ color: C.accent, fontSize: big ? 44 : 22, fontWeight: '900', lineHeight: big ? 50 : 26 }}>＋</Text>
+      <Text style={{ color: C.accent, fontWeight: '800', fontSize: big ? 18 : 15 }}>{big ? '영수증' : '추가하기'}</Text>
+      {big ? <Sub>찍거나 고르면 상호·메뉴·금액을 읽어 기록해요</Sub> : null}
+    </Pressable>
+  );
+}
 
 export function statusChips(l: TripLedger, t: Transaction) {
   const chips: Array<{ label: string; tone: 'default' | 'ok' | 'warn' | 'review' | 'muted' | 'asset' }> = [];
@@ -42,7 +74,7 @@ export function TxRow({ t, onPress, onLongPress }: { t: Transaction; onPress: ()
       testID={`tx-${t.transactionId}`}
       onPress={onPress}
       onLongPress={onLongPress}
-      style={({ pressed }) => [s.item, pressed && { backgroundColor: C.soft2 }]}
+      style={({ pressed }) => [s.item, { height: ROW_H, overflow: 'hidden' }, pressed && { backgroundColor: C.soft2 }]}
       accessibilityRole="button"
       accessibilityHint="길게 누르면 삭제"
     >
@@ -54,8 +86,8 @@ export function TxRow({ t, onPress, onLongPress }: { t: Transaction; onPress: ()
         <Sub>
           {timeLabel(l.dateOf(t), l.trip.utcOffsetMinutes)} · {l.categoryOf(t)}
         </Sub>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-          {statusChips(l, t).map((c) => (
+        <View style={{ flexDirection: 'row', flexWrap: 'nowrap', overflow: 'hidden' }}>
+          {statusChips(l, t).slice(0, 3).map((c) => (
             <Chip key={c.label} label={c.label} tone={c.tone} />
           ))}
         </View>
@@ -107,7 +139,7 @@ export function TransactionsScreen() {
         ]}
       />
       <Sub>확정 전 금액은 ‘약’으로 표시돼요. 길게 누르면 삭제할 수 있어요.</Sub>
-      {groups.length === 0 ? <Empty text="거래가 없어요" /> : null}
+      {groups.length === 0 ? (filter === 'all' ? <AddReceipt big onPress={() => nav.navigate('Add', { receipt: true })} /> : <Empty text="거래가 없어요" />) : null}
       {groups.map(([date, txs]) => (
         <Card key={date} style={{ paddingVertical: 4 }}>
           <Text style={[s.sub, { fontWeight: '700', color: C.ink, paddingTop: 10 }]}>{dateLabel(`${date}T12:00:00Z`, 0)}</Text>
@@ -116,6 +148,7 @@ export function TransactionsScreen() {
           ))}
         </Card>
       ))}
+      {groups.length && filter === 'all' ? <AddReceipt onPress={() => nav.navigate('Add', { receipt: true })} /> : null}
     </Screen>
   );
 }

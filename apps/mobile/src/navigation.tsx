@@ -42,6 +42,7 @@ import { TabBar } from './ui/TabBar';
 import { WalletTabScreen } from './screens/WalletTabScreen';
 import { MapHomeScreen } from './screens/MapHomeScreen';
 import { AssistHomeScreen } from './screens/AssistHomeScreen';
+import { StartScreen } from './screens/StartScreen';
 import type { LayoutId, TabRoute } from './style/layouts';
 
 export type RootStack = {
@@ -64,7 +65,7 @@ export type RootStack = {
   /** edit: 지금 여행 고치기. 없으면 새 여행 만들기. */
   TripSetup: { edit?: boolean } | undefined;
   /** 결제 직접 추가 */
-  Add: undefined;
+  Add: { receipt?: boolean } | undefined;
   /** 여행 계획하기 (항공 → 호텔 → 코스). fromTrip: 지금 여행의 일정을 바꾼다. 없으면 새 여행. */
   AutoPlan: { fromTrip?: boolean } | undefined;
   /** 일정 확정 후 단계별 예약 (항공편 → 호텔 → 여행지 → 이동편). */
@@ -161,6 +162,7 @@ function Tabs() {
   const order = [...structure.tabs.map((t) => t.route), ...(Object.keys(structure.hidden) as TabRoute[])];
   const addLink = (navigation: { navigate: (n: string) => void }) => <HeaderLink label="+ 결제" onPress={() => navigation.navigate('Add')} testID="header-add" />;
   const screens: Record<TabRoute, React.ReactElement> = {
+    Start: <Tab.Screen key="Start" name="Start" component={StartScreen} options={{ title: title('Start', '홈'), tabBarLabel: label('Start', '홈'), tabBarIcon: icon('home') }} />,
     Home: (
       <Tab.Screen
         key={`Home-${structure.id}`}
@@ -206,13 +208,14 @@ function Tabs() {
         options={{ title: structure.hidden.Settlement ? title('Money', '지갑') : '동행·정산', tabBarLabel: label('Settlement', '정산'), tabBarIcon: icon('people') }}
       />
     ),
-    Me: <Tab.Screen key="Me" name="Me" component={MoreScreen} options={{ title: '나', tabBarLabel: label('Me', '나'), tabBarIcon: icon('person'), headerRight: withHelp('Me') }} />,
+    Me: <Tab.Screen key="Me" name="Me" component={MoreScreen} options={{ title: title('Me', '더 보기'), tabBarLabel: label('Me', '더 보기'), tabBarIcon: icon('ellipsis-horizontal-circle'), headerRight: withHelp('Me') }} />,
   };
   return (
     <Tab.Navigator
       key={structure.id}
       backBehavior="history"
-      initialRouteName={structure.hidden[preset.startScreen as TabRoute] ? 'Home' : preset.startScreen}
+      // '홈'(Start) 탭이 있는 구조에서 처음 화면이 '홈'이면 맨 앞 홈 탭으로 연다
+      initialRouteName={preset.startScreen === 'Home' && !structure.hidden.Start ? 'Start' : structure.hidden[preset.startScreen as TabRoute] ? 'Home' : preset.startScreen}
       screenLayout={coachLayout as never}
       tabBar={(props) => <TabBar {...props} look={preset.tab} labels={preset.tabLabels} hidden={structure.hidden} homeIcon={HOME_ICON[structure.id]} />}
       screenOptions={({ navigation, route }) => ({
@@ -222,7 +225,7 @@ function Tabs() {
         headerTitleStyle: { fontWeight: '800' },
         headerTitleAlign: 'center',
         // 첫 탭이 아닌 탭에는 뒤로 버튼 (이전에 보던 탭 → 첫 탭)
-        headerLeft: route.name === 'Home' ? () => null : () => <BackPill scope={route.key} onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Home'))} />,
+        headerLeft: route.name === 'Home' || route.name === 'Start' ? () => null : () => <BackPill scope={route.key} onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate(structure.hidden.Start ? 'Home' : 'Start'))} />,
         headerRight: withHelp(route.key, undefined, route.name !== 'Me'),
       })}
     >

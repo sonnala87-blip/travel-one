@@ -11,6 +11,7 @@ import {
   SAMPLE_CONNECTORS,
   TripLedger,
   createTokyoLedger,
+  createBusanPastLedger,
   buildTrip,
   bookingToLedger,
   sampleFxRates,
@@ -25,7 +26,7 @@ import { AuthClient, type User } from './api';
 import { pruneReceiptPhotos } from './receiptPhoto';
 import { useTripSync, type SyncState, type TripEntry } from './tripSync';
 import { clearDeviceState, loadDeviceState, saveDeviceState } from './persist';
-import { AppState as RNAppState } from 'react-native';
+import { AppState as RNAppState, Platform } from 'react-native';
 import { PaymentNotifications, isSupported as alertsSupported, type PaymentNotification } from '../modules/payment-notifications';
 import { parseNativeNotification } from './cardAlerts';
 import { createSecretStore } from './secureStore';
@@ -210,6 +211,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       alive = false;
     };
   }, [auth]);
+
+  // 웹 테스트판: 여행이 하나라도 생기면 '다녀온 여행' 예시(부산)를 한 번 넣어 사용 내역 화면을 볼 수 있게 (Son 2026-12-17)
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !hydrated || !ledgers.current.size) return;
+    const KEY = 'travel-one/demo-past-trip';
+    const store = typeof window !== 'undefined' ? window.localStorage : null;
+    if (!store || store.getItem(KEY) || ledgers.current.has('trip-busan-past')) return;
+    store.setItem(KEY, '1');
+    ledgers.current.set('trip-busan-past', { ledger: createBusanPastLedger({ userId: ME, now: realNow }), sample: false });
+    setTripsVersion((v) => v + 1);
+  }, [hydrated, tripsVersion]);
 
   // 바뀔 때마다 기기에 저장 (짧게 모아서)
   useEffect(() => {

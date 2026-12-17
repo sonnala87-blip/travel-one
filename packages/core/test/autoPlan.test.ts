@@ -110,7 +110,9 @@ describe('코스', () => {
   it('테마가 다른 코스를 여러 개 만든다', async () => {
     const { courses } = await setup();
     expect(courses.length).toBeGreaterThanOrEqual(2);
-    expect(new Set(courses.map((c) => c.theme)).size).toBe(courses.length);
+    // 테마마다 가성비·기본·프리미엄 세 가지
+    expect(new Set(courses.map((c) => `${c.theme}-${c.style}`)).size).toBe(courses.length);
+    expect(new Set(courses.map((c) => c.theme)).size).toBe(courses.length / 3);
     for (const c of courses) {
       expect(c.days).toHaveLength(4);
       expect(c.highlights.length).toBeGreaterThan(0);
@@ -169,7 +171,7 @@ describe('코스', () => {
     const { f, h } = await setup();
     const few = placesFor('JP', '오사카').filter((p) => p.kind === 'food' || p.id === 'osa-castle');
     const list = buildCourses(osaka, f, h, few, cityInfoFor('JP', '오사카'));
-    const keys = list.map((c) => c.days.map((d) => d.stops.map((s) => s.placeId).join()).join('|'));
+    const keys = list.map((c) => `${c.style}:${c.days.map((d) => d.stops.map((s) => s.placeId).join()).join('|')}`);
     expect(new Set(keys).size).toBe(keys.length);
   });
 });

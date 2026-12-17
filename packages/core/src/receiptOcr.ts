@@ -13,6 +13,14 @@ export interface ReceiptGuess {
   date: string | null;
   /** 0~1. 합계 줄에서 찾으면 높다. */
   confidence: number;
+  /** 메뉴(품목)와 금액. 가게 이름 아래 ~ 합계 줄 위에서 '이름 … 금액' 모양인 줄. */
+  items: ReceiptItem[];
+}
+
+export interface ReceiptItem {
+  name: string;
+  /** 그 줄의 금액 (수량×단가가 있으면 맨 오른쪽 = 줄 합계). */
+  price: number;
 }
 
 const TOTAL_WORDS = /(合\s*計|総\s*合\s*計|お\s*会\s*計|ご\s*請\s*求|お買上|合计|總計|总计|소\s*계|합\s*계|총\s*액|총\s*합계|결제\s*금액|받을\s*금액|청구\s*금액|grand\s*total|total|amount\s*due|balance\s*due)/i;
@@ -91,5 +99,39 @@ export function parseReceiptText(lines: string[], hint?: CurrencyCode): ReceiptG
   // 가게 이름: 위쪽 다섯 줄 중 숫자·전화·날짜가 아닌 첫 줄
   const merchant = ls.slice(0, 5).find((l) => l.length >= 2 && !SKIP_MERCHANT.test(l) && !TOTAL_WORDS.test(l) && !/^[\d\s,.:\-¥￥$₩円원]+$/.test(l)) ?? null;
   const date = ls.map(dateIn).find(Boolean) ?? null;
-  return { total, currency, merchant, date, confidence };
+  return { total, currency, merchant, date, confidence, items: itemsIn(ls, merchant) };
+}
+
+const ITEM_SKIP = /(tel|電話|전화|사업자|등록번호|대표|주소|카드|card|승인|일시|번호|no\.|#|〒|領収|receipt|영수증|품\s*명|단\s*가|수\s*량|금\s*액|qty|price|item|면세|과세|봉사료|할인|discount|포인트|point)/i;
+
+/** 합계 줄 위의 '메뉴 이름 … 금액' 줄들. 이름만 있는 줄 다음 줄에 금액만 있으면 합친다. */
+export function itemsIn(lines: string[], merchant?: string | null): ReceiptItem[] {
+  const ls = lines.map((l) => l.trim()).filter(Boolean);
+  const end = ls.findIndex((l) => TOTAL_WORDS.test(l) || SUBTOTAL.test(l));
+  const start = merchant ? Math.max(0, ls.indexOf(merchant) + 1) : 0;
+  const body = ls.slice(start, end < 0 ? ls.length : end);
+  const out: ReceiptItem[] = [];
+  const nameOf = (l: string) =>
+    l
+      .replace(/[¥￥$₩€£]|円|원/g, ' ')
+      .replace(/(\d{1,3}(?:[,.]\d{3})+|\d+)(?:\.\d{1,2})?/g, ' ')
+      .replace(/\s[x×*]\s|\s[x×*]$|[@:]/gi, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  for (let i = 0; i < body.length; i++) {
+    const l = body[i];
+    if (ITEM_SKIP.test(l) || dateIn(l) || /\d{2,4}-\d{3,4}-\d{4}/.test(l) || /\d{1,2}:\d{2}/.test(l)) continue;
+    const name = nameOf(l);
+    if (!/[가-힣ぁ-んァ-ン一-龥a-zA-Z]{1,}/.test(name)) continue;
+    let price = amountIn(l);
+    // 이름만 있는 줄 + 다음 줄이 숫자뿐이면 합친다
+    if (price == null && body[i + 1] && /^[\d\s,.¥￥$₩€£円원x×*@]+$/.test(body[i + 1])) {
+      price = amountIn(body[i + 1]);
+      i++;
+    }
+    if (price == null || price < 1) continue;
+    out.push({ name: name.slice(0, 40), price });
+    if (out.length >= 50) break;
+  }
+  return out;
 }

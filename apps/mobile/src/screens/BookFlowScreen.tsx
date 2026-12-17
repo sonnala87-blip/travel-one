@@ -3,6 +3,7 @@
  * 일정에 이미 있는 항공편·호텔·장소를 그대로 가져와 예약 사이트로 연결한다 (실제 결제·예약 API를 붙이기 전까지는 외부 사이트).
  * 예약을 마쳤으면 '예약 완료'로 표시하고 다음 단계로 간다. 표시는 이 휴대폰에 여행별로 저장된다.
  */
+import { GROUND, transportKind } from '../tripTransport';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -15,7 +16,8 @@ import { C } from '../ui/theme';
 import type { Nav } from '../navigation';
 
 type StepId = 'flight' | 'hotel' | 'spot' | 'move';
-const STEPS: Array<{ id: StepId; label: string; icon: string; empty: string }> = [
+/** 국내 이동 수단 (여행 계획하기에서 항공편 대신 고른 것). */
+const STEPS0: Array<{ id: StepId; label: string; icon: string; empty: string }> = [
   { id: 'flight', label: '항공편', icon: '✈️', empty: '일정에 항공편이 없어요. 이미 샀다면 다음으로 넘어가세요.' },
   { id: 'hotel', label: '호텔', icon: '🏨', empty: '일정에 숙소가 없어요. 이미 예약했다면 다음으로 넘어가세요.' },
   { id: 'spot', label: '여행지', icon: '🎟️', empty: '미리 사야 할 입장권이 없어요 (무료이거나 현장 결제).' },
@@ -41,6 +43,10 @@ export function BookFlowScreen() {
   const [confirmedAt, setConfirmedAt] = useState<string | null>(null);
   const [step, setStep] = useState(0);
   const tripId = l.trip.tripId;
+  // 국내 여행에서 기차·버스·자차를 골랐으면 첫 단계는 '교통편'
+  // 도보·필요 없음을 골랐으면 교통편 단계 없이 숙소부터
+  const tk = transportKind(l.trip, l.itinerary);
+  const STEPS = tk === 'ground' ? STEPS0.map((x) => (x.id === 'flight' ? { ...x, label: '교통편', icon: '🚄', empty: '일정에 교통편이 없어요. 이미 샀다면 다음으로 넘어가세요.' } : x)) : tk === 'none' ? STEPS0.filter((x) => x.id !== 'flight') : STEPS0;
 
   const city = (d: number) => stopForDay(l.trip, d)?.city ?? l.trip.stops?.[0]?.city ?? '';
   const lists = useMemo(() => {
@@ -48,7 +54,18 @@ export function BookFlowScreen() {
     const date = (d: number) => l.dayIso(d);
     const out: Record<StepId, Booking[]> = { flight: [], hotel: [], spot: [], move: [] };
     for (const it of tl) {
-      if (it.transport === '항공') {
+      if (it.category === '교통' && GROUND.test(it.transport ?? '')) {
+        // 국내 이동 수단 (SRT·KTX·새마을·고속버스·자차): 항공편 대신 그 예매처로
+        const tr = it.transport ?? '';
+        const links: Booking['links'] = /SRT/.test(tr)
+          ? [{ label: 'SRT 예매', url: 'https://etk.srail.kr/' }]
+          : /KTX|새마을/.test(tr)
+            ? [{ label: '코레일 예매', url: 'https://www.letskorail.com/' }]
+            : /고속버스/.test(tr)
+              ? [{ label: '고속버스 예매', url: 'https://www.kobus.co.kr/' }]
+              : [{ label: '길찾기', url: `https://map.naver.com/p/search/${q(city(it.day))}` }];
+        out.flight.push(item(it, `${date(it.day).slice(5).replace('-', '/')} ${it.time ?? ''} · ${tr}`, links));
+      } else if (it.transport === '항공') {
         const m = /([A-Z]{3})\s*→\s*([A-Z]{3})/.exec(it.title);
         const query = m ? `Flights from ${m[1]} to ${m[2]} on ${date(it.day)}` : `${it.title} ${date(it.day)}`;
         out.flight.push(item(it, `${date(it.day).slice(5).replace('-', '/')} ${it.time ?? ''} · ${it.place ?? ''}`, [

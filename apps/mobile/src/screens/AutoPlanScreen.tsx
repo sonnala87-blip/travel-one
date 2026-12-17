@@ -45,9 +45,14 @@ import {
   ownHotel,
   flightBookingUrl,
   hotelBookingUrl,
+  domesticTransport,
+  isDomesticGround,
+  DOMESTIC_MODE_ICON,
 } from '@travel-one/core';
 import { useApp } from '../store';
 import { liveTravelProviders, type DataSource } from '../liveProviders';
+import { geocodeAddress } from '../geocodeAddress';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { won } from '../format';
 import { Banner, Button, Card, Chip, Field, H, Row, Screen, Sub, s, useScreenScroll } from '../ui/kit';
 import { TierBar, TierTag, TIER_START, sortWord, type SortLabels, type TierState } from '../ui/TierBar';
@@ -58,6 +63,7 @@ import { TransitSheet, type TransitRequest } from '../ui/TransitSheet';
 import { EditStopSheet, type EditTarget } from '../ui/EditStop';
 import { C } from '../ui/theme';
 import { DateField } from '../ui/DateField';
+import { PageTurn } from '../ui/PageTurn';
 import { CoachSpot, useCoachVariant } from '../ui/Coach';
 import { useRecaps } from '../recaps';
 import { useMemories } from '../memories';
@@ -108,17 +114,28 @@ export function AutoPlanScreen() {
   const [budget, setBudget] = useState(fromTrip && l.budget.entry ? String(l.budget.entry.mode === 'group' ? l.budget.entry.amount : l.budget.entry.amount * l.trip.members.length) : '');
 
   const [step, setStep] = useState<Step>('input');
+  // 책장 넘김 방향: 앞 단계로 돌아가면 반대로 넘긴다
+  const ORDER: Step[] = ['input', 'flights', 'hotels', 'courses'];
+  const turn = useRef<{ step: Step; back: boolean }>({ step: 'input', back: false });
+  if (turn.current.step !== step) turn.current = { step, back: ORDER.indexOf(step) < ORDER.indexOf(turn.current.step) };
+  const turnBack = turn.current.back;
+  /** 국내(제주 빼고)면 항공편 대신 SRT·KTX·새마을·고속버스·자차·도보·이동 필요 없음 중에서 고른다. */
+  const groundIn = country === 'KR' && city !== '' && isDomesticGround({ country, city });
   /** 이미 산 항공권·숙소가 있으면 그 단계를 건너뛴다. */
   const [haveFlight, setHaveFlight] = useState(false);
   /** 가격을 찾은 시각 (가격 옆 '검색 시점' 표시). */
   const [searchedAt, setSearchedAt] = useState<Date | null>(null);
   const [haveHotel, setHaveHotel] = useState(false);
   const [ownHotelName, setOwnHotelName] = useState('');
+  /** 이미 예약한 숙소: 검색에서 고른 호텔 또는 주소로 찾은 위치 (없으면 시내 중심). */
+  const [ownPick, setOwnPick] = useState<OwnPick | null>(null);
+  const ownOpts = () => (ownPick ? { name: ownPick.name, lat: ownPick.lat, lng: ownPick.lng, area: ownPick.area } : { name: ownHotelName });
   const [busy, setBusy] = useState(false);
   /** 지금 찾는 것 (대기 화면 안내). */
   const [busyWhat, setBusyWhat] = useState<'flights' | 'hotels' | 'courses'>('flights');
   const [error, setError] = useState<string | null>(null);
   const [req, setReq] = useState<PlanRequest | null>(null);
+  const groundReq = !!req && isDomesticGround(req);
   const [flights, setFlights] = useState<FlightOffer[]>([]);
   const [flight, setFlight] = useState<FlightOffer | null>(null);
   const [hotels, setHotels] = useState<HotelOffer[]>([]);
@@ -149,8 +166,8 @@ export function AutoPlanScreen() {
   const [flightMark, setFlightMark] = useState<string | null>(null);
 
   useEffect(() => {
-    nav.setOptions({ title: { input: '여행 계획하기', flights: '1. 항공편 고르기', hotels: '2. 호텔 고르기', courses: '3. 코스 고르기' }[step] });
-  }, [nav, step]);
+    nav.setOptions({ title: { input: '여행 계획하기', flights: groundReq ? '1. 이동 수단 고르기' : '1. 항공편 고르기', hotels: '2. 호텔 고르기', courses: '3. 코스 고르기' }[step] });
+  }, [nav, step, groundReq]);
 
   useCoachVariant(step === 'input' ? null : step);
   const dest = country ? findDestination(country) : undefined;
@@ -166,6 +183,24 @@ export function AutoPlanScreen() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [JSON.stringify(draft)]);
+
+  /** 다음 버튼을 막는 빠진 칸 (누르면 그 칸으로 가서 빨간 테두리로 알려 준다, Son 2026-12-17). */
+  type Field = 'where' | 'when' | 'who';
+  const problem: { field: Field; msg: string } | null = !country
+    ? { field: 'where', msg: '어디로 갈지 나라를 골라 주세요' }
+    : !city
+      ? { field: 'where', msg: '도시를 골라 주세요' }
+      : draftError
+        ? { field: /날짜|돌아오는|출발|자동 추천은/.test(draftError) ? 'when' : /인원|예산/.test(draftError) ? 'who' : 'where', msg: draftError }
+        : null;
+  const [missing, setMissing] = useState<{ field: Field; msg: string; n: number } | null>(null);
+  const fieldRefs = useRef<Partial<Record<Field, View | null>>>({});
+  // 고치면 바로 빨간 표시를 내린다 (다른 칸이 비었으면 그 칸으로 바뀐다)
+  useEffect(() => {
+    setMissing((m) => (!m ? m : !problem ? null : m.field === problem.field && m.msg === problem.msg ? m : { ...problem, n: m.n }));
+  }, [problem?.field, problem?.msg]); // eslint-disable-line react-hooks/exhaustive-deps
+  const mark = (f: Field) => (missing?.field === f ? { borderWidth: 2.5, borderColor: C.spent, borderRadius: C.radius + 2 } : null);
+  const missText = (f: Field) => (missing?.field === f ? <Text testID={`auto-missing-${f}`} style={{ color: C.spent, fontWeight: '800', marginBottom: 6 }}>⚠️ {missing.msg}</Text> : null);
 
   const run = async (fn: () => Promise<void>) => {
     setError(null);
@@ -184,15 +219,17 @@ export function AutoPlanScreen() {
       if (!draft) return;
       setReq(draft);
       setBusyWhat(haveFlight ? (haveHotel ? 'courses' : 'hotels') : 'flights');
+      const ground = isDomesticGround(draft);
       if (haveFlight) {
-        // 항공권이 이미 있으면 항공 단계를 건너뛴다
+        // 항공권(국내면 교통편)이 이미 있으면 그 단계를 건너뛴다
         const info = await providers.places.cityInfo(draft);
-        const f = ownFlight(draft, info);
-        if (haveHotel) await toCourses(draft, f, ownHotel(draft, info, { name: ownHotelName }));
+        const none = domesticTransport(draft).find((x) => x.mode === 'none')!;
+        const f = ground ? { ...none, id: 'own-ground', airline: '이미 예약한 교통편', tags: ['이미 예약함'] } : ownFlight(draft, info);
+        if (haveHotel) await toCourses(draft, f, ownHotel(draft, info, ownOpts()));
         else await toHotels(draft, f);
         return;
       }
-      const list = await searchFlights(draft, providers);
+      const list = ground ? domesticTransport(draft) : await searchFlights(draft, providers);
       setSearchedAt(new Date());
       setFlights(list);
       setFlightView(TIER_START);
@@ -203,7 +240,7 @@ export function AutoPlanScreen() {
     setFlight(f);
     if (haveHotel) {
       const info = await providers.places.cityInfo(r);
-      await toCourses(r, f, ownHotel(r, info, { name: ownHotelName }));
+      await toCourses(r, f, ownHotel(r, info, ownOpts()));
       return;
     }
     setBusyWhat('hotels');
@@ -302,26 +339,30 @@ export function AutoPlanScreen() {
               </Text>
               <Sub>
                 예산 {won(req.budget)}
-                {flight ? ` · ✈️ ${flight.airline}` : ''}
+                {flight ? ` · ${flight.mode ? DOMESTIC_MODE_ICON[flight.mode] : '✈️'} ${flight.airline}` : ''}
                 {hotel && step === 'courses' ? ` · 🏨 ${hotel.name}` : ''}
               </Sub>
             </View>
             <Button small kind="ghost" title="‹ 이전" onPress={back} testID="auto-back" />
           </Row>
-          <StepDots step={step} />
+          <StepDots step={step} ground={groundReq} />
         </Card>
       ) : null}
 
+      <PageTurn pageKey={step} back={turnBack}>
       {error ? <Banner text={error} /> : null}
-      {busy ? <WaitCard what={busyWhat} skipFlight={haveFlight} skipHotel={haveHotel} /> : null}
+      {busy ? <WaitCard what={busyWhat} skipFlight={haveFlight} skipHotel={haveHotel} ground={groundIn} /> : null}
 
       {step === 'input' ? (
         <>
           {fromTrip && (l.trip.stops?.length ?? 0) > 1 ? <Banner tone="review" text={`지금은 한 도시씩 추천해요. 코스를 고르면 이 여행은 고른 도시 하나로 바뀌어요 (지금: ${l.trip.stops!.map((x) => x.city).join(' → ')}).`} /> : null}
           {planPrefs ? <Banner tone="ok" text={`여행 돌아보기에서 고른 대로 짜요: ${describePlanPrefs(planPrefs).slice(0, 3).join(' · ')}`} /> : null}
           {prefs ? <Banner tone="review" text={`지난 여행 ${prefs.trips}번의 기록을 반영해 코스를 짜요 (하루 평균 ${prefs.stopsPerDay}곳${prefs.avoid.length ? `, 지난번에 뺀 곳 ${prefs.avoid.length}곳 제외` : ''}).`} /> : null}
+          <ScrollJump target={missing ? fieldRefs.current[missing.field] : null} n={missing?.n ?? 0} />
           <CoachSpot id="form">
+          <View ref={(r) => void (fieldRefs.current.where = r)} collapsable={false} style={mark('where')}>
           <Card>
+            {missText('where')}
             <H>어디로 가요?</H>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
               {DESTINATIONS.map((d) => (
@@ -357,9 +398,12 @@ export function AutoPlanScreen() {
               </>
             ) : null}
           </Card>
+          </View>
           </CoachSpot>
 
+          <View ref={(r) => void (fieldRefs.current.when = r)} collapsable={false} style={mark('when')}>
           <Card>
+            {missText('when')}
             <H>언제 가요?</H>
             <Row style={{ gap: 10, alignItems: 'flex-start' }}>
               <View style={{ flex: 1 }}>
@@ -371,8 +415,11 @@ export function AutoPlanScreen() {
             </Row>
             <TripLengthChips start={start} days={days} onNights={(n) => isIsoDate(start) && setEnd(addDays(start, n))} />
           </Card>
+          </View>
 
+          <View ref={(r) => void (fieldRefs.current.who = r)} collapsable={false} style={mark('who')}>
           <Card>
+            {missText('who')}
             <H>몇 명, 얼마로?</H>
             <Row>
               <Text style={s.body}>인원 (나 포함)</Text>
@@ -386,26 +433,64 @@ export function AutoPlanScreen() {
             <Field label={`일행 ${travelers}명 전체 예산 (원) · 항공·숙박·현지 경비 포함`} value={budget} onChangeText={setBudget} keyboardType="number-pad" placeholder="3000000" testID="auto-budget" />
             {num(budget) > 0 ? <Sub>1인당 약 {won(Math.floor(num(budget) / travelers))}</Sub> : null}
           </Card>
+          </View>
 
           <Card testID="auto-have">
             <H>이미 예약한 게 있나요?</H>
             <Sub>있으면 그 단계는 건너뛰고 바로 다음으로 가요. 낸 돈은 결제 내역(카드 알림·예약 메일)으로 들어와요.</Sub>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
-              <ChoiceChip label={haveFlight ? '✓ 항공권 이미 있음' : '항공권 이미 있음'} on={haveFlight} onPress={() => setHaveFlight((v) => !v)} testID="auto-have-flight" />
+              <ChoiceChip label={`${haveFlight ? '✓ ' : ''}${groundIn ? '교통편 이미 있음' : '항공권 이미 있음'}`} on={haveFlight} onPress={() => setHaveFlight((v) => !v)} testID="auto-have-flight" />
               <ChoiceChip label={haveHotel ? '✓ 숙소 이미 있음' : '숙소 이미 있음'} on={haveHotel} onPress={() => setHaveHotel((v) => !v)} testID="auto-have-hotel" />
             </View>
-            {haveHotel ? <Field label="숙소 이름 (선택)" value={ownHotelName} onChangeText={setOwnHotelName} placeholder="예: 신주쿠 그레이서리 호텔" testID="auto-own-hotel" /> : null}
+            {haveHotel ? <OwnHotelPicker draft={draft} providers={providers} text={ownHotelName} onText={setOwnHotelName} pick={ownPick} onPick={setOwnPick} /> : null}
           </Card>
 
-          {draftError ? <Sub style={{ color: C.spent }}>{draftError}</Sub> : null}
+          {problem ? <Sub style={{ color: C.spent }}>{problem.msg} · 버튼을 누르면 그 칸으로 가요</Sub> : null}
           <CoachSpot id="search">
-            <Button title={haveFlight && haveHotel ? '🗺️ 코스 바로 짜 줘' : haveFlight ? '🏨 호텔부터 찾아 줘' : '✈️ 항공편부터 찾아 줘'} onPress={findFlights} disabled={!draft || !!draftError || busy} testID="auto-find" />
+            <View style={{ opacity: problem ? 0.55 : 1 }}>
+            <Button title={haveFlight && haveHotel ? '🗺️ 코스 바로 짜 줘' : haveFlight ? '🏨 호텔부터 찾아 줘' : groundIn ? '🚄 이동 수단부터 골라 줘' : '✈️ 항공편부터 찾아 줘'} onPress={() => (problem ? setMissing((m) => ({ ...problem, n: (m?.n ?? 0) + 1 })) : findFlights())} disabled={busy} testID="auto-find" />
+            </View>
           </CoachSpot>
           <Sub>항공편을 고르면 그 날짜로 호텔을 찾고, 호텔에서 출발하는 최적 경로 코스를 여러 개 만들어 드려요. {user ? '서버에 실제 검색이 켜져 있으면 실제 항공권·호텔·장소로, 아니면 예시 데이터로 찾아요.' : '로그인하면 실제 검색을 쓸 수 있어요. 지금은 예시 가격이에요 (테스트용).'}</Sub>
         </>
       ) : null}
 
-      {step === 'flights' && req ? (
+      {step === 'flights' && req && groundReq ? (
+        <>
+          <Sub>서울에서 {req.city}까지 갈 방법을 골라 주세요. 시간·요금은 예시 값이에요 (가는 날 9시, 오는 날 17시 출발 기준).</Sub>
+          {flights.map((f, fi) => (
+            <Spot key={f.id} on={fi === 0}>
+              <Card onPress={() => setFlightMark(f.id)} testID={`ground-${f.mode}`} style={flightMark === f.id ? markStyle() : undefined}>
+                <Row style={{ alignItems: 'center', gap: 10 }}>
+                  <Text style={{ fontSize: 28 }}>{f.mode ? DOMESTIC_MODE_ICON[f.mode] : '🚆'}</Text>
+                  <View style={{ flex: 1 }}>
+                    <Row style={{ justifyContent: 'flex-start', gap: 6 }}>
+                      <Text style={[s.body, { fontWeight: '800', fontSize: 17 }]}>{f.airline}</Text>
+                      {f.tags.map((t) => (
+                        <Chip key={t} label={t} tone={t === '최저가' ? 'review' : 'ok'} />
+                      ))}
+                    </Row>
+                    <Sub>
+                      {f.mode === 'none'
+                        ? '이미 현지에 있거나 이동은 따로 해결해요'
+                        : `편도 약 ${dur(f.outbound.durationMin)} · 가는 날 ${f.outbound.departAt.slice(11)} → ${f.outbound.arriveAt.slice(11)} 도착`}
+                    </Sub>
+                    {f.mode !== 'none' ? (
+                      <Text style={[s.body, s.num, { marginTop: 4 }]}>
+                        {f.totalPrice ? `왕복 ${f.mode === '자차' ? '' : `${req.travelers}명 `}${won(f.totalPrice)}` : '요금 없음'}
+                        {f.cabin ? <Text style={s.sub}> · {f.cabin}</Text> : null}
+                      </Text>
+                    ) : null}
+                  </View>
+                  <SelectButton on={flightMark === f.id} onPress={() => pickFlight(f)} testID={`ground-select-${f.mode}`} />
+                </Row>
+              </Card>
+            </Spot>
+          ))}
+        </>
+      ) : null}
+
+      {step === 'flights' && req && !groundReq ? (
         <>
           <SourceBadge source={sources.flights} live="실제 항공권 · Google 항공권 검색 결과 (가격은 예약 때 바뀔 수 있어요)" />
           <Sub>왕복 항공편 {flights.length}개 · {sortWord(flightView, FLIGHT_SORT)} (가격과 현지에서 보낼 수 있는 시간을 함께 봤어요)</Sub>
@@ -547,6 +632,7 @@ export function AutoPlanScreen() {
           ))}
         </>
       ) : null}
+      </PageTurn>
       <TopOnStep step={step} />
     </Screen>
   );
@@ -606,9 +692,9 @@ function Spot({ on, id = 'list', children }: { on: boolean; id?: string; childre
   return on ? <CoachSpot id={id}>{children}</CoachSpot> : <>{children}</>;
 }
 
-function StepDots({ step }: { step: Step }) {
+function StepDots({ step, ground }: { step: Step; ground?: boolean }) {
   const steps: Array<[Step, string]> = [
-    ['flights', '항공'],
+    ['flights', ground ? '이동' : '항공'],
     ['hotels', '호텔'],
     ['courses', '코스'],
   ];
@@ -655,6 +741,8 @@ function CourseCard({ c, req, flight, hotel, open, onToggle, onChoose, fromTrip,
   const [detail, setDetail] = useState<PlaceDetailTarget | null>(null);
   const [openTip, setOpenTip] = useState<string | null>(null);
   const [edit, setEdit] = useState<EditTarget | null>(null);
+  /** 편집 중인 날 (날짜 줄 오른쪽 ✏️ 편집을 누르면 카드마다 ▲▼·고치기·지우기가 나온다, Son 2026-12-17). */
+  const [editDay, setEditDay] = useState<number | null>(null);
   const [transit, setTransit] = useState<TransitRequest | null>(null);
   const hotelPt = { lat: hotel.lat, lng: hotel.lng, name: hotel.name, emoji: '🏨' };
   const showStop = (d: CourseDay, i: number) => {
@@ -718,9 +806,26 @@ function CourseCard({ c, req, flight, hotel, open, onToggle, onChoose, fromTrip,
           {tab === 'days'
             ? c.days.map((d) => (
                 <View key={d.day} style={{ marginTop: 12 }}>
-                  <Text style={[s.body, { fontWeight: '800' }]}>
-                    {d.day + 1}일차 {md(d.date)} · {d.title}
-                  </Text>
+                  <Row style={{ alignItems: 'center', gap: 8 }}>
+                    <Text style={[s.body, { fontWeight: '800', flex: 1 }]}>
+                      {d.day + 1}일차 {md(d.date)} · {d.title}
+                    </Text>
+                    {d.stops.length ? (
+                      <Spot on={!!first && d === c.days.find((x) => x.stops.length)} id="edit">
+                        <Pressable
+                          onPress={() => setEditDay(editDay === d.day ? null : d.day)}
+                          hitSlop={6}
+                          accessibilityRole="button"
+                          accessibilityLabel={editDay === d.day ? '편집 끝내기' : `${d.day + 1}일차 일정 편집`}
+                          testID={`edit-day-${c.theme}-${d.day}`}
+                          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, borderWidth: 1.5, borderColor: C.accent, backgroundColor: editDay === d.day ? C.accent : pressed ? C.tint : C.card })}
+                        >
+                          <Ionicons name={editDay === d.day ? 'checkmark' : 'create-outline'} size={15} color={editDay === d.day ? C.onAccent : C.accentInk} />
+                          <Text style={{ fontWeight: '800', fontSize: 13, color: editDay === d.day ? C.onAccent : C.accentInk }}>{editDay === d.day ? '완료' : '편집'}</Text>
+                        </Pressable>
+                      </Spot>
+                    ) : null}
+                  </Row>
                   {d.note ? <Sub>{d.note}</Sub> : null}
                   {d.stops.length === 0 ? <Sub>호텔에서 쉬거나 자유롭게 보내요.</Sub> : null}
                   {d.stops.map((st, i) => {
@@ -749,13 +854,8 @@ function CourseCard({ c, req, flight, hotel, open, onToggle, onChoose, fromTrip,
                         ) : null}
                         {/* 시간대마다 한 칸씩 카드로 */}
                         <View ref={(r) => void slotRefs.current.set(`${d.day}-${i}`, r)} collapsable={false} style={{ flexDirection: 'row', gap: 10, marginTop: 6, padding: 10, borderRadius: 12, borderWidth: focus?.day === d.day && focus.index === i ? 2 : 1, borderColor: focus?.day === d.day && focus.index === i ? C.accent : C.line, backgroundColor: C.soft2 }} testID={`slot-${c.theme}-${d.day}-${i}`}>
-                          <View style={{ width: 52, alignItems: 'center', gap: 6 }}>
+                          <View style={{ width: 52, alignItems: 'center', justifyContent: 'center' }}>
                             <Text style={[s.body, s.num, { fontWeight: '800', color: C.ink }]}>{st.start}</Text>
-                            <Spot on={!!first && d.stops.length > 0 && i === 0 && d === c.days.find((x) => x.stops.length)} id="edit">
-                            <Pressable onPress={() => setEdit({ stop: st, day: d.day, index: i, label: `${d.day + 1}일차 ${i + 1}번째`, alternatives: stopAlternatives(c, d.day, i, places) })} hitSlop={6} accessibilityRole="button" accessibilityLabel="이 일정 수정" testID={`edit-${c.theme}-${d.day}-${i}`} style={({ pressed }) => ({ paddingHorizontal: 9, paddingVertical: 4, borderRadius: 10, borderWidth: 1, borderColor: C.accent, backgroundColor: pressed ? C.tint : C.card })}>
-                              <Text style={{ color: C.accent, fontWeight: '800', fontSize: 12 }}>수정</Text>
-                            </Pressable>
-                            </Spot>
                           </View>
                           <Pressable onPress={() => showStop(d, i)} accessibilityRole="button" testID={`stop-${c.theme}-${d.day}-${i}`} style={({ pressed }) => [{ flex: 1, flexDirection: 'row', alignItems: 'flex-start', gap: 6, borderRadius: 8 }, pressed && { opacity: 0.7 }]}>
                             <View style={{ flex: 1 }}>
@@ -768,8 +868,16 @@ function CourseCard({ c, req, flight, hotel, open, onToggle, onChoose, fromTrip,
                               </Sub>
                               {st.tip ? <Sub style={{ color: C.accent }}>💡 {st.tip}</Sub> : null}
                             </View>
-                            <Text style={[s.sub, { alignSelf: 'center' }]}>›</Text>
+                            {editDay === d.day ? null : <Text style={[s.sub, { alignSelf: 'center' }]}>›</Text>}
                           </Pressable>
+                          {editDay === d.day ? (
+                            <View style={{ flexDirection: 'row', flexWrap: 'wrap', width: 76, gap: 4, alignSelf: 'center', justifyContent: 'flex-end' }}>
+                              <EditIcon icon="chevron-up" label="위로" disabled={i === 0} onPress={() => onEdit(d.day, i, { type: 'move', dir: -1 })} testID={`edit-up-${c.theme}-${d.day}-${i}`} />
+                              <EditIcon icon="chevron-down" label="아래로" disabled={i === d.stops.length - 1} onPress={() => onEdit(d.day, i, { type: 'move', dir: 1 })} testID={`edit-down-${c.theme}-${d.day}-${i}`} />
+                              <EditIcon icon="create-outline" label="고치기" onPress={() => setEdit({ stop: st, day: d.day, index: i, label: `${d.day + 1}일차 ${i + 1}번째`, alternatives: stopAlternatives(c, d.day, i, places) })} testID={`edit-${c.theme}-${d.day}-${i}`} />
+                              <EditIcon icon="trash-outline" label="지우기" danger onPress={() => onEdit(d.day, i, { type: 'delete' })} testID={`edit-del-${c.theme}-${d.day}-${i}`} />
+                            </View>
+                          ) : null}
                         </View>
                       </View>
                     );
@@ -855,7 +963,7 @@ const toMin = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slic
 
 /** 실제 검색인지 예시인지 한 줄로. */
 /** 찾는 동안: 어느 단계인지, 몇 초째인지, 왜 걸리는지. */
-function WaitCard({ what, skipFlight, skipHotel }: { what: 'flights' | 'hotels' | 'courses'; skipFlight: boolean; skipHotel: boolean }) {
+function WaitCard({ what, skipFlight, skipHotel, ground }: { what: 'flights' | 'hotels' | 'courses'; skipFlight: boolean; skipHotel: boolean; ground?: boolean }) {
   const [sec, setSec] = useState(0);
   useEffect(() => {
     setSec(0);
@@ -863,7 +971,7 @@ function WaitCard({ what, skipFlight, skipHotel }: { what: 'flights' | 'hotels' 
     return () => clearInterval(h);
   }, [what]);
   const steps: Array<['flights' | 'hotels' | 'courses', string, boolean]> = [
-    ['flights', '항공편 찾기', skipFlight],
+    ['flights', ground ? '이동 수단 찾기' : '항공편 찾기', skipFlight],
     ['hotels', '그 날짜 호텔 찾기', skipHotel],
     ['courses', '호텔에서 출발하는 코스 짜기', false],
   ];
@@ -971,4 +1079,95 @@ function TopOnStep({ step }: { step: Step }) {
     scroller?.toTop();
   }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
   return null;
+}
+
+interface OwnPick {
+  name: string;
+  lat?: number;
+  lng?: number;
+  area?: string;
+  note?: string;
+}
+
+/**
+ * 이미 예약한 숙소 고르기 (Son 2026-12-17): 이름으로 호텔 검색 → 고르면 그 위치에서 코스를 짠다.
+ * 검색에 없으면 주소를 넣어 그 주소를 기점으로. 주소를 못 찾으면 시내 중심 기준.
+ */
+function OwnHotelPicker({ draft, providers, text, onText, pick, onPick }: { draft: PlanRequest | null; providers: ReturnType<typeof liveTravelProviders>; text: string; onText: (v: string) => void; pick: OwnPick | null; onPick: (p: OwnPick | null) => void }) {
+  const [list, setList] = useState<HotelOffer[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [addr, setAddr] = useState('');
+  const [finding, setFinding] = useState(false);
+  const key = draft ? `${draft.country}|${draft.city}|${draft.startDate}|${draft.endDate}` : '';
+  useEffect(() => {
+    if (!draft) return setList([]);
+    let alive = true;
+    setLoading(true);
+    providers.hotels
+      .searchHotels({ country: draft.country, city: draft.city, checkIn: draft.startDate, checkOut: draft.endDate, travelers: draft.travelers, rooms: Math.ceil(draft.travelers / 2) })
+      .then((r) => alive && setList(r))
+      .catch(() => alive && setList([]))
+      .finally(() => alive && setLoading(false));
+    return () => {
+      alive = false;
+    };
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const q = text.trim().toLowerCase();
+  const hits = q ? list.filter((h) => h.name.toLowerCase().includes(q) || h.area.toLowerCase().includes(q)).slice(0, 5) : [];
+  if (pick)
+    return (
+      <View testID="own-hotel-picked" style={{ marginTop: 10, padding: 12, borderRadius: C.radiusSm, borderWidth: 2, borderColor: C.accent, backgroundColor: C.tint }}>
+        <Row>
+          <View style={{ flex: 1 }}>
+            <Text style={[s.body, { fontWeight: '800' }]}>🏨 {pick.name}</Text>
+            {pick.area ? <Sub>{pick.area}</Sub> : null}
+            {pick.note ? <Sub style={{ color: C.spent }}>{pick.note}</Sub> : <Sub>이 숙소에서 출발하는 코스로 짜요.</Sub>}
+          </View>
+          <Button small kind="ghost" title="바꾸기" onPress={() => onPick(null)} testID="own-hotel-change" />
+        </Row>
+      </View>
+    );
+  return (
+    <View style={{ marginTop: 6 }}>
+      <Field label="숙소 이름으로 검색" value={text} onChangeText={onText} placeholder={draft ? `${draft.city} 호텔 이름 (예: 시티 호텔)` : '먼저 도시를 골라 주세요'} testID="auto-own-hotel" />
+      {loading && q ? <Sub>찾는 중…</Sub> : null}
+      {hits.map((h) => (
+        <Pressable key={h.id} onPress={() => (onPick({ name: h.name, lat: h.lat, lng: h.lng, area: h.area }), onText(h.name))} testID={`own-hotel-hit-${h.id}`} accessibilityRole="button" style={({ pressed }) => ({ paddingVertical: 10, paddingHorizontal: 12, borderRadius: C.radiusSm, borderWidth: 1, borderColor: C.line, backgroundColor: pressed ? C.soft : C.card, marginBottom: 6 })}>
+          <Text style={[s.body, { fontWeight: '700' }]}>{h.emoji ?? '🏨'} {h.name}</Text>
+          <Sub>{h.area}{h.stars ? ` · ${'★'.repeat(h.stars)}` : ''}{h.distanceKm != null ? ` · 중심까지 ${h.distanceKm}km` : ''}</Sub>
+        </Pressable>
+      ))}
+      {q && !loading && !hits.length ? <Sub>검색 결과에 없어요. 아래에 주소를 넣으면 그 주소를 기점으로 짜요.</Sub> : null}
+      <Row style={{ gap: 8, alignItems: 'flex-end', marginTop: 4 }}>
+        <View style={{ flex: 1 }}>
+          <Field label="검색에 없으면 주소로" value={addr} onChangeText={setAddr} placeholder="예: 부산 해운대구 해운대해변로 264" testID="auto-own-addr" />
+        </View>
+        <View style={{ marginBottom: 12 }}>
+          <Button
+            small
+            kind="secondary"
+            title={finding ? '찾는 중…' : '이 주소로'}
+            disabled={!addr.trim() || finding}
+            testID="auto-own-addr-go"
+            onPress={async () => {
+              setFinding(true);
+              const g = await geocodeAddress(addr.trim(), draft?.country);
+              setFinding(false);
+              const name = text.trim() || '내 숙소';
+              onPick(g ? { name, lat: g.lat, lng: g.lng, area: addr.trim() } : { name, area: addr.trim(), note: '주소 위치를 찾지 못해 시내 중심을 기점으로 짜요 (테스트판은 주소 검색이 막혀 있을 수 있어요).' });
+            }}
+          />
+        </View>
+      </Row>
+    </View>
+  );
+}
+
+function EditIcon({ icon, label, onPress, disabled, danger, testID }: { icon: 'chevron-up' | 'chevron-down' | 'create-outline' | 'trash-outline'; label: string; onPress: () => void; disabled?: boolean; danger?: boolean; testID?: string }) {
+  const color = danger ? C.spent : C.accentInk;
+  return (
+    <Pressable onPress={onPress} disabled={disabled} hitSlop={4} accessibilityRole="button" accessibilityLabel={label} testID={testID} style={({ pressed }) => ({ width: 34, height: 34, borderRadius: 10, borderWidth: 1.5, borderColor: danger ? C.spent : C.accent, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? C.tint : C.card, opacity: disabled ? 0.3 : 1 })}>
+      <Ionicons name={icon} size={17} color={color} />
+    </Pressable>
+  );
 }

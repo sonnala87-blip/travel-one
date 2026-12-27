@@ -7,6 +7,7 @@
  * 같은 클래스를 기기(오프라인 즉시 계산)와 서버(동행자 동기화의 원본)가 같이 쓴다.
  */
 
+import type { ItinerarySnapshot } from './tripEdit.js';
 import { bookingToLedger, type ParsedBookingEmail } from './bookingEmail.js';
 import { convertToBase, type FxRateProvider } from './money.js';
 import { classifyCategory, type CategoryRule } from './normalize.js';
@@ -1278,6 +1279,35 @@ export class TripLedger {
     this.emit('budget.changed');
   }
 
+  /** 일정 고치기 전 상태 (확정한 일정을 다시 수정할 때 되돌리기·견주기용). */
+  itinerarySnapshot(): ItinerarySnapshot {
+    const { name, startDate, days, utcOffsetMinutes, localCurrencies, stops } = this.trip;
+    const txLinks: Record<string, string> = {};
+    for (const t of this.txs.values()) if (t.linkedItineraryId) txLinks[t.transactionId] = t.linkedItineraryId;
+    const scheduledLinks: Record<string, string> = {};
+    for (const p of this.scheduledPayments) if (p.linkedItineraryId) scheduledLinks[p.id] = p.linkedItineraryId;
+    return structuredCopy({ trip: { name, startDate, days, utcOffsetMinutes, localCurrencies, stops }, items: this.itinerary, txLinks, scheduledLinks });
+  }
+
+  /** 담아 둔 일정·여행 날짜로 되돌린다. 결제 기록은 건드리지 않고, 끊어진 일정 연결만 다시 잇는다. */
+  restoreItinerary(snap: ItinerarySnapshot): void {
+    const s = structuredCopy(snap);
+    Object.assign(this.trip, s.trip);
+    this.itinerary = s.items;
+    const ids = new Set(s.items.map((i) => i.id));
+    for (const t of this.txs.values()) {
+      const want = s.txLinks[t.transactionId];
+      if (want && ids.has(want)) t.linkedItineraryId = want;
+      else if (t.linkedItineraryId && !ids.has(t.linkedItineraryId)) t.linkedItineraryId = null;
+    }
+    for (const p of this.scheduledPayments) {
+      const want = s.scheduledLinks[p.id];
+      if (want && ids.has(want)) p.linkedItineraryId = want;
+      else if (p.linkedItineraryId && !ids.has(p.linkedItineraryId)) p.linkedItineraryId = null;
+    }
+    this.emit('budget.changed');
+  }
+
   /**
    * 예약 확인 메일에서 읽은 예약을 넣는다. 확정 → 결제, 취소 → 취소, 후불 → 결제 예정 금액.
    * 같은 예약의 결제 예정 금액이 이미 있으면 새로 만들지 않고 금액·날짜만 고친다.
@@ -1458,6 +1488,8 @@ export class TripLedger {
     return localDate(this.trip, this.dateOf(t));
   }
 }
+
+const structuredCopy = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
 function checkItineraryTime(t: string | undefined): void {
   if (t == null || t === '') return;

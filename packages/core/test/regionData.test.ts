@@ -1,0 +1,89 @@
+import { describe, expect, it } from 'vitest';
+import { checkedCities, courseItinerary, isClosedOn, minutesOf, placeDataLevel, placesFor, regionFor, searchHotels, seasonInfo, skippedTransport, suggestCourses, ownHotel, cityInfoFor, haversineKm, type PlanRequest } from '../src/index';
+
+const jeju = (startDate: string, endDate: string): PlanRequest => ({ country: 'KR', city: '제주', startDate, endDate, travelers: 2, budget: 1_500_000 });
+
+describe('조사한 지역 데이터', () => {
+  it('모든 지역의 좌표가 중심 근처이고 id가 겹치지 않는다', () => {
+    for (const country of ['KR', 'JP'])
+      for (const city of checkedCities(country)) {
+        const r = regionFor(country, city)!;
+        expect(new Set(r.places.map((p) => p.id)).size).toBe(r.places.length);
+        for (const p of [...r.places, ...r.hotels]) expect(haversineKm(p, r.center), `${city} ${p.name}`).toBeLessThan(120);
+      }
+  });
+
+  it('조사한 도시와 예시 도시를 구분하고, 가상 장소 이름에는 예시라고 적는다', () => {
+    expect(placeDataLevel('KR', '제주')).toBe('checked');
+    expect(placeDataLevel('KR', '없는도시')).toBe('made-up');
+    expect(placesFor('KR', '제주').some((p) => p.name === '성산일출봉')).toBe(true);
+    expect(placesFor('KR', '없는도시').every((p) => p.name.endsWith('(예시)'))).toBe(true);
+  });
+
+  it('정기 휴무 요일과 매월 n째 요일을 안다', () => {
+    expect(isClosedOn({ closedNth: [[1, 1]] }, '2027-01-04')).toBe(true); // 첫째 월요일
+    expect(isClosedOn({ closedNth: [[1, 1]] }, '2027-01-11')).toBe(false);
+    expect(isClosedOn({ closedWeekdays: [1] }, '2027-01-11')).toBe(true);
+  });
+
+  it('코스에는 그날 쉬는 곳·마감이 지난 곳이 없다', async () => {
+    for (const [a, b] of [['2027-01-03', '2027-01-07'], ['2027-08-06', '2027-08-10']]) {
+      const req = jeju(a, b);
+      const f = skippedTransport(req);
+      const byId = new Map(placesFor('KR', '제주').map((p) => [p.id, p]));
+      for (const h of await searchHotels(req, f))
+        for (const c of await suggestCourses(req, f, h))
+          for (const d of c.days)
+            for (const s of d.stops) {
+              const p = byId.get(s.placeId ?? '');
+              if (!p) continue;
+              expect(isClosedOn(p, d.date), `${d.date} ${p.name}`).toBe(false);
+              if (p.lastEntry) expect(s.start <= p.lastEntry, `${p.name} ${s.start}`).toBe(true);
+              if (p.breakTime) {
+                const [x, y] = p.breakTime.split('~');
+                expect(s.end <= x || s.start >= y, `${p.name} ${s.start}~${s.end}`).toBe(true);
+              }
+            }
+    }
+  });
+
+  it('제철이 아닌 곳은 넣지 않고, 여행 날 열리는 축제는 넣는다', async () => {
+    const summer = jeju('2027-08-06', '2027-08-09');
+    const h = ownHotel(summer, cityInfoFor('KR', '제주'));
+    const names = (await suggestCourses(summer, skippedTransport(summer), h)).flatMap((c) => c.days.flatMap((d) => d.stops.map((s) => s.name)));
+    expect(names).not.toContain('카멜리아힐');
+
+    const ny = jeju('2026-12-31', '2027-01-02');
+    const seongsan = (await searchHotels(ny, skippedTransport(ny))).find((x) => x.area === '성산')!;
+    const c = (await suggestCourses(ny, skippedTransport(ny), seongsan))[0];
+    expect(c.days[0].stops.find((s) => s.name === '성산일출봉')?.note).toContain('성산일출축제');
+    expect(c.why?.join(' ')).toContain('성산일출축제');
+    expect(seasonInfo(ny)?.crowd).toBe('peak');
+    expect(seasonInfo(jeju('2027-02-10', '2027-02-12'))?.crowd).toBe('low');
+  });
+
+  it('숙소는 실제 이름이고, 가격이 언제 확인한 것인지 붙어 있다', async () => {
+    const req = jeju('2027-01-09', '2027-01-12');
+    const list = await searchHotels(req, skippedTransport(req));
+    expect(list.some((h) => h.name === '제주신라호텔')).toBe(true);
+    expect(list.every((h) => h.priceBasis)).toBe(true);
+  });
+});
+
+describe('항공권·교통편 없이 넘어가기', () => {
+  for (const city of ['제주', '부산'])
+    it(`${city}: 0원이고 일정에 교통편이 들어가지 않으며 낮 도착·저녁 출발로 짠다`, async () => {
+      const req = { ...jeju('2027-01-09', '2027-01-12'), city };
+      const f = skippedTransport(req);
+      expect(f.totalPrice).toBe(0);
+      const h = (await searchHotels(req, f))[0];
+      expect(h.nights).toBe(3);
+      const c = (await suggestCourses(req, f, h))[0];
+      const items = courseItinerary(req, f, h, c);
+      expect(items.some((i) => i.category === '교통')).toBe(false);
+      const first = c.days[0].stops[0];
+      expect(Number(first.start.slice(0, 2)) * 60 + Number(first.start.slice(3))).toBeGreaterThanOrEqual(minutesOf(f.outbound.arriveAt));
+      const last = c.days[3].stops.at(-1);
+      if (last) expect(last.end <= '18:00').toBe(true);
+    });
+});

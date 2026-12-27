@@ -184,6 +184,14 @@ export const region: RegionData = {
    "tip": "메타세쿼이아 단풍",
    "address": "장안로 461",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     10,
+     11
+    ],
+    "what": "단풍",
+    "off": "less"
+   },
    "source": "https://allseason.co.kr/daejeon/"
   },
   {
@@ -245,17 +253,16 @@ export const region: RegionData = {
    "id": "kr-대전-y01",
    "name": "오씨칼국수",
    "kind": "food",
-   "area": "유성",
-   "lat": 36.3767,
-   "lng": 127.39661,
+   "area": "대청호 근교",
+   "lat": 36.34206,
+   "lng": 127.4251,
    "durationMin": 60,
    "cost": 0,
    "costUnknown": true,
    "popularity": 5,
    "emoji": "🍽️",
-   "note": "물총칼국수 · 같은 이름의 지점이 더 있음",
-   "address": "19 엑스포로151번길",
-   "phone": "+10428619972",
+   "note": "물총칼국수",
+   "address": "동구 옛신탄진로 13",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=_3adS7deGM8"
   },
@@ -308,7 +315,7 @@ export const region: RegionData = {
    "popularity": 4,
    "emoji": "🍽️",
    "note": "중식",
-   "address": "23-2 Eunhaeng-dong",
+   "address": "중구 대종로 532-1",
    "phone": "+82422523866",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=QmzttUPSB9I"
@@ -318,16 +325,15 @@ export const region: RegionData = {
    "name": "광천식당",
    "kind": "food",
    "area": "대전 원도심",
-   "lat": 36.3362,
-   "lng": 127.39439,
+   "lat": 36.3288,
+   "lng": 127.4231,
    "durationMin": 60,
    "cost": 0,
    "costUnknown": true,
    "popularity": 4,
    "emoji": "🍽️",
-   "note": "두부두루치기 · 같은 이름의 지점이 더 있음",
-   "address": "용문동 256-9",
-   "phone": "+82425334415",
+   "note": "두부두루치기 · 위치는 대략",
+   "address": "중구 대종로505번길 29",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=QmzttUPSB9I"
   },
@@ -361,7 +367,7 @@ export const region: RegionData = {
    "popularity": 3,
    "emoji": "🍽️",
    "note": "중식",
-   "address": "78 Jungang-ro 203beon-gil",
+   "address": "동구 중앙로203번길 82",
    "phone": "+82422222407",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=Dfv25SJmQhg"
@@ -379,7 +385,7 @@ export const region: RegionData = {
    "popularity": 3,
    "emoji": "🍽️",
    "note": "태국 음식",
-   "approximateAddress": true,
+   "address": "동구 철갑3길 8",
    "phone": "+8250713457890",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=6wfNkeW64ZA"

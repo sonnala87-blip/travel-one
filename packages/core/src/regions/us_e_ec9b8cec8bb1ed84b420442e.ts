@@ -194,6 +194,14 @@ export const region: RegionData = {
    "phone": "+12024266841",
    "website": "http://www.nps.gov/thje/",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     3,
+     4
+    ],
+    "what": "벚꽃",
+    "off": "less"
+   },
    "source": "https://www.openstreetmap.org"
   },
   {

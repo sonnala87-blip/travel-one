@@ -82,6 +82,15 @@ export const region: RegionData = {
    "phone": "+81333411461",
    "website": "http://www.env.go.jp/garden/shinjukugyoen/index.html",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     3,
+     4,
+     11
+    ],
+    "what": "벚꽃·단풍",
+    "off": "less"
+   },
    "source": "https://japanactivity.com/tokyo-attractions"
   },
   {
@@ -261,6 +270,14 @@ export const region: RegionData = {
    "phone": "+81338285644",
    "website": "http://ja.wikipedia.org/wiki/上野恩賜公園",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     3,
+     4
+    ],
+    "what": "벚꽃",
+    "off": "less"
+   },
    "source": "https://japanactivity.com/tokyo-attractions"
   },
   {
@@ -590,6 +607,14 @@ export const region: RegionData = {
    "tip": "벚꽃 때 매우 붐빔",
    "approximateAddress": true,
    "indoor": false,
+   "seasonal": {
+    "months": [
+     3,
+     4
+    ],
+    "what": "벚꽃",
+    "off": "less"
+   },
    "source": "https://japanactivity.com/tokyo-attractions"
   },
   {

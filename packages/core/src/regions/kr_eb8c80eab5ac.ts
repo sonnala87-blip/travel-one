@@ -132,6 +132,13 @@ export const region: RegionData = {
    "address": "대구광역시 달서구 두류공원로161",
    "website": "http://www.daegu.go.kr/DuryuPark/Default.aspx?cid=30%3A6",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     7
+    ],
+    "what": "치맥축제",
+    "off": "less"
+   },
    "source": "https://allseason.co.kr/daegu/"
   },
   {
@@ -206,6 +213,14 @@ export const region: RegionData = {
    "tip": "가을 단풍",
    "address": "동화사1길 1",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     10,
+     11
+    ],
+    "what": "단풍",
+    "off": "less"
+   },
    "source": "https://allseason.co.kr/daegu/"
   },
   {
@@ -505,7 +520,7 @@ export const region: RegionData = {
    "popularity": 4,
    "emoji": "🍽️",
    "note": "뭉티기·오드레기",
-   "address": "14-1 Dalgubeol-daero 375-gil",
+   "address": "서구 달구벌대로375길 14-1",
    "phone": "+82535525040",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=zS85q_uGzVE"
@@ -551,15 +566,15 @@ export const region: RegionData = {
    "name": "서문빙수",
    "kind": "cafe",
    "area": "중구",
-   "lat": 35.86757,
-   "lng": 128.59014,
+   "lat": 35.86869,
+   "lng": 128.57947,
    "durationMin": 45,
    "cost": 0,
    "costUnknown": true,
    "popularity": 3,
    "emoji": "☕",
    "note": "빙수",
-   "address": "중구 남성로 30-1",
+   "address": "중구 큰장로26길 25",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=JT9MWirJW5o"
   },

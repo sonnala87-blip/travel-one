@@ -8,6 +8,7 @@
  * JSON은 지역마다 하나 (예: KR-제주.json). 앱에 필요한 필드만 옮기고, 글로 적힌 휴무·매표 마감·쉬는 시간을 숫자로 바꾼다.
  * 좌표를 확인하지 못한 장소는 unplaced로 따로 둔다 (코스에는 넣지 않고 목록에만 보여 준다).
  */
+import { looksSeasonal, missingSeasonal, seasonalOf } from './seasonal.mjs';
 import { readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -56,7 +57,9 @@ function rules(tip = '') {
   return r;
 }
 
-function place(p) {
+function place(p, country, city) {
+  const seasonal = seasonalOf(country, city, p);
+  if (!seasonal && looksSeasonal(p)) console.log(`  계절 확인 필요: ${city} ${p.name} (${[p.note, p.tip].filter(Boolean).join(' · ')})`);
   return clean({
     id: p.id, name: p.name, kind: p.kind, area: p.area ?? '', lat: p.lat, lng: p.lng,
     durationMin: p.durationMin, cost: p.cost ?? 0, costUnknown: p.cost == null || undefined,
@@ -64,7 +67,7 @@ function place(p) {
     address: p.address, approximateAddress: p.approximateAddress || (!p.address && p.lat != null) || undefined,
     phone: p.phone, website: https(p.website), indoor: p.indoor,
     closedWeekdays: p.closedWeekdays?.length ? p.closedWeekdays : undefined,
-    months: p.months?.length ? p.months : undefined, source: https(p.source), ...rules(p.tip), ...(p.lastEntry ? { lastEntry: p.lastEntry } : {}),
+    months: p.months?.length ? p.months : undefined, seasonal, source: https(p.source), ...rules(p.tip), ...(p.lastEntry ? { lastEntry: p.lastEntry } : {}),
   });
 }
 const clean = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== ''));
@@ -85,7 +88,7 @@ for (const f of files) {
     city: d.city,
     checkedAt: d.checkedAt,
     center: d.center,
-    places: d.places.filter(placed).map(place),
+    places: d.places.filter(placed).map((p) => place(p, d.country, d.city)),
     unplaced: d.places.filter((p) => !placed(p)).map((p) => clean({ name: p.name, kind: p.kind, emoji: p.emoji, area: p.area, hours: p.hours, cost: p.cost, note: p.note, tip: p.tip, source: https(p.source) })),
     hotels: (d.hotels ?? []).filter((h) => placed(h) && !NOT_HOTEL.test(h.name)).map((h) => clean({ name: h.name, area: h.area ?? '', lat: h.lat, lng: h.lng, stars: h.stars, priceFrom: h.priceFrom, priceBasis: h.priceBasis, listedOnly: h.listing === 'map' || undefined, phone: h.phone, website: https(h.website), source: https(h.source) })),
     gifts: (d.gifts ?? []).map((g) => clean({ name: g.name, area: g.area, where: g.where, price: g.price, hours: g.hours, note: g.note, address: g.address, source: https(g.source) })),
@@ -101,3 +104,6 @@ for (const f of files) {
   console.log(base, `명소·맛집 ${region.places.length}곳, 위치 확인 전 ${region.unplaced.length}곳, 호텔 ${region.hotels.length}곳`);
 }
 writeFileSync(join(out, 'index.ts'), `// import-places.mjs가 만든 파일.\nimport type { RegionData } from '../regionData.js';\n${names.map(([id], i) => `import { region as r${i} } from './${id}.js';`).join('\n')}\n\nexport const REGIONS: RegionData[] = [${names.map((_, i) => `r${i}`).join(', ')}];\n`);
+const cities = files.map((f) => JSON.parse(readFileSync(join(dir, f), 'utf8')).city);
+const missing = missingSeasonal(cities);
+if (missing.length) console.warn(`seasonal.mjs에 있지만 데이터에 없는 곳: ${missing.join(', ')}`);

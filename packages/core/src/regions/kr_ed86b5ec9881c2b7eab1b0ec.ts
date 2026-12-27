@@ -358,6 +358,16 @@ export const region: RegionData = {
    "tip": "동백철 12~3월. 배편 확인",
    "approximateAddress": true,
    "indoor": false,
+   "seasonal": {
+    "months": [
+     12,
+     1,
+     2,
+     3
+    ],
+    "what": "동백",
+    "off": "less"
+   },
    "source": "https://allseason.co.kr/geoje/"
   },
   {
@@ -377,6 +387,14 @@ export const region: RegionData = {
    "approximateAddress": true,
    "phone": "+82556393000",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     3,
+     4
+    ],
+    "what": "수선화",
+    "off": "gone"
+   },
    "source": "https://allseason.co.kr/geoje/"
   },
   {
@@ -694,7 +712,7 @@ export const region: RegionData = {
    "popularity": 4,
    "emoji": "☕",
    "note": "꿀빵 · 같은 이름의 지점이 더 있음",
-   "address": "봉평동 124-7",
+   "address": "통영시 도남로 110",
    "phone": "+82556463230",
    "website": "http://www.omisa.co.kr",
    "indoor": true,
@@ -749,7 +767,7 @@ export const region: RegionData = {
    "popularity": 3,
    "emoji": "☕",
    "note": "같은 이름의 지점이 더 있음",
-   "address": "6-33 Jungangsijang 4-gil",
+   "address": "통영시 중앙시장4길 6-33",
    "phone": "+82556423757",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=cAvJ2krzWZk"
@@ -784,7 +802,7 @@ export const region: RegionData = {
    "emoji": "🛒",
    "hoursGuess": "10:00~20:00",
    "tip": "새벽부터 여는 시장",
-   "approximateAddress": true,
+   "address": "통영시 서호시장길 45",
    "source": "https://www.youtube.com/watch?v=6pJYE24NygQ"
   }
  ],

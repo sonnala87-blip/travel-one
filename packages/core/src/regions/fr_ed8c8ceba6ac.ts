@@ -749,6 +749,19 @@ export const region: RegionData = {
    "hoursGuess": "10:00~17:00",
    "tip": "봄~가을에만 여는 정원. 개장 기간 확인",
    "approximateAddress": true,
+   "seasonal": {
+    "months": [
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "what": "",
+    "off": "closed"
+   },
    "source": "https://www.youtube.com/watch?v=my_7f-tY1tA"
   },
   {

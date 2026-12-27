@@ -264,6 +264,14 @@ export const region: RegionData = {
    "phone": "+4917638514976",
    "website": "http://www.muenchen.de/sehenswuerdigkeiten/orte/120448.html",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     9,
+     10
+    ],
+    "what": "옥토버페스트",
+    "off": "gone"
+   },
    "source": "https://www.openstreetmap.org"
   },
   {

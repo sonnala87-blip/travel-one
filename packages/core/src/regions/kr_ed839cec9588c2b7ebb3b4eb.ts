@@ -25,6 +25,14 @@ export const region: RegionData = {
    "tip": "7월 5일 무렵~8월 말 개장",
    "address": "소원면 만리포2길 138",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     7,
+     8
+    ],
+    "what": "해수욕",
+    "off": "less"
+   },
    "source": "https://allseason.co.kr/taean/"
   },
   {
@@ -42,6 +50,14 @@ export const region: RegionData = {
    "tip": "노을 명소",
    "approximateAddress": true,
    "indoor": false,
+   "seasonal": {
+    "months": [
+     7,
+     8
+    ],
+    "what": "해수욕",
+    "off": "less"
+   },
    "source": "https://allseason.co.kr/taean/"
   },
   {
@@ -61,6 +77,14 @@ export const region: RegionData = {
    "phone": "+82416729982",
    "website": "http://www.chollipo.org/cho",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     3,
+     4
+    ],
+    "what": "목련",
+    "off": "less"
+   },
    "source": "https://allseason.co.kr/taean/",
    "lastEntry": "17:00"
   },
@@ -102,6 +126,14 @@ export const region: RegionData = {
    "phone": "+82416702114",
    "website": "http://www.mongsanpo.or.kr",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     7,
+     8
+    ],
+    "what": "해수욕",
+    "off": "less"
+   },
    "source": "https://allseason.co.kr/taean/"
   },
   {
@@ -164,6 +196,14 @@ export const region: RegionData = {
    "tip": "7월 4일~8월 23일 개장, 머드축제",
    "address": "머드로 123",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     7,
+     8
+    ],
+    "what": "해수욕",
+    "off": "less"
+   },
    "source": "https://allseason.co.kr/boryeong/"
   },
   {
@@ -241,6 +281,14 @@ export const region: RegionData = {
    "phone": "+10419363561",
    "website": "http://www.muchangpo.or.kr",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     7,
+     8
+    ],
+    "what": "해수욕",
+    "off": "less"
+   },
    "source": "https://allseason.co.kr/boryeong/"
   },
   {
@@ -252,7 +300,7 @@ export const region: RegionData = {
    "lng": 126.53603,
    "durationMin": 60,
    "cost": 7000,
-   "popularity": 3,
+   "popularity": 4,
    "emoji": "📸",
    "hours": "09:00~17:00",
    "tip": "09:00~17:00 (입장 마감 16:00) · 3~10월은 18:00까지. 여는 요일은 확인 필요",
@@ -410,22 +458,230 @@ export const region: RegionData = {
    "source": "https://overturemaps.org"
   },
   {
-   "id": "kr-태안·보령-m07",
-   "name": "몽대횟집",
+   "id": "kr-태안·보령-y01",
+   "name": "오양손칼국수",
    "kind": "food",
-   "area": "남면",
-   "lat": 36.67219,
-   "lng": 126.27412,
+   "area": "오천",
+   "lat": 36.43905,
+   "lng": 126.52199,
    "durationMin": 60,
    "cost": 0,
    "costUnknown": true,
-   "popularity": 1,
+   "popularity": 4,
    "emoji": "🍽️",
-   "note": "지도에 등록된 식당. 추천 글로 확인한 곳은 아니고 영업시간·가격은 확인 전",
-   "address": "686-20 Mongsan-ri, Nam-myeon",
+   "note": "칼국수",
+   "address": "보령시 옥마역길 77",
+   "phone": "+10419324110",
+   "indoor": true,
+   "source": "https://www.youtube.com/watch?v=S419EvUocBU"
+  },
+  {
+   "id": "kr-태안·보령-y02",
+   "name": "신태루",
+   "kind": "food",
+   "area": "태안읍",
+   "lat": 36.75213,
+   "lng": 126.29964,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 4,
+   "emoji": "🍽️",
+   "note": "중식",
+   "address": "태안읍 시장5길 43",
+   "phone": "+82416742157",
+   "indoor": true,
+   "source": "https://www.youtube.com/watch?v=YBzbHpI37gI"
+  },
+  {
+   "id": "kr-태안·보령-y03",
+   "name": "김가네사골수제비",
+   "kind": "food",
+   "area": "대천",
+   "lat": 36.32046,
+   "lng": 126.5183,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 4,
+   "emoji": "🍽️",
+   "note": "수제비",
+   "address": "보령시 석서1길 57",
+   "phone": "+82419344706",
+   "indoor": true,
+   "source": "https://www.youtube.com/watch?v=ret6fqcYXxo"
+  },
+  {
+   "id": "kr-태안·보령-y04",
+   "name": "일월굴칼국수",
+   "kind": "food",
+   "area": "성주 근교",
+   "lat": 36.36714,
+   "lng": 126.62489,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 3,
+   "emoji": "🍽️",
+   "note": "굴칼국수",
+   "address": "보령시 대청로 340",
+   "phone": "+82419347748",
+   "indoor": true,
+   "source": "https://www.youtube.com/watch?v=ret6fqcYXxo"
+  },
+  {
+   "id": "kr-태안·보령-y05",
+   "name": "인생버거",
+   "kind": "food",
+   "area": "소원 근교",
+   "lat": 36.73814,
+   "lng": 126.13385,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 3,
+   "emoji": "🍽️",
+   "note": "버거",
+   "address": "소원면 파도길 63-6",
+   "indoor": true,
+   "source": "https://www.youtube.com/watch?v=YBzbHpI37gI"
+  },
+  {
+   "id": "kr-태안·보령-y06",
+   "name": "피자파티",
+   "kind": "food",
+   "area": "성주 근교",
+   "lat": 36.34975,
+   "lng": 126.59402,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 3,
+   "emoji": "🍽️",
+   "note": "피자",
+   "address": "44 Daeheung-ro",
+   "phone": "+82419327922",
+   "indoor": true,
+   "source": "https://www.youtube.com/watch?v=Aw-PPDp0XHs"
+  },
+  {
+   "id": "kr-태안·보령-y07",
+   "name": "덕수식당",
+   "kind": "food",
+   "area": "태안읍",
+   "lat": 36.75173,
+   "lng": 126.30317,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 3,
+   "emoji": "🍽️",
+   "address": "133-8 중앙로 Taean-eup",
+   "phone": "+82416756878",
+   "indoor": true,
+   "source": "https://www.youtube.com/watch?v=tMJd0H6ZlrY"
+  },
+  {
+   "id": "kr-태안·보령-y08",
+   "name": "우유창고",
+   "kind": "cafe",
+   "area": "오천 근교",
+   "lat": 36.48759,
+   "lng": 126.5267,
+   "durationMin": 45,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 3,
+   "emoji": "☕",
+   "note": "우유 아이스크림",
+   "address": "천북면 홍보로 574",
+   "phone": "+10416425710",
+   "indoor": true,
+   "source": "https://www.youtube.com/watch?v=Aw-PPDp0XHs"
+  },
+  {
+   "id": "kr-태안·보령-y09",
+   "name": "바이더오",
+   "kind": "cafe",
+   "area": "원산도",
+   "lat": 36.38139,
+   "lng": 126.3976,
+   "durationMin": 45,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 3,
+   "emoji": "☕",
+   "note": "바다 전망 카페",
+   "address": "1732 Wonsando-ri, Ocheon-myeon",
+   "phone": "+82419315551",
+   "indoor": true,
+   "source": "https://www.youtube.com/watch?v=5iQXDu4ENBw"
+  },
+  {
+   "id": "kr-태안·보령-y10",
+   "name": "파도리 해식동굴",
+   "kind": "nature",
+   "area": "소원 근교",
+   "lat": 36.74423,
+   "lng": 126.13325,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 3,
+   "emoji": "🌿",
+   "hoursGuess": "08:00~18:00",
+   "tip": "썰물 때만 들어갈 수 있음",
+   "address": "소원면 파도리 산 203",
+   "source": "https://www.youtube.com/watch?v=fplShRt_1aI"
+  },
+  {
+   "id": "kr-태안·보령-y11",
+   "name": "영목항 전망대",
+   "kind": "sight",
+   "area": "원산도 근교",
+   "lat": 36.39877,
+   "lng": 126.4269,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 4,
+   "emoji": "📸",
+   "hoursGuess": "10:00~17:00",
+   "address": "고남면 안면대로 4506",
+   "source": "https://www.youtube.com/watch?v=fplShRt_1aI"
+  },
+  {
+   "id": "kr-태안·보령-y12",
+   "name": "태안마애삼존불",
+   "kind": "sight",
+   "area": "태안읍",
+   "lat": 36.76707,
+   "lng": 126.29898,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 3,
+   "emoji": "📸",
+   "hoursGuess": "10:00~17:00",
+   "address": "태안읍 원이로 78-132",
+   "phone": "+82416721440",
+   "source": "https://www.youtube.com/watch?v=fplShRt_1aI"
+  },
+  {
+   "id": "kr-태안·보령-y13",
+   "name": "드르니항",
+   "kind": "nature",
+   "area": "남면 근교",
+   "lat": 36.58933,
+   "lng": 126.31483,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 3,
+   "emoji": "🌿",
+   "hoursGuess": "08:00~18:00",
    "approximateAddress": true,
-   "phone": "+82416722254",
-   "source": "https://overturemaps.org"
+   "source": "https://www.youtube.com/watch?v=RTufk8HFZjk"
   }
  ],
  "unplaced": [

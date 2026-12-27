@@ -274,6 +274,13 @@ export const region: RegionData = {
     10,
     11
    ],
+   "seasonal": {
+    "months": [
+     4
+    ],
+    "what": "벚꽃",
+    "off": "less"
+   },
    "source": "https://kr.trip.com/blog/a-trip-to-gyeongju/"
   },
   {
@@ -441,7 +448,7 @@ export const region: RegionData = {
    "popularity": 4,
    "emoji": "🍽️",
    "note": "회덮밥",
-   "address": "610-3 Ijo-ri, Naenam-myeon",
+   "address": "내남면 포석로 112",
    "phone": "+82547482119",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=TFVa6s4x5KU"
@@ -476,7 +483,7 @@ export const region: RegionData = {
    "popularity": 4,
    "emoji": "☕",
    "note": "길거리 간식",
-   "address": "276-4 황남동",
+   "address": "경주시 포석로 1085",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=X2Jt0H-883E"
   },
@@ -493,7 +500,7 @@ export const region: RegionData = {
    "popularity": 4,
    "emoji": "🍽️",
    "note": "쫄면 · 같은 이름의 지점이 더 있음",
-   "address": "노동동 80-8",
+   "address": "경주시 계림로93번길 3",
    "phone": "+82547435310",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=TFVa6s4x5KU"
@@ -566,7 +573,7 @@ export const region: RegionData = {
    "popularity": 3,
    "emoji": "🍽️",
    "note": "복어",
-   "address": "경북 경주시 북성로 67-1",
+   "address": "경주시 북성로 67-1",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=X2Jt0H-883E"
   },

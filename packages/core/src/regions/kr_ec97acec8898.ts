@@ -91,6 +91,14 @@ export const region: RegionData = {
     9,
     10
    ],
+   "seasonal": {
+    "months": [
+     2,
+     3
+    ],
+    "what": "동백",
+    "off": "less"
+   },
    "source": "https://allseason.co.kr/yeosu/"
   },
   {
@@ -177,6 +185,14 @@ export const region: RegionData = {
     3,
     4
    ],
+   "seasonal": {
+    "months": [
+     3,
+     4
+    ],
+    "what": "진달래",
+    "off": "less"
+   },
    "source": "https://allseason.co.kr/yeosu/"
   },
   {
@@ -304,6 +320,16 @@ export const region: RegionData = {
     8,
     9
    ],
+   "seasonal": {
+    "months": [
+     6,
+     7,
+     8,
+     9
+    ],
+    "what": "야외 물놀이",
+    "off": "less"
+   },
    "source": "https://kr.trip.com/blog/korea-yeosu-travelling-information/"
   },
   {
@@ -482,7 +508,7 @@ export const region: RegionData = {
    "popularity": 4,
    "emoji": "🍽️",
    "note": "갓참치김밥 · 같은 이름의 지점이 더 있음",
-   "approximateAddress": true,
+   "address": "여수시 통제영5길 10-4",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=kiCz89WKsSw"
   },
@@ -517,7 +543,7 @@ export const region: RegionData = {
    "popularity": 4,
    "emoji": "🍽️",
    "note": "게장",
-   "address": "봉산동 273-35",
+   "address": "여수시 봉산남4길 23-26",
    "phone": "+82616423735",
    "website": "http://명동게장.kr",
    "indoor": true,
@@ -536,7 +562,7 @@ export const region: RegionData = {
    "popularity": 4,
    "emoji": "🍽️",
    "note": "게장",
-   "address": "봉산동 210-2",
+   "address": "여수시 봉산2로 36",
    "phone": "+82616440003",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=oNBmDuLHcGA"
@@ -624,7 +650,7 @@ export const region: RegionData = {
    "popularity": 3,
    "emoji": "🍽️",
    "note": "아귀탕·서대회",
-   "address": "교동 472",
+   "address": "여수시 교동남1길 5-8",
    "phone": "+82616625260",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=kiCz89WKsSw"
@@ -677,7 +703,7 @@ export const region: RegionData = {
    "emoji": "📸",
    "hoursGuess": "10:00~17:00",
    "tip": "바닷가 레일바이크",
-   "address": "만흥동 141-2",
+   "address": "여수시 망양로 187",
    "phone": "+82616527882",
    "website": "http://www.여수레일바이크.com",
    "source": "https://www.youtube.com/watch?v=EEBnRqaDvDw"

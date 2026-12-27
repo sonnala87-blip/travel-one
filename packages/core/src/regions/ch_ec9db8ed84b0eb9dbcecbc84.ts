@@ -100,6 +100,19 @@ export const region: RegionData = {
    "address": "Trümmelbach 236",
    "phone": "+41338553232",
    "website": "https://www.truemmelbachfaelle.ch",
+   "seasonal": {
+    "months": [
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "what": "",
+    "off": "closed"
+   },
    "source": "https://www.openstreetmap.org"
   },
   {
@@ -171,6 +184,17 @@ export const region: RegionData = {
    "tip": "여름 하이킹",
    "approximateAddress": true,
    "indoor": false,
+   "seasonal": {
+    "months": [
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "what": "하이킹",
+    "off": "gone"
+   },
    "source": "https://www.openstreetmap.org"
   },
   {
@@ -245,6 +269,17 @@ export const region: RegionData = {
    "address": "Schynige Platte",
    "website": "https://www.jungfrau.ch/en-gb/schynige-platte/",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "what": "",
+    "off": "closed"
+   },
    "source": "https://www.openstreetmap.org"
   },
   {

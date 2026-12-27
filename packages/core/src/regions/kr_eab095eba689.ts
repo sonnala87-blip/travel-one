@@ -59,6 +59,14 @@ export const region: RegionData = {
    "address": "창해로 514",
    "phone": "+82336443344",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     7,
+     8
+    ],
+    "what": "해수욕",
+    "off": "less"
+   },
    "source": "https://allseason.co.kr/gangneung/"
   },
   {
@@ -578,7 +586,7 @@ export const region: RegionData = {
    "popularity": 5,
    "emoji": "☕",
    "note": "길거리 감자 간식",
-   "address": "중앙시장2길 10-4",
+   "address": "강릉시 중앙시장2길 10-4",
    "phone": "+827075371967",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=TLCFmIWzjDE"
@@ -596,7 +604,7 @@ export const region: RegionData = {
    "popularity": 5,
    "emoji": "☕",
    "note": "초당옥수수커피",
-   "address": "144 Nanseolheon-ro",
+   "address": "강릉시 난설헌로 144",
    "phone": "+82336421211",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=yGLWfjEROfs"
@@ -630,7 +638,7 @@ export const region: RegionData = {
    "popularity": 5,
    "emoji": "☕",
    "note": "순두부 젤라토 · 같은 이름의 지점이 더 있음",
-   "address": "95-5 Chodangsundubu-gil",
+   "address": "강릉시 초당순두부길 95-5",
    "phone": "+821075234487",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=yGLWfjEROfs"
@@ -648,7 +656,7 @@ export const region: RegionData = {
    "popularity": 5,
    "emoji": "🍽️",
    "note": "두부",
-   "address": "63-2 Chodangwon-gil",
+   "address": "강릉시 초당원길 63-2",
    "phone": "+82336539909",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=hwAU7hb2ulg"
@@ -702,7 +710,7 @@ export const region: RegionData = {
    "popularity": 4,
    "emoji": "🍽️",
    "note": "짬뽕순두부",
-   "address": "초당순두부길77번길 15",
+   "address": "강릉시 초당순두부길77번길 15",
    "phone": "+82336529885",
    "website": "https://0336512888.modoo.at",
    "indoor": true,
@@ -721,7 +729,7 @@ export const region: RegionData = {
    "popularity": 3,
    "emoji": "🍽️",
    "note": "순두부",
-   "approximateAddress": true,
+   "address": "강릉시 초당순두부길 96",
    "phone": "+82336510812",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=pjRfsSjTmGg"
@@ -739,7 +747,7 @@ export const region: RegionData = {
    "popularity": 3,
    "emoji": "🍽️",
    "note": "생선찜",
-   "address": "Gajak-ro, 8 1층",
+   "address": "강릉시 가작로 8",
    "phone": "+82336529959",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=q3x-Sucl7PA"
@@ -757,7 +765,7 @@ export const region: RegionData = {
    "popularity": 3,
    "emoji": "🍽️",
    "note": "같은 이름의 지점이 더 있음",
-   "address": "주문진읍 교항리 121-14",
+   "address": "주문진읍 주문로 168",
    "phone": "+82336624140",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=pjRfsSjTmGg"
@@ -766,17 +774,15 @@ export const region: RegionData = {
    "id": "kr-강릉-y12",
    "name": "광덕식당",
    "kind": "food",
-   "area": "초당",
-   "lat": 37.7724,
-   "lng": 128.92269,
+   "area": "강릉시내",
+   "lat": 37.75363,
+   "lng": 128.89897,
    "durationMin": 60,
    "cost": 0,
    "costUnknown": true,
    "popularity": 3,
    "emoji": "🍽️",
-   "note": "같은 이름의 지점이 더 있음",
-   "address": "Gyeonggang-ro, 2403 KR",
-   "phone": "+82336511961",
+   "address": "강릉시 중앙시장길 22-3",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=pjRfsSjTmGg"
   },
@@ -793,7 +799,7 @@ export const region: RegionData = {
    "popularity": 3,
    "emoji": "🍽️",
    "note": "장칼국수",
-   "address": "강변로534번길 61",
+   "address": "강릉시 강변로534번길 61",
    "phone": "+82336532840",
    "website": "http://cityfood.co.kr/h9/dongiljang",
    "indoor": true,

@@ -265,6 +265,14 @@ export const region: RegionData = {
    "tip": "봄 벚꽃",
    "approximateAddress": true,
    "indoor": false,
+   "seasonal": {
+    "months": [
+     4,
+     5
+    ],
+    "what": "벚꽃",
+    "off": "less"
+   },
    "source": "https://www.openstreetmap.org"
   },
   {

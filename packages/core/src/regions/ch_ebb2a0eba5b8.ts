@@ -248,6 +248,16 @@ export const region: RegionData = {
    "phone": "+41313211910",
    "website": "http://www.aaremarzili.info/",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     6,
+     7,
+     8,
+     9
+    ],
+    "what": "강 수영",
+    "off": "gone"
+   },
    "source": "https://www.openstreetmap.org"
   },
   {

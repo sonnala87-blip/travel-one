@@ -12,6 +12,7 @@ import { TransitSheet, type TransitRequest } from './TransitSheet';
 import { priceText, won } from '../format';
 import { useBackHandler } from '../backNav';
 import { Button, Card, H, Row, Sub, s } from './kit';
+import { OffSeasonNote } from './RegionInfo';
 import { C } from './theme';
 
 type Pt = { lat: number; lng: number; name: string; emoji?: string };
@@ -83,6 +84,7 @@ function Body({ t, onClose }: { t: PlaceDetailTarget; onClose: () => void }) {
           </Text>
           <Sub>{[st.note, st.rating ? `★ ${st.rating}` : '', priceText(st.cost, st.costUnknown)].filter(Boolean).join(' · ')}</Sub>
           {st.tip ? <Sub style={{ color: C.accent, marginTop: 4 }}>💡 {st.tip}</Sub> : null}
+          {st.offSeason ? <OffSeasonNote text={st.offSeason} /> : null}
         </Card>
 
         <Card>

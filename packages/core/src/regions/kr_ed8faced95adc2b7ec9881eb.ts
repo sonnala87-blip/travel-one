@@ -42,6 +42,14 @@ export const region: RegionData = {
    "hours": "종일",
    "address": "포항시 북구 두호동 685-1",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     7,
+     8
+    ],
+    "what": "해수욕",
+    "off": "less"
+   },
    "source": "https://allseason.co.kr/pohang/"
   },
   {
@@ -101,6 +109,14 @@ export const region: RegionData = {
    "address": "포항시 남구 구룡포읍 호미로426번길 6",
    "phone": "+82542766551",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     7,
+     8
+    ],
+    "what": "해수욕",
+    "off": "less"
+   },
    "source": "https://allseason.co.kr/pohang/"
   },
   {
@@ -118,6 +134,14 @@ export const region: RegionData = {
    "address": "포항시 북구 흥해읍 해안로",
    "phone": "+82542624621",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     7,
+     8
+    ],
+    "what": "해수욕",
+    "off": "less"
+   },
    "source": "https://allseason.co.kr/pohang/"
   },
   {
@@ -190,6 +214,18 @@ export const region: RegionData = {
    "approximateAddress": true,
    "phone": "+82547306682",
    "website": "http://ydcrab.invil.org",
+   "seasonal": {
+    "months": [
+     12,
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "what": "대게",
+    "off": "less"
+   },
    "source": "https://allseason.co.kr/yeongdeok/"
   },
   {
@@ -225,6 +261,14 @@ export const region: RegionData = {
    "address": "영덕군 병곡면 병곡리",
    "approximateAddress": true,
    "indoor": false,
+   "seasonal": {
+    "months": [
+     7,
+     8
+    ],
+    "what": "해수욕",
+    "off": "less"
+   },
    "source": "https://allseason.co.kr/yeongdeok/"
   },
   {
@@ -242,6 +286,14 @@ export const region: RegionData = {
    "address": "영덕군 영해면 영덕대게로 2840",
    "approximateAddress": true,
    "indoor": false,
+   "seasonal": {
+    "months": [
+     7,
+     8
+    ],
+    "what": "해수욕",
+    "off": "less"
+   },
    "source": "https://allseason.co.kr/yeongdeok/"
   },
   {
@@ -321,6 +373,14 @@ export const region: RegionData = {
    "phone": "+82547325214",
    "website": "http://tour.yd.go.kr/kor/sight/sightView.aspx?idx=247&MC=202005",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     7,
+     8
+    ],
+    "what": "해수욕",
+    "off": "less"
+   },
    "source": "https://allseason.co.kr/yeongdeok/"
   },
   {
@@ -466,7 +526,7 @@ export const region: RegionData = {
    "popularity": 3,
    "emoji": "📸",
    "hoursGuess": "10:00~17:00",
-   "address": "남구 호미곶면 해맞이로150번길 20",
+   "address": "호미곶면 해맞이로150번길 20",
    "phone": "+82542844857",
    "website": "http://www.lighthouse-museum.or.kr",
    "source": "https://www.youtube.com/watch?v=qRJMmzwK-2E"
@@ -485,6 +545,14 @@ export const region: RegionData = {
    "emoji": "🌿",
    "hoursGuess": "08:00~18:00",
    "approximateAddress": true,
+   "seasonal": {
+    "months": [
+     7,
+     8
+    ],
+    "what": "해수욕",
+    "off": "less"
+   },
    "source": "https://www.youtube.com/watch?v=CXJ2f_LQf6k"
   },
   {
@@ -510,16 +578,15 @@ export const region: RegionData = {
    "name": "장기식당",
    "kind": "food",
    "area": "죽도",
-   "lat": 36.01994,
-   "lng": 129.36111,
+   "lat": 36.03585,
+   "lng": 129.3656,
    "durationMin": 60,
    "cost": 0,
    "costUnknown": true,
    "popularity": 5,
    "emoji": "🍽️",
-   "note": "소머리곰탕",
-   "address": "남구 상도동 1-12번지 1층 포항시 경상북도 KR",
-   "phone": "+82542830977",
+   "note": "소머리곰탕 · 위치는 대략",
+   "address": "북구 죽도시장3길 9-10",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=yAmKDxNTomA"
   },
@@ -536,7 +603,7 @@ export const region: RegionData = {
    "popularity": 4,
    "emoji": "🍽️",
    "note": "찐빵·국수",
-   "address": "62-4 Guryongpo-gil, Guryongpo-eup",
+   "address": "구룡포읍 구룡포길 60-1",
    "phone": "+82542763215",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=be31f1gaD1A"
@@ -553,7 +620,7 @@ export const region: RegionData = {
    "costUnknown": true,
    "popularity": 3,
    "emoji": "🍽️",
-   "address": "북구 죽도시장3길 9-16",
+   "address": "북구 죽도시장2길 9-16",
    "phone": "+82542479124",
    "website": "http://죽도시장맛집.한국",
    "indoor": true,
@@ -608,7 +675,7 @@ export const region: RegionData = {
    "costUnknown": true,
    "popularity": 3,
    "emoji": "🍽️",
-   "address": "6-7 Jukdosijang 11-gil",
+   "address": "북구 죽도시장11길 6-5",
    "phone": "+82542415955",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=JW-Me37Bn4g"
@@ -625,7 +692,7 @@ export const region: RegionData = {
    "costUnknown": true,
    "popularity": 3,
    "emoji": "☕",
-   "address": "759-4 Gangsa-ri, Homigot-myeon",
+   "address": "호미곶면 호미로1132번길 5",
    "phone": "+8250713050628",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=kkexqsIZ6UA"

@@ -19,7 +19,7 @@ export const region: RegionData = {
    "lng": 127.98293,
    "durationMin": 60,
    "cost": 1000,
-   "popularity": 3,
+   "popularity": 4,
    "emoji": "📸",
    "hours": "03:30~20:00",
    "tip": "바다 전망",
@@ -152,6 +152,14 @@ export const region: RegionData = {
    "approximateAddress": true,
    "phone": "+82558802383",
    "website": "http://tour.hadong.go.kr/program/tour/tourinfo/outTourInfo.asp?cate=T0200idx=16",
+   "seasonal": {
+    "months": [
+     3,
+     4
+    ],
+    "what": "벚꽃",
+    "off": "less"
+   },
    "source": "https://allseason.co.kr/hadong/"
   },
   {
@@ -253,7 +261,7 @@ export const region: RegionData = {
    "lng": 127.89532,
    "durationMin": 80,
    "cost": 20000,
-   "popularity": 3,
+   "popularity": 4,
    "emoji": "📸",
    "hours": "09:00~18:00",
    "address": "하동군 금남면 경충로 461-7",
@@ -393,6 +401,14 @@ export const region: RegionData = {
    "hours": "09:00~18:00",
    "address": "사천시 모례2길 11-19",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     7,
+     8
+    ],
+    "what": "해수욕",
+    "off": "less"
+   },
    "source": "https://allseason.co.kr/sacheon/"
   },
   {
@@ -614,6 +630,93 @@ export const region: RegionData = {
    "approximateAddress": true,
    "phone": "+82558526200",
    "source": "https://overturemaps.org"
+  },
+  {
+   "id": "kr-남해·하동·사천-y01",
+   "name": "돌창고",
+   "kind": "sight",
+   "area": "삼동 근교",
+   "lat": 34.80956,
+   "lng": 127.9818,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 4,
+   "emoji": "📸",
+   "hoursGuess": "10:00~17:00",
+   "tip": "돌창고를 고친 문화공간",
+   "address": "538, Bonghwa-ro, Samdong-myeon",
+   "phone": "+82558671965",
+   "website": "http://www.dolchanggo.com/",
+   "source": "https://www.youtube.com/watch?v=ISM4B4YbgZ8"
+  },
+  {
+   "id": "kr-남해·하동·사천-y02",
+   "name": "남해대교",
+   "kind": "sight",
+   "area": "설천",
+   "lat": 34.9414,
+   "lng": 127.8716,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 4,
+   "emoji": "📸",
+   "hoursGuess": "10:00~17:00",
+   "address": "설천면 노량로 177",
+   "source": "https://www.youtube.com/watch?v=RLQnlcJZjeM"
+  },
+  {
+   "id": "kr-남해·하동·사천-y03",
+   "name": "하주옥",
+   "kind": "food",
+   "area": "사남",
+   "lat": 35.06752,
+   "lng": 128.07603,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 3,
+   "emoji": "🍽️",
+   "address": "사남면 하동길 8-11",
+   "phone": "+82558539006",
+   "indoor": true,
+   "source": "https://www.youtube.com/watch?v=QNO2VqdxojQ"
+  },
+  {
+   "id": "kr-남해·하동·사천-y04",
+   "name": "매암제다원",
+   "kind": "cafe",
+   "area": "악양",
+   "lat": 35.16117,
+   "lng": 127.70939,
+   "durationMin": 45,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 3,
+   "emoji": "☕",
+   "note": "차밭",
+   "address": "악양면 정서리 293",
+   "phone": "+82113885505",
+   "website": "http://www.tea-maeam.com/",
+   "indoor": true,
+   "source": "https://www.youtube.com/watch?v=Q6uAbGVC6tI"
+  },
+  {
+   "id": "kr-남해·하동·사천-y05",
+   "name": "노산공원",
+   "kind": "nature",
+   "area": "삼천포",
+   "lat": 34.92945,
+   "lng": 128.06603,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 3,
+   "emoji": "🌿",
+   "hoursGuess": "08:00~18:00",
+   "address": "등대길 103",
+   "source": "https://www.youtube.com/watch?v=QNO2VqdxojQ"
   }
  ],
  "unplaced": [

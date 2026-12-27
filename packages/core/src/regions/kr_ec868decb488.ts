@@ -32,6 +32,14 @@ export const region: RegionData = {
     10,
     11
    ],
+   "seasonal": {
+    "months": [
+     10,
+     11
+    ],
+    "what": "단풍",
+    "off": "less"
+   },
    "source": "https://namu.wiki/w/%ED%95%9C%EA%B5%AD%EA%B4%80%EA%B4%91100%EC%84%A0"
   },
   {
@@ -85,6 +93,14 @@ export const region: RegionData = {
    "tip": "7월 초~8월 말 개장",
    "address": "해오름로 186",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     7,
+     8
+    ],
+    "what": "해수욕",
+    "off": "less"
+   },
    "source": "https://allseason.co.kr/sokcho/"
   },
   {
@@ -406,7 +422,7 @@ export const region: RegionData = {
    "popularity": 4,
    "emoji": "🍽️",
    "note": "회국수",
-   "address": "교동 962-14",
+   "address": "속초시 먹거리4길 21",
    "phone": "+82336311418",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=Z_YOqOec4yY"
@@ -424,7 +440,7 @@ export const region: RegionData = {
    "popularity": 4,
    "emoji": "🍽️",
    "note": "생선조림",
-   "address": "22-1 Jungang-ro 108beon-gil",
+   "address": "속초시 중앙로 108",
    "phone": "+82336326738",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=wB0qq0mVAhY"
@@ -442,7 +458,7 @@ export const region: RegionData = {
    "popularity": 3,
    "emoji": "🍽️",
    "note": "수제비",
-   "address": "교동로 67",
+   "address": "속초시 교동로 67",
    "phone": "+82336332708",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=AwNCgOycSzk"
@@ -460,7 +476,7 @@ export const region: RegionData = {
    "popularity": 3,
    "emoji": "🍽️",
    "note": "물회 · 같은 이름의 지점이 더 있음",
-   "address": "영랑동 148-58",
+   "address": "속초시 영랑해안길 223",
    "phone": "+82336312021",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=wFHuxj2xfeE"
@@ -478,7 +494,7 @@ export const region: RegionData = {
    "popularity": 3,
    "emoji": "🍽️",
    "note": "순대국 · 같은 이름의 지점이 더 있음",
-   "address": "영랑동 227-2",
+   "address": "속초시 청초호반로 201",
    "phone": "+82336380949",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=wB0qq0mVAhY"
@@ -495,7 +511,7 @@ export const region: RegionData = {
    "costUnknown": true,
    "popularity": 3,
    "emoji": "🍽️",
-   "address": "수복로 250",
+   "address": "속초시 수복로 250",
    "phone": "+82338007070",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=SpSGQO9mzJ4"

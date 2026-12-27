@@ -55,12 +55,23 @@ export interface Place {
   closedDates?: Array<[string, string]>;
   /** 가기 좋은 달 (1~12). 없으면 아무 때나. */
   months?: number[];
+  /** 철을 타는 볼거리: 볼 수 있는 달과 그 밖의 달에 어떤지. */
+  seasonal?: Seasonal;
   /** 매표·입장·주문 마감 'HH:MM'. */
   lastEntry?: string;
   /** 쉬는 시간 'HH:MM~HH:MM' (식당). */
   breakTime?: string;
   /** 확인한 출처 주소. */
   source?: string;
+}
+
+export interface Seasonal {
+  /** 볼 수 있는 달 (1~12). */
+  months: number[];
+  /** 무엇이 제철인지 (예: '벚꽃'). 문을 닫는 곳은 비어 있을 수 있다. */
+  what: string;
+  /** 그 밖의 달: closed 문 닫음, gone 볼거리가 없음, less 갈 수는 있지만 그 볼거리는 없음. */
+  off: 'closed' | 'gone' | 'less';
 }
 
 export interface MenuItem {

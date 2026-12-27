@@ -46,6 +46,14 @@ export const region: RegionData = {
    "phone": "+81927812153",
    "website": "http://www.midorimachi.jp/",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     3,
+     4
+    ],
+    "what": "벚꽃",
+    "off": "less"
+   },
    "source": "https://japanactivity.com/fukuoka-attractions"
   },
   {
@@ -88,6 +96,14 @@ export const region: RegionData = {
    "phone": "+81929228225",
    "website": "http://www.dazaifutenmangu.or.jp/",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     2,
+     3
+    ],
+    "what": "매화",
+    "off": "less"
+   },
    "source": "https://japanactivity.com/fukuoka-attractions"
   },
   {

@@ -39,7 +39,7 @@ export const region: RegionData = {
    "durationMin": 60,
    "cost": 0,
    "costUnknown": true,
-   "popularity": 3,
+   "popularity": 4,
    "emoji": "🌿",
    "hours": "종일",
    "tip": "해돋이 명소",
@@ -140,6 +140,14 @@ export const region: RegionData = {
    "address": "동구 해수욕장10길 18",
    "phone": "+82522093000",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     7,
+     8
+    ],
+    "what": "해수욕",
+    "off": "less"
+   },
    "source": "https://allseason.co.kr/ulsan/"
   },
   {
@@ -197,6 +205,15 @@ export const region: RegionData = {
    "tip": "십리대숲이 유명, 5월과 가을 꽃",
    "address": "중구 샛강남길 5",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     5,
+     9,
+     10
+    ],
+    "what": "꽃",
+    "off": "less"
+   },
    "source": "https://www.yugacrew.com/crewletter/ulsan-places-to-visit"
   },
   {
@@ -226,7 +243,7 @@ export const region: RegionData = {
    "lng": 129.38268,
    "durationMin": 60,
    "cost": 3000,
-   "popularity": 3,
+   "popularity": 4,
    "emoji": "📸",
    "hours": "09:00~18:00",
    "tip": "주말 20:00까지",
@@ -559,6 +576,109 @@ export const region: RegionData = {
    "approximateAddress": true,
    "phone": "+82522543737",
    "source": "https://overturemaps.org"
+  },
+  {
+   "id": "kr-울산-y01",
+   "name": "오보드나타",
+   "kind": "cafe",
+   "area": "남구",
+   "lat": 35.54479,
+   "lng": 129.32891,
+   "durationMin": 45,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 4,
+   "emoji": "☕",
+   "note": "에그타르트",
+   "address": "남구 왕생로 130",
+   "indoor": true,
+   "source": "https://www.youtube.com/watch?v=neO-QBCYhN8"
+  },
+  {
+   "id": "kr-울산-y02",
+   "name": "하동식당",
+   "kind": "food",
+   "area": "동구 근교",
+   "lat": 35.54157,
+   "lng": 129.4267,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 4,
+   "emoji": "🍽️",
+   "address": "동구 동해안로 30-7",
+   "phone": "+82522517929",
+   "website": "http://www.pusanfood.com/ulsan/hadong",
+   "indoor": true,
+   "source": "https://www.youtube.com/watch?v=wRfFhtMke1k"
+  },
+  {
+   "id": "kr-울산-y03",
+   "name": "정입면",
+   "kind": "food",
+   "area": "남구",
+   "lat": 35.54747,
+   "lng": 129.32043,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 4,
+   "emoji": "🍽️",
+   "note": "면 요리",
+   "address": "남구 팔등로 131",
+   "phone": "+8250713049520",
+   "indoor": true,
+   "source": "https://www.youtube.com/watch?v=wRfFhtMke1k"
+  },
+  {
+   "id": "kr-울산-y04",
+   "name": "뚱이한우국밥",
+   "kind": "food",
+   "area": "태화 근교",
+   "lat": 35.56974,
+   "lng": 129.3469,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 3,
+   "emoji": "🍽️",
+   "note": "한우국밥 · 같은 이름의 지점이 더 있음",
+   "address": "595 Beonyeong-ro",
+   "phone": "+8250713271096",
+   "indoor": true,
+   "source": "https://www.youtube.com/watch?v=s7NJdf9b5mM"
+  },
+  {
+   "id": "kr-울산-y05",
+   "name": "카페코이",
+   "kind": "cafe",
+   "area": "태화",
+   "lat": 35.55007,
+   "lng": 129.29656,
+   "durationMin": 45,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 3,
+   "emoji": "☕",
+   "address": "중구 신기9길 60",
+   "indoor": true,
+   "source": "https://www.youtube.com/watch?v=wRfFhtMke1k"
+  },
+  {
+   "id": "kr-울산-y06",
+   "name": "그릿비",
+   "kind": "cafe",
+   "area": "서생",
+   "lat": 35.34521,
+   "lng": 129.32143,
+   "durationMin": 45,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 3,
+   "emoji": "☕",
+   "address": "서생면 신암해안1길 4",
+   "indoor": true,
+   "source": "https://www.youtube.com/watch?v=Y41xeptQCjQ"
   }
  ],
  "unplaced": [

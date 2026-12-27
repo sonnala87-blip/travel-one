@@ -222,6 +222,15 @@ export const region: RegionData = {
    "tip": "봄 벚꽃, 가을 단풍",
    "approximateAddress": true,
    "indoor": false,
+   "seasonal": {
+    "months": [
+     3,
+     4,
+     11
+    ],
+    "what": "벚꽃·단풍",
+    "off": "less"
+   },
    "source": "https://kr.trip.com/blog/kyoto-attractions-guide/"
   },
   {
@@ -242,6 +251,16 @@ export const region: RegionData = {
    "phone": "+81757412003",
    "website": "http://www.kuramadera.or.jp",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     11,
+     12,
+     1,
+     2
+    ],
+    "what": "단풍·눈",
+    "off": "less"
+   },
    "source": "https://kr.trip.com/blog/kyoto-attractions-guide/"
   },
   {
@@ -315,6 +334,14 @@ export const region: RegionData = {
    "address": "北野長楽寺738",
    "phone": "+81763620601",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     2,
+     3
+    ],
+    "what": "매화",
+    "off": "less"
+   },
    "source": "https://kr.trip.com/blog/kyoto-attractions-guide/"
   },
   {

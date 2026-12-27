@@ -127,11 +127,54 @@ export function indoorNeed(c: MonthClimate | undefined): number {
   return Math.min(1, rain * 0.6 + Math.max(cold, hot) * 0.7);
 }
 
+/** 이어진 달을 묶어 쓴다: [3, 4, 11] → '3~4월·11월', [11, 12, 1, 2] → '11~2월'. */
+export function monthRange(months: number[]): string {
+  if (months.length >= 12) return '1년 내내';
+  const has = new Set(months);
+  const next = (m: number) => (m % 12) + 1;
+  const starts = [...has].filter((m) => !has.has(((m + 10) % 12) + 1)).sort((a, b) => a - b);
+  return starts
+    .map((a) => {
+      let b = a;
+      while (has.has(next(b))) b = next(b);
+      return a === b ? `${a}월` : `${a}~${b}월`;
+    })
+    .join('·');
+}
+
+export interface OffSeason {
+  /** true면 가도 볼 수 없는 곳: 추천하지 않는다. false면 갈 수는 있지만 제철이 아니다. */
+  skip: boolean;
+  text: string;
+}
+
+/** 그날이 이 장소의 철과 안 맞으면 이유. 맞거나 철을 안 타면 undefined. */
+export function offSeason(p: Pick<Place, 'seasonal'>, iso: string): OffSeason | undefined {
+  const x = p.seasonal;
+  const m = monthOf(iso);
+  if (!x || x.months.includes(m)) return undefined;
+  const when = monthRange(x.months);
+  if (x.off === 'closed') return { skip: true, text: `${m}월에는 쉬어요. ${when}에 열어요` };
+  return { skip: x.off === 'gone', text: `${x.what} 시기는 ${when}이에요` };
+}
+
+/** 철이 안 맞는 곳 대신 갈 만한 곳: 같은 도시에서 그날 갈 수 있고, 종류가 같거나 그때가 제철이고, 이름난 곳부터. */
+export function seasonAlternatives(p: Place, iso: string, places: Place[], limit = 2): Place[] {
+  const m = monthOf(iso);
+  const km = (q: Place) => Math.hypot((q.lat - p.lat) * 111, (q.lng - p.lng) * 111 * Math.cos((p.lat * Math.PI) / 180));
+  const score = (q: Place) => q.popularity + (q.kind === p.kind ? 1.5 : 0) + (q.seasonal?.months.includes(m) || q.months?.includes(m) ? 3 : 0) - Math.min(km(q), 60) * 0.06;
+  return places
+    .filter((q) => q.id !== p.id && !['food', 'cafe', 'shop'].includes(q.kind) && !offSeason(q, iso) && !(q.months?.length && !q.months.includes(m)) && !isClosedOn(q, iso))
+    .sort((a, b) => score(b) - score(a))
+    .slice(0, limit);
+}
+
 /** 계절·날씨·그날 축제로 장소 점수에 더할 값. */
 export function seasonScore(p: Place, iso: string, r: RegionData | undefined): number {
   let s = 0;
   const m = monthOf(iso);
   if (p.months?.length) s += p.months.includes(m) ? 3 : -8;
+  else if (p.seasonal && p.seasonal.off !== 'closed') s += p.seasonal.months.includes(m) ? 3 : -2;
   const need = indoorNeed(r?.climate?.[m - 1]);
   if (p.indoor === true) s += need * 3;
   else if (p.indoor === false) s -= need * 1.5;

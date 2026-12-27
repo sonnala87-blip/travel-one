@@ -44,6 +44,17 @@ export const region: RegionData = {
    "tip": "6월~10월 초만, 셔틀만",
    "approximateAddress": true,
    "indoor": false,
+   "seasonal": {
+    "months": [
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "what": "",
+    "off": "closed"
+   },
    "source": "https://www.openstreetmap.org"
   },
   {

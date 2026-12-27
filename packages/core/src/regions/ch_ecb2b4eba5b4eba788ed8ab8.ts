@@ -120,6 +120,17 @@ export const region: RegionData = {
    "tip": "여름 하이킹",
    "approximateAddress": true,
    "indoor": false,
+   "seasonal": {
+    "months": [
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "what": "하이킹",
+    "off": "gone"
+   },
    "source": "https://www.openstreetmap.org"
   },
   {
@@ -139,6 +150,17 @@ export const region: RegionData = {
    "address": "Zermatt",
    "phone": "+41279668100",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "what": "하이킹",
+    "off": "gone"
+   },
    "source": "https://www.openstreetmap.org"
   },
   {
@@ -159,6 +181,17 @@ export const region: RegionData = {
    "phone": "+41279672096",
    "website": "https://blatten-zermatt.ch/de/schlucht",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "what": "",
+    "off": "closed"
+   },
    "source": "https://www.openstreetmap.org"
   },
   {

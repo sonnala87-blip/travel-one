@@ -240,6 +240,13 @@ export const region: RegionData = {
    "phone": "+82221473775",
    "website": "http://www.songpa.go.kr/user.kdf?a=songpa.menu.MenuApp&c=1001&cate_id=AC0101002000_2_",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     4
+    ],
+    "what": "벚꽃",
+    "off": "less"
+   },
    "source": "https://allseason.co.kr/seoul/"
   },
   {
@@ -262,6 +269,15 @@ export const region: RegionData = {
     10,
     11
    ],
+   "seasonal": {
+    "months": [
+     9,
+     10,
+     11
+    ],
+    "what": "억새",
+    "off": "less"
+   },
    "source": "https://allseason.co.kr/seoul/"
   },
   {
@@ -441,6 +457,13 @@ export const region: RegionData = {
     9,
     10
    ],
+   "seasonal": {
+    "months": [
+     4
+    ],
+    "what": "벚꽃",
+    "off": "less"
+   },
    "source": "https://www.yugacrew.com/crewletter/seoul-places-to-visit"
   },
   {
@@ -469,6 +492,19 @@ export const region: RegionData = {
     9,
     10
    ],
+   "seasonal": {
+    "months": [
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "what": "",
+    "off": "closed"
+   },
    "source": "https://www.yugacrew.com/crewletter/seoul-night-view"
   },
   {
@@ -773,7 +809,7 @@ export const region: RegionData = {
    "popularity": 3,
    "emoji": "🍽️",
    "note": "국수",
-   "address": "281-8 Jongno 5(o)-ga",
+   "address": "종로구 종로5가 281-5",
    "phone": "+82222729414",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=qFnWlbC7kHA"
@@ -809,7 +845,7 @@ export const region: RegionData = {
    "popularity": 3,
    "emoji": "📸",
    "hoursGuess": "10:00~17:00",
-   "address": "효자동 150",
+   "address": "종로구 효자로13길 45",
    "phone": "+8227230300",
    "website": "http://cwdsarangchae.kr",
    "source": "https://www.youtube.com/watch?v=aJu_1AzRWeo"

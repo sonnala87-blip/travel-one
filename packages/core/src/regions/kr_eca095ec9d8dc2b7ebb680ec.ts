@@ -26,6 +26,14 @@ export const region: RegionData = {
    "tip": "단풍철(11월 초) 매우 붐빔",
    "address": "정읍시 내장산로 1253",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     10,
+     11
+    ],
+    "what": "단풍",
+    "off": "less"
+   },
    "source": "https://allseason.co.kr/jeongeup/"
   },
   {
@@ -122,6 +130,13 @@ export const region: RegionData = {
    "address": "정읍시 산내면 청정로 926-65",
    "approximateAddress": true,
    "indoor": false,
+   "seasonal": {
+    "months": [
+     10
+    ],
+    "what": "구절초",
+    "off": "gone"
+   },
    "source": "https://allseason.co.kr/jeongeup/"
   },
   {
@@ -168,12 +183,20 @@ export const region: RegionData = {
    "lng": 126.70482,
    "durationMin": 60,
    "cost": 3000,
-   "popularity": 3,
+   "popularity": 4,
    "emoji": "📸",
    "hours": "05:00~22:00",
    "tip": "봄 철쭉",
    "address": "고창군 고창읍 모양성로 1",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     4,
+     5
+    ],
+    "what": "철쭉",
+    "off": "less"
+   },
    "source": "https://allseason.co.kr/gochang/"
   },
   {
@@ -214,6 +237,17 @@ export const region: RegionData = {
    "address": "고창군 아산면 선운사로 250",
    "phone": "+82635611422",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     3,
+     4,
+     9,
+     10,
+     11
+    ],
+    "what": "동백·꽃무릇·단풍",
+    "off": "less"
+   },
    "source": "https://allseason.co.kr/gochang/"
   },
   {
@@ -245,7 +279,7 @@ export const region: RegionData = {
    "durationMin": 60,
    "cost": 0,
    "costUnknown": true,
-   "popularity": 3,
+   "popularity": 4,
    "emoji": "🌿",
    "hours": "09:00~18:00",
    "tip": "09:00~18:00 (입장 마감 17:20) · 4~5월 청보리, 9월 메밀꽃",
@@ -253,6 +287,15 @@ export const region: RegionData = {
    "phone": "+82635639897",
    "website": "http://www.borinara.co.kr/",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     4,
+     5,
+     9
+    ],
+    "what": "청보리·메밀꽃",
+    "off": "gone"
+   },
    "source": "https://allseason.co.kr/gochang/",
    "lastEntry": "17:20"
   },
@@ -291,6 +334,14 @@ export const region: RegionData = {
    "address": "고창군 상하면 진암구시포로 545",
    "phone": "+82635602633",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     7,
+     8
+    ],
+    "what": "해수욕",
+    "off": "less"
+   },
    "source": "https://allseason.co.kr/gochang/"
   },
   {
@@ -344,7 +395,7 @@ export const region: RegionData = {
    "lng": 126.58724,
    "durationMin": 60,
    "cost": 0,
-   "popularity": 3,
+   "popularity": 4,
    "emoji": "📸",
    "hoursGuess": "10:00~17:00",
    "tip": "일출~일몰 · 전나무숲길",
@@ -371,6 +422,14 @@ export const region: RegionData = {
    "phone": "+82635804740",
    "website": "http://www.buan.go.kr/tour/board/view.buan?boardId=BBS_0000160&menuCd=DOM_000000202005000000&startPage=1&dataSid=112384",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     7,
+     8
+    ],
+    "what": "해수욕",
+    "off": "less"
+   },
    "source": "https://allseason.co.kr/buan/"
   },
   {
@@ -462,6 +521,14 @@ export const region: RegionData = {
    "hours": "종일",
    "address": "부안군 변산면 모항길 22",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     7,
+     8
+    ],
+    "what": "해수욕",
+    "off": "less"
+   },
    "source": "https://allseason.co.kr/buan/"
   },
   {
@@ -698,6 +765,171 @@ export const region: RegionData = {
    "approximateAddress": true,
    "phone": "+82635380400",
    "source": "https://overturemaps.org"
+  },
+  {
+   "id": "kr-정읍·부안·고창-y01",
+   "name": "선운사",
+   "kind": "sight",
+   "area": "아산",
+   "lat": 35.49702,
+   "lng": 126.57822,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 4,
+   "emoji": "📸",
+   "hoursGuess": "10:00~17:00",
+   "address": "아산면 선운사로 16-5",
+   "source": "https://www.youtube.com/watch?v=W3uDTEuWD5Q"
+  },
+  {
+   "id": "kr-정읍·부안·고창-y02",
+   "name": "부안상설시장",
+   "kind": "market",
+   "area": "부안읍",
+   "lat": 35.72711,
+   "lng": 126.73293,
+   "durationMin": 90,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 3,
+   "emoji": "🛒",
+   "hoursGuess": "10:00~20:00",
+   "address": "47 Bupung-ro, Buan-eup",
+   "phone": "+82635843070",
+   "website": "http://blog.naver.com/buanmarket",
+   "source": "https://www.youtube.com/watch?v=uHYVsoMT7dE"
+  },
+  {
+   "id": "kr-정읍·부안·고창-y03",
+   "name": "수성당",
+   "kind": "sight",
+   "area": "변산",
+   "lat": 35.63726,
+   "lng": 126.46317,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 3,
+   "emoji": "📸",
+   "hoursGuess": "10:00~17:00",
+   "address": "변산면 적벽강길 54",
+   "phone": "+101022010124",
+   "source": "https://www.youtube.com/watch?v=Feztyx7-1iI"
+  },
+  {
+   "id": "kr-정읍·부안·고창-y04",
+   "name": "동호해수욕장",
+   "kind": "nature",
+   "area": "변산 근교",
+   "lat": 35.51536,
+   "lng": 126.48155,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 3,
+   "emoji": "🌿",
+   "hoursGuess": "08:00~18:00",
+   "approximateAddress": true,
+   "seasonal": {
+    "months": [
+     7,
+     8
+    ],
+    "what": "해수욕",
+    "off": "less"
+   },
+   "source": "https://www.youtube.com/watch?v=W3uDTEuWD5Q"
+  },
+  {
+   "id": "kr-정읍·부안·고창-y05",
+   "name": "할매피순대",
+   "kind": "food",
+   "area": "상서 근교",
+   "lat": 35.71843,
+   "lng": 126.71938,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 3,
+   "emoji": "🍽️",
+   "note": "피순대",
+   "address": "2524 Buan-ro, Haengan-myeon",
+   "phone": "+82635844371",
+   "indoor": true,
+   "source": "https://www.youtube.com/watch?v=H_GB2czL7w0"
+  },
+  {
+   "id": "kr-정읍·부안·고창-y06",
+   "name": "주산식당",
+   "kind": "food",
+   "area": "상서 근교",
+   "lat": 35.72544,
+   "lng": 126.73194,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 3,
+   "emoji": "🍽️",
+   "note": "같은 이름의 지점이 더 있음",
+   "address": "부안읍 서외리 36-9",
+   "phone": "+10635811101",
+   "indoor": true,
+   "source": "https://www.youtube.com/watch?v=H_GB2czL7w0"
+  },
+  {
+   "id": "kr-정읍·부안·고창-y07",
+   "name": "양자강",
+   "kind": "food",
+   "area": "정읍 시내",
+   "lat": 35.56667,
+   "lng": 126.85732,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 3,
+   "emoji": "🍽️",
+   "note": "짬뽕",
+   "address": "수성동 668-1",
+   "phone": "+82635334875",
+   "website": "http://m.smartstore.naver.com/jeongeup-yangjagang",
+   "indoor": true,
+   "source": "https://www.youtube.com/watch?v=8IlaIgKrE7I"
+  },
+  {
+   "id": "kr-정읍·부안·고창-y08",
+   "name": "변산물회해물국밥",
+   "kind": "food",
+   "area": "변산",
+   "lat": 35.67485,
+   "lng": 126.52681,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 3,
+   "emoji": "🍽️",
+   "note": "물회",
+   "address": "부안군 송포길 57",
+   "phone": "+82635828146",
+   "indoor": true,
+   "source": "https://www.youtube.com/watch?v=H_GB2czL7w0"
+  },
+  {
+   "id": "kr-정읍·부안·고창-y09",
+   "name": "대일정",
+   "kind": "food",
+   "area": "태인",
+   "lat": 35.65178,
+   "lng": 126.943,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 3,
+   "emoji": "🍽️",
+   "address": "태인면 수학정석길 3",
+   "phone": "+82635344030",
+   "indoor": true,
+   "source": "https://www.youtube.com/watch?v=1czg56PFTKg"
   }
  ],
  "unplaced": [],

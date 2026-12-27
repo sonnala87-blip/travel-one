@@ -199,6 +199,14 @@ export const region: RegionData = {
    "tip": "2~3월 꽃철",
    "approximateAddress": true,
    "indoor": false,
+   "seasonal": {
+    "months": [
+     2,
+     3
+    ],
+    "what": "꽃",
+    "off": "less"
+   },
    "source": "https://kr.trip.com/blog/taipei-attractions-guide/"
   },
   {

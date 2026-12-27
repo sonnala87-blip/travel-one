@@ -2,7 +2,7 @@
 import { transportKind } from '../tripTransport';
 import React, { useRef, useState } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
-import { DEFAULT_CATEGORIES, HOURS_UNKNOWN, clockToMin, diffItinerary, localDayIndex, isClosedAt, isDomesticGround, isLateAt, isNowSlot, moveInList, retimeDay, stopForDay, transferOnDay, type ItineraryItem } from '@travel-one/core';
+import { DEFAULT_CATEGORIES, HOURS_UNKNOWN, clockToMin, diffItinerary, localDayIndex, isClosedAt, isDomesticGround, isLateAt, isNowSlot, offSeasonFor, moveInList, retimeDay, stopForDay, transferOnDay, type ItineraryItem } from '@travel-one/core';
 import { useNavigation } from '@react-navigation/native';
 import { useApp } from '../store';
 import type { Nav } from '../navigation';
@@ -10,6 +10,7 @@ import { won } from '../format';
 import { Button, Card, Chip, Empty, Field, H, Row, Screen, Sub, Toggle, s, useScreenScroll } from '../ui/kit';
 import { useMemories } from '../memories';
 import { TripRouteMap, type StopSel, type TripPlace } from '../ui/TripRouteMap';
+import { OffSeasonNote } from '../ui/RegionInfo';
 import { C } from '../ui/theme';
 import { CoachSpot } from '../ui/Coach';
 import { detailTargets } from '../tripStops';
@@ -388,6 +389,8 @@ export function ItineraryScreen() {
                 const isNow = onTrip && d === tripDay && start != null && isNowSlot(nowMin, start, nextStart, stay);
                 const closed = start != null && !flight && i.category !== '숙박' && isClosedAt(tg?.stop.hours, start, stay);
                 const late = start != null && !flight && i.category !== '숙박' && isLateAt(start);
+                const st = stopForDay(l.trip, d);
+                const off = flight || i.category === '숙박' ? undefined : offSeasonFor(st?.country ?? where.snap?.country ?? '', st?.city ?? where.snap?.city ?? '', i.title, l.dayIso(d), l.itinerary.map((x) => x.title));
                 const mi = movable.indexOf(i);
                 const picked = sel?.day === d && sel.k === k;
                 // 테두리는 내가 고른(누른) 칸에만 (Son 2026-12-17). 이용 불가·밤늦음·지금은 칸 안의 표시로 알려 준다
@@ -417,6 +420,11 @@ export function ItineraryScreen() {
                       {itineraryMeta(i)}
                       {i.alternative ? ` · 대체안: ${i.alternative.title} ${won(i.alternative.estimatedCost)}` : ''}
                     </Sub>
+                    {off ? (
+                      <View style={{ marginLeft: 52 }} testID="itin-off-season">
+                        <OffSeasonNote text={`${off.text}${off.instead.length ? `. 대신 ${off.instead.join(', ')} 어때요?` : ''}`} />
+                      </View>
+                    ) : null}
                     {late ? (
                       <View style={{ marginTop: 6, marginLeft: 52, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, backgroundColor: C.reviewBg, borderWidth: 1, borderColor: C.scheduled }}>
                         <Text style={[s.sub, { color: C.dark ? '#f3c260' : '#8a4b00', fontWeight: '800' }]}>⚠️ 밤늦은 일정이에요. 안전한 시간대로 일정을 바꿔 주세요</Text>

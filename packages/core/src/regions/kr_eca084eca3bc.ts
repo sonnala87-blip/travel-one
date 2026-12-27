@@ -126,6 +126,14 @@ export const region: RegionData = {
     10,
     11
    ],
+   "seasonal": {
+    "months": [
+     10,
+     11
+    ],
+    "what": "은행나무 단풍",
+    "off": "less"
+   },
    "source": "https://allseason.co.kr/jeonju/"
   },
   {
@@ -151,6 +159,15 @@ export const region: RegionData = {
     7,
     8
    ],
+   "seasonal": {
+    "months": [
+     6,
+     7,
+     8
+    ],
+    "what": "연꽃",
+    "off": "less"
+   },
    "source": "https://allseason.co.kr/jeonju/"
   },
   {
@@ -421,17 +438,16 @@ export const region: RegionData = {
    "id": "kr-전주-y02",
    "name": "자매갈비전골",
    "kind": "food",
-   "area": "한옥마을",
-   "lat": 35.82964,
-   "lng": 127.16344,
+   "area": "객사",
+   "lat": 35.8195,
+   "lng": 127.153,
    "durationMin": 60,
    "cost": 0,
    "costUnknown": true,
    "popularity": 5,
    "emoji": "🍽️",
-   "note": "물갈비",
-   "address": "전라북도 전주시 덕진구 인후동1가 884-1 1층",
-   "phone": "+82632421422",
+   "note": "물갈비 · 위치는 대략",
+   "address": "완산구 기린대로 121",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=g8gf1jJAJ5c"
   },
@@ -448,7 +464,7 @@ export const region: RegionData = {
    "popularity": 5,
    "emoji": "🍽️",
    "note": "연탄 돼지구이 · 같은 이름의 지점이 더 있음",
-   "address": "태평동 8-37",
+   "address": "완산구 공북로 82",
    "phone": "+82632751123",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=g8gf1jJAJ5c"
@@ -483,7 +499,7 @@ export const region: RegionData = {
    "costUnknown": true,
    "popularity": 4,
    "emoji": "🍽️",
-   "address": "7-6 Gyeongwon-dong 2(i)-ga",
+   "address": "완산구 전동성당길 13",
    "phone": "+82632829509",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=g8gf1jJAJ5c"

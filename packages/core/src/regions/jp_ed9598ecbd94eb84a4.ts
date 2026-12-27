@@ -155,6 +155,15 @@ export const region: RegionData = {
    "approximateAddress": true,
    "website": "http://www.owakudani.com/info/sengokubara.html",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     9,
+     10,
+     11
+    ],
+    "what": "억새",
+    "off": "gone"
+   },
    "source": "https://www.openstreetmap.org"
   },
   {

@@ -205,6 +205,15 @@ export const region: RegionData = {
    "hours": "종일",
    "approximateAddress": true,
    "indoor": false,
+   "seasonal": {
+    "months": [
+     7,
+     8,
+     9
+    ],
+    "what": "해수욕",
+    "off": "less"
+   },
    "source": "https://www.openstreetmap.org"
   },
   {

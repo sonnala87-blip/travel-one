@@ -24,6 +24,14 @@ export const region: RegionData = {
    "hours": "종일",
    "address": "해운대구 해운대해변로 264",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     7,
+     8
+    ],
+    "what": "해수욕",
+    "off": "less"
+   },
    "source": "https://allseason.co.kr/busan/"
   },
   {
@@ -41,6 +49,14 @@ export const region: RegionData = {
    "tip": "밤에 광안대교 야경",
    "address": "수영구 광안해변로 219",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     7,
+     8
+    ],
+    "what": "해수욕",
+    "off": "less"
+   },
    "source": "https://allseason.co.kr/busan/"
   },
   {
@@ -57,6 +73,14 @@ export const region: RegionData = {
    "hours": "종일",
    "approximateAddress": true,
    "indoor": false,
+   "seasonal": {
+    "months": [
+     7,
+     8
+    ],
+    "what": "해수욕",
+    "off": "less"
+   },
    "source": "https://allseason.co.kr/busan/"
   },
   {
@@ -862,7 +886,7 @@ export const region: RegionData = {
    "popularity": 4,
    "emoji": "🍽️",
    "note": "돈가스",
-   "address": "부산광역시 수영구 광안해변로279번길 13",
+   "address": "수영구 광안해변로279번길 13",
    "phone": "+10517527978",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=mw7sQbK5IZM"
@@ -970,7 +994,7 @@ export const region: RegionData = {
    "popularity": 4,
    "emoji": "🍽️",
    "note": "한식",
-   "address": "문현3동 205-75",
+   "address": "남구 수영로39번길 29",
    "phone": "+82516340592",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=YyINQNIWVGs"

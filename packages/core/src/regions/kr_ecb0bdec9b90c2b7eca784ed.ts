@@ -25,6 +25,14 @@ export const region: RegionData = {
    "tip": "3월 말~4월 초 벚꽃. 군항제 때 매우 붐빔",
    "address": "창원시 진해구 여좌동 217",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     3,
+     4
+    ],
+    "what": "벚꽃",
+    "off": "gone"
+   },
    "source": "https://allseason.co.kr/changwon/"
   },
   {
@@ -45,6 +53,14 @@ export const region: RegionData = {
    "phone": "+8215447788",
    "website": "http://www.korail.com/",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     3,
+     4
+    ],
+    "what": "벚꽃",
+    "off": "gone"
+   },
    "source": "https://allseason.co.kr/changwon/"
   },
   {
@@ -118,6 +134,16 @@ export const region: RegionData = {
    "tip": "겨울 철새",
    "address": "창원시 의창구 동읍 월잠리",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     11,
+     12,
+     1,
+     2
+    ],
+    "what": "철새",
+    "off": "less"
+   },
    "source": "https://allseason.co.kr/changwon/"
   },
   {
@@ -400,6 +426,161 @@ export const region: RegionData = {
    "approximateAddress": true,
    "phone": "+82552385902",
    "source": "https://overturemaps.org"
+  },
+  {
+   "id": "kr-창원·진해-y01",
+   "name": "콰이강의 다리 스카이워크",
+   "kind": "sight",
+   "area": "구산면",
+   "lat": 35.0666,
+   "lng": 128.5615,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 4,
+   "emoji": "📸",
+   "hoursGuess": "10:00~17:00",
+   "tip": "유리 바닥 다리",
+   "approximateAddress": true,
+   "source": "https://www.youtube.com/watch?v=lX2Ms6DQGRA"
+  },
+  {
+   "id": "kr-창원·진해-y02",
+   "name": "진해루",
+   "kind": "sight",
+   "area": "진해",
+   "lat": 35.14723,
+   "lng": 128.68559,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 4,
+   "emoji": "📸",
+   "hoursGuess": "10:00~17:00",
+   "tip": "바닷가 누각",
+   "approximateAddress": true,
+   "source": "https://www.youtube.com/watch?v=P3grw-fZVhU"
+  },
+  {
+   "id": "kr-창원·진해-y03",
+   "name": "로봇랜드",
+   "kind": "sight",
+   "area": "마산",
+   "lat": 35.2193,
+   "lng": 128.57301,
+   "durationMin": 180,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 3,
+   "emoji": "📸",
+   "hoursGuess": "10:00~17:00",
+   "tip": "테마파크",
+   "address": "구산면 로봇랜드로 250",
+   "phone": "+82552146000",
+   "website": "https://robot-land.co.kr/",
+   "source": "https://www.youtube.com/watch?v=lX2Ms6DQGRA"
+  },
+  {
+   "id": "kr-창원·진해-y04",
+   "name": "진해내수면환경생태공원",
+   "kind": "nature",
+   "area": "진해",
+   "lat": 35.16259,
+   "lng": 128.65939,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 3,
+   "emoji": "🌿",
+   "hoursGuess": "08:00~18:00",
+   "approximateAddress": true,
+   "source": "https://www.youtube.com/watch?v=lX2Ms6DQGRA"
+  },
+  {
+   "id": "kr-창원·진해-y05",
+   "name": "진해보타닉뮤지엄",
+   "kind": "nature",
+   "area": "진해 근교",
+   "lat": 35.13027,
+   "lng": 128.71731,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 3,
+   "emoji": "🌿",
+   "hoursGuess": "08:00~18:00",
+   "approximateAddress": true,
+   "source": "https://www.youtube.com/watch?v=Ny6EaTRnk18"
+  },
+  {
+   "id": "kr-창원·진해-y06",
+   "name": "창원의집",
+   "kind": "sight",
+   "area": "용지",
+   "lat": 35.24411,
+   "lng": 128.6769,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 3,
+   "emoji": "📸",
+   "hoursGuess": "10:00~17:00",
+   "tip": "한옥",
+   "address": "사림동 69",
+   "phone": "+10552842600",
+   "website": "http://history.changwon.go.kr",
+   "source": "https://www.youtube.com/watch?v=lX2Ms6DQGRA"
+  },
+  {
+   "id": "kr-창원·진해-y07",
+   "name": "가포해안변공원",
+   "kind": "nature",
+   "area": "마산 근교",
+   "lat": 35.15723,
+   "lng": 128.59051,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 3,
+   "emoji": "🌿",
+   "hoursGuess": "08:00~18:00",
+   "address": "산82 Gapo-dong",
+   "source": "https://www.youtube.com/watch?v=P3grw-fZVhU"
+  },
+  {
+   "id": "kr-창원·진해-y08",
+   "name": "동부회센타",
+   "kind": "food",
+   "area": "진해",
+   "lat": 35.14596,
+   "lng": 128.70443,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 4,
+   "emoji": "🍽️",
+   "note": "회",
+   "address": "진해구 천자로 5",
+   "phone": "+82555410982",
+   "indoor": true,
+   "source": "https://www.youtube.com/watch?v=n0Be6MfObI8"
+  },
+  {
+   "id": "kr-창원·진해-y09",
+   "name": "모아이커피로스터스",
+   "kind": "cafe",
+   "area": "마산",
+   "lat": 35.20473,
+   "lng": 128.57442,
+   "durationMin": 45,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 3,
+   "emoji": "☕",
+   "note": "커피",
+   "address": "마산합포구 남성로 100",
+   "indoor": true,
+   "source": "https://www.youtube.com/watch?v=n0Be6MfObI8"
   }
  ],
  "unplaced": [

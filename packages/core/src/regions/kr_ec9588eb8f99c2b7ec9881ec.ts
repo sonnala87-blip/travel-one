@@ -490,7 +490,7 @@ export const region: RegionData = {
    "emoji": "🌿",
    "hoursGuess": "08:00~18:00",
    "tip": "하회마을 전망 절벽",
-   "approximateAddress": true,
+   "address": "풍천면 광덕솔밭길 72",
    "source": "https://www.youtube.com/watch?v=-fZOnaFQ_hU"
   },
   {
@@ -539,7 +539,7 @@ export const region: RegionData = {
    "popularity": 3,
    "emoji": "📸",
    "hoursGuess": "10:00~17:00",
-   "address": "경상북도 안동시 풍천면 전서로 206",
+   "address": "풍천면 전서로 206",
    "website": "http://www.mask.kr/",
    "source": "https://www.youtube.com/watch?v=-fZOnaFQ_hU"
   },
@@ -590,7 +590,7 @@ export const region: RegionData = {
    "popularity": 3,
    "emoji": "📸",
    "hoursGuess": "10:00~17:00",
-   "address": "풍천면 광덕리 16-2",
+   "address": "풍천면 광덕솔밭길 72",
    "phone": "+10548540663",
    "website": "http://www.hwacheonseowon.com",
    "source": "https://www.youtube.com/watch?v=-fZOnaFQ_hU"
@@ -608,7 +608,7 @@ export const region: RegionData = {
    "popularity": 5,
    "emoji": "☕",
    "note": "크림치즈빵",
-   "address": "문화광장길 34",
+   "address": "안동시 문화광장길 34",
    "phone": "+82548576000",
    "website": "http://www.mammothbakery.co.kr",
    "indoor": true,
@@ -663,7 +663,7 @@ export const region: RegionData = {
    "popularity": 3,
    "emoji": "🍽️",
    "note": "버거 · 같은 이름의 지점이 더 있음",
-   "address": "목성동 39-3",
+   "address": "안동시 영가로 5",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=rOXm2FD9PPo"
   },
@@ -679,7 +679,7 @@ export const region: RegionData = {
    "costUnknown": true,
    "popularity": 3,
    "emoji": "🍽️",
-   "address": "205-4 Unheung-dong",
+   "address": "안동시 동흥1길 9",
    "phone": "+82548592513",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=XktJwHni1LE"

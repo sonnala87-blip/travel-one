@@ -3,7 +3,7 @@
  */
 import React from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
-import { checkedCities, placeDataLevel, regionFor, seasonInfo, type Crowd, type RegionData, type RegionFestival } from '@travel-one/core';
+import { checkedCities, placeDataLevel, regionFor, seasonInfo, type Crowd, type OffSeasonPick, type RegionData, type RegionFestival } from '@travel-one/core';
 import { priceText, won } from '../format';
 import { Card, Chip, H, Row, Sub, s } from './kit';
 import { C } from './theme';
@@ -119,6 +119,46 @@ export function CheckedNotes({ region }: { region: RegionData }) {
       <Sub style={{ marginTop: 8 }}>
         {day(region.checkedAt)}에 여행 사이트·블로그·관광청 글로 조사했어요. 요금과 시간은 바뀔 수 있으니 가기 전에 한 번 더 확인해 주세요. 장소를 누르면 확인한 곳을 볼 수 있어요. 위치: 공개 지도 (© OpenStreetMap contributors, Overture Maps).
       </Sub>
+    </View>
+  );
+}
+
+/** 제철이 아니거나 쉬는 곳이라는 한 줄. */
+export function OffSeasonNote({ text }: { text: string }) {
+  return (
+    <View style={{ marginTop: 4, alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, backgroundColor: C.reviewBg }}>
+      <Text style={[s.sub, { color: C.dark ? '#f3c260' : '#8a4b00', fontWeight: '700' }]}>🍂 {text}</Text>
+    </View>
+  );
+}
+
+/** 여행 시기와 철이 안 맞아 코스에서 뺀 곳과 대신 갈 만한 곳 (Son 2026-12-27). */
+export function OffSeasonBox({ picks, theme, onOpen }: { picks: OffSeasonPick[]; theme: string; onOpen: (placeId: string) => void }) {
+  return (
+    <View style={{ marginTop: 10, padding: 12, borderRadius: C.radiusSm, borderWidth: 1, borderColor: C.line, backgroundColor: C.card }} testID={`course-off-season-${theme}`}>
+      <Text style={[s.body, { fontWeight: '800' }]}>🍂 철이 안 맞아 뺐어요</Text>
+      {picks.map((p) => (
+        <View key={p.name} style={{ marginTop: 8 }}>
+          <Text style={[s.body, { fontWeight: '700', color: C.mute }]}>
+            {p.emoji} {p.name}
+          </Text>
+          <Sub>{p.text}</Sub>
+          {p.instead.map((q) =>
+            q.inCourse ? (
+              <Pressable key={q.placeId} onPress={() => onOpen(q.placeId)} accessibilityRole="button" hitSlop={4}>
+                <Sub style={{ color: C.accentInk, fontWeight: '700', marginTop: 2 }}>
+                  대신 {q.emoji} {q.name} · 이 코스에 넣었어요 ›
+                </Sub>
+              </Pressable>
+            ) : (
+              <Sub key={q.placeId} style={{ color: C.ink, marginTop: 2 }}>
+                대신 {q.emoji} {q.name} 어때요?
+              </Sub>
+            ),
+          )}
+        </View>
+      ))}
+      <Sub style={{ marginTop: 8 }}>코스에 없는 곳은 편집에서 고치기를 눌러 바꿔 넣을 수 있어요.</Sub>
     </View>
   );
 }

@@ -85,6 +85,19 @@ export const region: RegionData = {
    "address": "K Zámecké zahradě 176",
    "website": "https://en.parkopedia.cz/parkov%C3%A1n%C3%AD/parkovac%C3%AD+d%C5%AFm/z%C3%A1meck%C3%A1_zahrada/381/%C4%8Desk%C3%BD_krumlov/?vendor=here",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "what": "",
+    "off": "closed"
+   },
    "source": "https://www.openstreetmap.org"
   },
   {

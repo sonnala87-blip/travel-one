@@ -672,6 +672,16 @@ export const region: RegionData = {
    "hoursGuess": "08:00~18:00",
    "tip": "꽃은 여름, 겨울은 눈밭",
    "approximateAddress": true,
+   "seasonal": {
+    "months": [
+     6,
+     7,
+     8,
+     9
+    ],
+    "what": "꽃밭",
+    "off": "less"
+   },
    "source": "https://www.youtube.com/watch?v=6UyZmP7c2vw"
   },
   {

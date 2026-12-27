@@ -152,7 +152,7 @@ export const region: RegionData = {
    "lng": 127.06853,
    "durationMin": 60,
    "cost": 0,
-   "popularity": 3,
+   "popularity": 4,
    "emoji": "🌿",
    "hours": "종일",
    "address": "광교호수로 165",
@@ -249,6 +249,16 @@ export const region: RegionData = {
     8,
     9
    ],
+   "seasonal": {
+    "months": [
+     6,
+     7,
+     8,
+     9
+    ],
+    "what": "야외 물놀이",
+    "off": "less"
+   },
    "source": "https://allseason.co.kr/yongin/"
   },
   {
@@ -424,6 +434,76 @@ export const region: RegionData = {
    "website": "http://www.sansalang.co.kr",
    "indoor": true,
    "source": "https://dafood.co.kr/gyeonggi/yongin/"
+  },
+  {
+   "id": "kr-수원·용인-y01",
+   "name": "화서문",
+   "kind": "sight",
+   "area": "수원 팔달",
+   "lat": 37.28562,
+   "lng": 127.00954,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 3,
+   "emoji": "📸",
+   "hoursGuess": "10:00~17:00",
+   "address": "장안동 25-2",
+   "phone": "+10312514435",
+   "source": "https://www.youtube.com/watch?v=Re0Ca7aliK4"
+  },
+  {
+   "id": "kr-수원·용인-y02",
+   "name": "월화원",
+   "kind": "nature",
+   "area": "수원 팔달",
+   "lat": 37.26527,
+   "lng": 127.03784,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 3,
+   "emoji": "🌿",
+   "hoursGuess": "08:00~18:00",
+   "tip": "중국식 정원",
+   "approximateAddress": true,
+   "source": "https://www.youtube.com/watch?v=voYXqm2ZrVk"
+  },
+  {
+   "id": "kr-수원·용인-y03",
+   "name": "유치회관",
+   "kind": "food",
+   "area": "수원 팔달",
+   "lat": 37.25878,
+   "lng": 127.03213,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 3,
+   "emoji": "🍽️",
+   "note": "해장국 · 같은 이름의 지점이 더 있음",
+   "address": "팔달구 효원로292번길 67",
+   "phone": "+82312346275",
+   "indoor": true,
+   "source": "https://www.youtube.com/watch?v=Q_YjvcxI7KE"
+  },
+  {
+   "id": "kr-수원·용인-y04",
+   "name": "용성통닭",
+   "kind": "food",
+   "area": "수원 팔달",
+   "lat": 37.27957,
+   "lng": 127.01763,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 3,
+   "emoji": "🍽️",
+   "note": "통닭 · 같은 이름의 지점이 더 있음",
+   "address": "15 Jeongjo-ro 800beon-gil",
+   "phone": "+82312428226",
+   "indoor": true,
+   "source": "https://www.youtube.com/watch?v=Q_YjvcxI7KE"
   }
  ],
  "unplaced": [

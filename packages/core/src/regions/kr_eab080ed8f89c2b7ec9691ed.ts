@@ -27,6 +27,14 @@ export const region: RegionData = {
    "phone": "+82315808114",
    "website": "http://www.namisum.com/",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     10,
+     11
+    ],
+    "what": "단풍",
+    "off": "less"
+   },
    "source": "https://allseason.co.kr/gapyeong/"
   },
   {
@@ -83,6 +91,13 @@ export const region: RegionData = {
    "tip": "10월 재즈 축제",
    "address": "가평읍 자라섬로 60",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     10
+    ],
+    "what": "재즈 축제",
+    "off": "less"
+   },
    "source": "https://allseason.co.kr/gapyeong/"
   },
   {
@@ -121,6 +136,21 @@ export const region: RegionData = {
    "tip": "겨울에는 버스가 쉼",
    "approximateAddress": true,
    "indoor": false,
+   "seasonal": {
+    "months": [
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11
+    ],
+    "what": "",
+    "off": "closed"
+   },
    "source": "https://allseason.co.kr/gapyeong/"
   },
   {
@@ -189,7 +219,7 @@ export const region: RegionData = {
    "durationMin": 60,
    "cost": 0,
    "costUnknown": true,
-   "popularity": 3,
+   "popularity": 4,
    "emoji": "🌿",
    "hours": "09:00~18:00",
    "tip": "09:00~18:00 (매표 마감 17:30) · 여름 연꽃. 11~3월은 월요일 휴무",
@@ -197,6 +227,14 @@ export const region: RegionData = {
    "phone": "+82317751834",
    "website": "http://www.semiwon.or.kr",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     7,
+     8
+    ],
+    "what": "연꽃",
+    "off": "less"
+   },
    "source": "https://allseason.co.kr/yangpyeong/",
    "closedNth": [
     [
@@ -223,7 +261,7 @@ export const region: RegionData = {
    "durationMin": 60,
    "cost": 0,
    "costUnknown": true,
-   "popularity": 3,
+   "popularity": 4,
    "emoji": "📸",
    "hours": "09:30~17:00",
    "tip": "3~10월은 18:00까지",
@@ -579,6 +617,75 @@ export const region: RegionData = {
    "approximateAddress": true,
    "phone": "+82317759545",
    "source": "https://overturemaps.org"
+  },
+  {
+   "id": "kr-가평·양평-y01",
+   "name": "연핫도그",
+   "kind": "food",
+   "area": "양수리",
+   "lat": 37.53472,
+   "lng": 127.31702,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 5,
+   "emoji": "🍽️",
+   "note": "연잎 핫도그",
+   "address": "양서면 두물머리길 103-8",
+   "phone": "+8250713746370",
+   "indoor": true,
+   "source": "https://www.youtube.com/watch?v=E6CjB01Lqyg"
+  },
+  {
+   "id": "kr-가평·양평-y02",
+   "name": "흑유재",
+   "kind": "cafe",
+   "area": "양평읍 근교",
+   "lat": 37.46779,
+   "lng": 127.53101,
+   "durationMin": 45,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 3,
+   "emoji": "☕",
+   "address": "개군면 신내길7번길 36",
+   "phone": "+821067888337",
+   "indoor": true,
+   "source": "https://www.youtube.com/watch?v=musLgMviRIM"
+  },
+  {
+   "id": "kr-가평·양평-y03",
+   "name": "해물꾼조태산",
+   "kind": "food",
+   "area": "서종 근교",
+   "lat": 37.62571,
+   "lng": 127.3548,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 3,
+   "emoji": "🍽️",
+   "note": "해물",
+   "address": "962, Bukhangang-ro",
+   "indoor": true,
+   "source": "https://www.youtube.com/watch?v=p2RPl-YnXnY"
+  },
+  {
+   "id": "kr-가평·양평-y04",
+   "name": "몽실식당",
+   "kind": "food",
+   "area": "양평읍",
+   "lat": 37.49024,
+   "lng": 127.49297,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 3,
+   "emoji": "🍽️",
+   "address": "양평읍 양평장터길 9-1",
+   "phone": "+82317719296",
+   "indoor": true,
+   "source": "https://www.youtube.com/watch?v=g0irWQM0tfw"
   }
  ],
  "unplaced": [],

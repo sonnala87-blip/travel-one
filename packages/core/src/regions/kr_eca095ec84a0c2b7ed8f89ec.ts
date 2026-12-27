@@ -56,12 +56,21 @@ export const region: RegionData = {
    "lng": 128.77479,
    "durationMin": 180,
    "cost": 0,
-   "popularity": 3,
+   "popularity": 4,
    "emoji": "🌿",
    "hours": "종일",
    "tip": "10월 억새",
    "approximateAddress": true,
    "indoor": false,
+   "seasonal": {
+    "months": [
+     9,
+     10,
+     11
+    ],
+    "what": "억새",
+    "off": "less"
+   },
    "source": "https://allseason.co.kr/jeongseon/"
   },
   {
@@ -74,7 +83,7 @@ export const region: RegionData = {
    "durationMin": 50,
    "cost": 0,
    "costUnknown": true,
-   "popularity": 3,
+   "popularity": 4,
    "emoji": "📸",
    "hours": "10:00~17:00",
    "tip": "4~10월은 09:00~18:00",
@@ -218,6 +227,13 @@ export const region: RegionData = {
    "closedWeekdays": [
     1
    ],
+   "seasonal": {
+    "months": [
+     9
+    ],
+    "what": "메밀꽃",
+    "off": "less"
+   },
    "source": "https://allseason.co.kr/pyeongchang/",
    "lastEntry": "17:00"
   },
@@ -236,6 +252,13 @@ export const region: RegionData = {
    "tip": "6월 샤스타데이지, 별 보기",
    "approximateAddress": true,
    "indoor": false,
+   "seasonal": {
+    "months": [
+     6
+    ],
+    "what": "샤스타데이지",
+    "off": "less"
+   },
    "source": "https://allseason.co.kr/pyeongchang/"
   },
   {
@@ -273,6 +296,15 @@ export const region: RegionData = {
    "tip": "겨울 눈꽃 산행",
    "approximateAddress": true,
    "indoor": false,
+   "seasonal": {
+    "months": [
+     12,
+     1,
+     2
+    ],
+    "what": "눈꽃",
+    "off": "less"
+   },
    "source": "https://allseason.co.kr/pyeongchang/"
   },
   {
@@ -496,6 +528,112 @@ export const region: RegionData = {
    "approximateAddress": true,
    "phone": "+82335631043",
    "source": "https://overturemaps.org"
+  },
+  {
+   "id": "kr-정선·평창-y01",
+   "name": "정선아리랑시장",
+   "kind": "market",
+   "area": "정선읍",
+   "lat": 37.38059,
+   "lng": 128.66483,
+   "durationMin": 90,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 5,
+   "emoji": "🛒",
+   "hoursGuess": "10:00~20:00",
+   "tip": "2·7일 장",
+   "address": "정선읍 봉양7길 39",
+   "phone": "+82333364946",
+   "source": "https://www.youtube.com/watch?v=6HmC08Ae1dI"
+  },
+  {
+   "id": "kr-정선·평창-y02",
+   "name": "가리왕산 케이블카",
+   "kind": "nature",
+   "area": "미탄 근교",
+   "lat": 37.46144,
+   "lng": 128.56339,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 3,
+   "emoji": "🌿",
+   "hoursGuess": "08:00~18:00",
+   "tip": "운영 여부 방문 전 확인",
+   "approximateAddress": true,
+   "source": "https://www.youtube.com/watch?v=QqfNoUu_4gs"
+  },
+  {
+   "id": "kr-정선·평창-y03",
+   "name": "회동집",
+   "kind": "food",
+   "area": "정선읍",
+   "lat": 37.38016,
+   "lng": 128.66366,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 5,
+   "emoji": "🍽️",
+   "note": "콧등치기국수",
+   "address": "정선읍 5일장길 37-10",
+   "phone": "+82335622634",
+   "indoor": true,
+   "source": "https://www.youtube.com/watch?v=HQ-uRmKREck"
+  },
+  {
+   "id": "kr-정선·평창-y04",
+   "name": "동광식당",
+   "kind": "food",
+   "area": "정선읍",
+   "lat": 37.3831,
+   "lng": 128.67168,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 4,
+   "emoji": "🍽️",
+   "note": "황기족발·콧등치기국수",
+   "address": "정선읍 녹송1길 27",
+   "phone": "+82335633100",
+   "indoor": true,
+   "source": "https://www.youtube.com/watch?v=HQ-uRmKREck"
+  },
+  {
+   "id": "kr-정선·평창-y05",
+   "name": "옥산장",
+   "kind": "food",
+   "area": "여량",
+   "lat": 37.47316,
+   "lng": 128.72651,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 4,
+   "emoji": "🍽️",
+   "address": "여량면 여량3길 79",
+   "phone": "+10335620739",
+   "indoor": true,
+   "source": "https://www.youtube.com/watch?v=HQ-uRmKREck"
+  },
+  {
+   "id": "kr-정선·평창-y06",
+   "name": "메밀촌막국수",
+   "kind": "food",
+   "area": "고한",
+   "lat": 37.20561,
+   "lng": 128.84711,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 3,
+   "emoji": "🍽️",
+   "note": "막국수",
+   "address": "고한읍 고한로 79",
+   "phone": "+82335913939",
+   "indoor": true,
+   "source": "https://www.youtube.com/watch?v=VNajQBueCUQ"
   }
  ],
  "unplaced": [],

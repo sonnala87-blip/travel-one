@@ -151,6 +151,16 @@ export const region: RegionData = {
    "phone": "+82327464112",
    "website": "http://www.icjg.go.kr/tour/menu02/category_view.asp?no=32&table=tour&page=1&category=해수욕장",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     6,
+     7,
+     8,
+     9
+    ],
+    "what": "해수욕",
+    "off": "less"
+   },
    "source": "https://allseason.co.kr/incheon/"
   },
   {
@@ -629,7 +639,7 @@ export const region: RegionData = {
    "emoji": "📸",
    "hoursGuess": "10:00~17:00",
    "tip": "개항기 건물",
-   "address": "송학동1가 11-1",
+   "address": "중구 자유공원남로 25",
    "phone": "+10327650261",
    "website": "http://www.jemulpoclub.com",
    "source": "https://www.youtube.com/watch?v=C7PSo7nrYgU"
@@ -648,7 +658,7 @@ export const region: RegionData = {
    "emoji": "📸",
    "hoursGuess": "10:00~17:00",
    "tip": "개항장 한옥·정원",
-   "address": "Songhak-dong 1(il)-ga",
+   "address": "중구 신포로39번길 74",
    "phone": "+82327650261",
    "source": "https://www.youtube.com/watch?v=C7PSo7nrYgU"
   },
@@ -700,7 +710,7 @@ export const region: RegionData = {
    "popularity": 3,
    "emoji": "📸",
    "hoursGuess": "10:00~17:00",
-   "address": "중앙동1가 9-2",
+   "address": "중구 신포로23번길 89",
    "phone": "+82327607508",
    "source": "https://www.youtube.com/watch?v=uCIcqYNIBKA"
   },
@@ -741,16 +751,15 @@ export const region: RegionData = {
    "name": "개항면",
    "kind": "food",
    "area": "개항장",
-   "lat": 37.47243,
-   "lng": 126.63452,
+   "lat": 37.4745,
+   "lng": 126.6167,
    "durationMin": 60,
    "cost": 0,
    "costUnknown": true,
    "popularity": 3,
    "emoji": "🍽️",
-   "note": "면 요리",
-   "address": "경동 68-7",
-   "phone": "+82327731081",
+   "note": "면 요리 · 위치는 대략",
+   "address": "중구 제물량로 262-13",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=2KvJapNVRa8"
   }

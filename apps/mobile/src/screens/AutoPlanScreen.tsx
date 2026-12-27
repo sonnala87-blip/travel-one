@@ -58,7 +58,7 @@ import { geocodeAddress } from '../geocodeAddress';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { priceText, won } from '../format';
 import { isTransportItem, saveBooking, useBooking } from '../bookingState';
-import { CheckedNotes, DataLevelNote, GiftList, SeasonCard } from '../ui/RegionInfo';
+import { CheckedNotes, DataLevelNote, GiftList, OffSeasonBox, OffSeasonNote, SeasonCard } from '../ui/RegionInfo';
 import { Banner, Button, Card, Chip, Field, H, Row, Screen, Sub, s, useScreenScroll } from '../ui/kit';
 import { TierBar, TierTag, TIER_START, sortWord, type SortLabels, type TierState } from '../ui/TierBar';
 import { MapTag, PinMap, type Pin } from '../ui/PinMap';
@@ -881,6 +881,7 @@ function CourseCard({ c, req, flight, hotel, open, onToggle, onChoose, fromTrip,
               ))}
             </View>
           ) : null}
+          {tab === 'days' && c.offSeason?.length ? <OffSeasonBox picks={c.offSeason} theme={c.theme} onOpen={showPlace} /> : null}
           {tab === 'gift' && region ? <GiftList region={region} /> : null}
           {tab === 'days'
             ? c.days.map((d) => (
@@ -946,6 +947,7 @@ function CourseCard({ c, req, flight, hotel, open, onToggle, onChoose, fromTrip,
                                 {[st.area, st.note, st.rating ? `★ ${st.rating}` : '', st.hours ? `🕘 ${st.hours}` : '', `~${st.end}`, st.placeId?.startsWith('generic-') ? `예상 ${won(st.cost)}` : priceText(st.cost, st.costUnknown)].filter(Boolean).join(' · ')}
                               </Sub>
                               {st.tip ? <Sub style={{ color: C.accent }}>💡 {st.tip}</Sub> : null}
+                              {st.offSeason ? <OffSeasonNote text={st.offSeason} /> : null}
                             </View>
                             {editDay === d.day ? null : <Text style={[s.sub, { alignSelf: 'center' }]}>›</Text>}
                           </Pressable>

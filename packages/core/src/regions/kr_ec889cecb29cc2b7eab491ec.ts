@@ -161,6 +161,13 @@ export const region: RegionData = {
    "phone": "+82617724066",
    "website": "https://www.maesil.co.kr",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     3
+    ],
+    "what": "매화",
+    "off": "gone"
+   },
    "source": "https://allseason.co.kr/gwangyang/"
   },
   {
@@ -239,6 +246,14 @@ export const region: RegionData = {
    "phone": "+82617973333",
    "website": "http://www.gwangyang.go.kr/tour_culture/list",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     3,
+     4
+    ],
+    "what": "동백",
+    "off": "gone"
+   },
    "source": "https://allseason.co.kr/gwangyang/"
   },
   {
@@ -627,7 +642,7 @@ export const region: RegionData = {
    "emoji": "📸",
    "hoursGuess": "10:00~17:00",
    "tip": "옛 거리 세트장",
-   "address": "전라남도 순천시 비례골길 24 ",
+   "address": "순천시 비례골길 24",
    "phone": "+82617494003",
    "website": "http://tours.suncheon.go.kr/tour/thema/0003/0001/0001/",
    "source": "https://www.youtube.com/watch?v=feUJyyf-9Ik"

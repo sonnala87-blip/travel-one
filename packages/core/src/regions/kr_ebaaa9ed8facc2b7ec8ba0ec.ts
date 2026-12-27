@@ -257,6 +257,13 @@ export const region: RegionData = {
    "closedWeekdays": [
     1
    ],
+   "seasonal": {
+    "months": [
+     4
+    ],
+    "what": "튤립",
+    "off": "gone"
+   },
    "source": "https://allseason.co.kr/sinan/"
   },
   {
@@ -401,7 +408,7 @@ export const region: RegionData = {
    "popularity": 4,
    "emoji": "📸",
    "hoursGuess": "10:00~17:00",
-   "address": "465-151 Jukgyo-dong",
+   "address": "목포시 해양대학로 59",
    "source": "https://www.youtube.com/watch?v=fjRlqWD2d30"
   },
   {
@@ -434,7 +441,7 @@ export const region: RegionData = {
    "emoji": "📸",
    "hoursGuess": "10:00~17:00",
    "tip": "바다분수",
-   "approximateAddress": true,
+   "address": "목포시 평화로 82",
    "source": "https://www.youtube.com/watch?v=fjRlqWD2d30"
   },
   {
@@ -467,7 +474,7 @@ export const region: RegionData = {
    "popularity": 4,
    "emoji": "☕",
    "note": "콩물 · 같은 이름의 지점이 더 있음",
-   "address": "대안동 11-5",
+   "address": "목포시 호남로58번길 23-1",
    "phone": "+10612445234",
    "website": "http://www.유달콩물.com",
    "indoor": true,
@@ -486,7 +493,7 @@ export const region: RegionData = {
    "popularity": 4,
    "emoji": "☕",
    "note": "에그타르트",
-   "address": "상동 1147-7",
+   "address": "목포시 평화로 51",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=AmBYq8Vna8M"
   },
@@ -503,7 +510,7 @@ export const region: RegionData = {
    "popularity": 4,
    "emoji": "☕",
    "note": "빵집",
-   "address": "해양대학로 240",
+   "address": "목포시 영산로75번길 14",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=fjRlqWD2d30"
   },
@@ -520,7 +527,7 @@ export const region: RegionData = {
    "popularity": 3,
    "emoji": "🍽️",
    "note": "아귀찜",
-   "address": "용당로331번길 8",
+   "address": "목포시 용당로331번길 8",
    "phone": "+82612749494",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=6psl5-znuJk"
@@ -555,7 +562,7 @@ export const region: RegionData = {
    "popularity": 3,
    "emoji": "🍽️",
    "note": "쫄복탕",
-   "address": "11-5 Geumhwa-dong",
+   "address": "목포시 해안로 115",
    "phone": "+82612428522",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=AmBYq8Vna8M"

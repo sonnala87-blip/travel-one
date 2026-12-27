@@ -47,6 +47,20 @@ export const region: RegionData = {
    "phone": "+18552642427",
    "website": "https://www.niagaracruises.com/",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11
+    ],
+    "what": "",
+    "off": "closed"
+   },
    "source": "https://www.openstreetmap.org"
   },
   {
@@ -119,6 +133,20 @@ export const region: RegionData = {
    "phone": "+18776427275",
    "website": "http://www.niagaraparks.com",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11
+    ],
+    "what": "",
+    "off": "closed"
+   },
    "source": "https://www.openstreetmap.org"
   },
   {
@@ -138,6 +166,20 @@ export const region: RegionData = {
    "phone": "+18776427275",
    "website": "http://www.niagaraparks.com",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11
+    ],
+    "what": "",
+    "off": "closed"
+   },
    "source": "https://www.openstreetmap.org"
   },
   {

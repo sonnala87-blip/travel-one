@@ -14,9 +14,9 @@
  * 금액은 모두 원(KRW).
  */
 import { CITY_INFO, CITY_PLACES, SAMPLE_MENUS, type CityInfo, type MenuItem, type Place, type PlaceKind } from './autoPlanData.js';
-import { festivalPlace, festivalsOn, isClosedOn, regionFor, seasonScore, type PlaceDataLevel, type RegionData } from './regionData.js';
+import { festivalPlace, festivalsOn, isClosedOn, offSeason, regionFor, seasonAlternatives, seasonScore, type PlaceDataLevel, type RegionData } from './regionData.js';
 import { findDestination, isIsoDate, tripDayCount } from './tripSetup.js';
-import { learnPreferences, rankCoursesByHistory, type TripRecord } from './tripHistory.js';
+import { learnPreferences, placeNameOf, rankCoursesByHistory, type TripRecord } from './tripHistory.js';
 import { applyPlanPrefs, type PlanPrefs } from './tripRecap.js';
 
 export type { CityInfo, MenuItem, Place, PlaceKind } from './autoPlanData.js';
@@ -698,6 +698,8 @@ export interface CourseStop {
   meal?: 'lunch' | 'dinner' | 'snack';
   note?: string;
   tip?: string;
+  /** 갈 수는 있지만 제철이 아닐 때 알려 줄 말. */
+  offSeason?: string;
   hours?: string;
   rating?: number;
   /** 앞 장소(또는 호텔)에서 오는 길. */
@@ -766,6 +768,17 @@ export interface Course {
   style?: SpendStyle;
   /** 왜 이 순서로 짰는지 (조사한 도시만). */
   why?: string[];
+  /** 여행 시기와 철이 안 맞아 코스에서 뺀 이름난 곳과 대신 갈 만한 곳. */
+  offSeason?: OffSeasonPick[];
+}
+
+export interface OffSeasonPick {
+  name: string;
+  emoji: string;
+  /** 왜 지금은 아닌지 (예: '장미 시기는 5~6월이에요'). */
+  text: string;
+  /** 대신 갈 만한 곳. inCourse면 이 코스에 이미 들어 있다. */
+  instead: Array<{ placeId: string; name: string; emoji: string; inCourse: boolean }>;
 }
 
 /** 쓰는 수준 (Son 2026-12-17: 등급마다 비용이 비슷해 의미가 없었다 → 식사·이동을 실제로 다르게). */
@@ -1173,7 +1186,7 @@ export function buildCourse(theme: CourseTheme, req: PlanRequest, flight: Flight
     }
     // 그날 쉬는 곳은 빼고, 계절·날씨·그날 축제를 점수에 더한다
     const scoreOf = (p: Place) => themeScore(theme, p) + seasonScore(p, w.date, region);
-    const activities = all.filter((p) => !isClosedOn(p, w.date)).sort((a, b) => scoreOf(b) - scoreOf(a));
+    const activities = all.filter((p) => !isClosedOn(p, w.date) && !offSeason(p, w.date)?.skip).sort((a, b) => scoreOf(b) - scoreOf(a));
     if (all.length !== activities.length) for (const p of all) if (p.popularity >= 4 && isClosedOn(p, w.date)) closedSkipped.add(p.name);
     const meals = allMeals.filter((p) => !isClosedOn(p, w.date));
     // 시간이 짧은 날은 장소 수를 줄인다 (식사 시간을 대략 빼고 본다)
@@ -1229,6 +1242,7 @@ export function buildCourse(theme: CourseTheme, req: PlanRequest, flight: Flight
       const st = at && sch.stops.find((x) => x.placeId === at.id);
       if (st) st.note = [`🎉 ${f.name}`, st.note].filter(Boolean).join(' · ');
     }
+    for (const st of sch.stops) markOffSeason(st, places, w.date);
     sch.usedMeals.forEach((id) => usedMeals.add(id));
     const legs = [...sch.stops.map((s) => s.travel).filter((x): x is Travel => !!x), ...(sch.back ? [sch.back] : [])];
     days.push({
@@ -1243,6 +1257,7 @@ export function buildCourse(theme: CourseTheme, req: PlanRequest, flight: Flight
     });
   }
 
+  const skipped = offSeasonPicks(days, places);
   const perPersonCost = days.reduce((a, d) => a + d.cost, 0);
   const allStops = days.flatMap((d) => d.stops);
   const restaurants: CourseStop[] = [];
@@ -1268,7 +1283,45 @@ export function buildCourse(theme: CourseTheme, req: PlanRequest, flight: Flight
     restaurants,
     tips: cityTips(req.city, info, allStops, hotel, flight, region, req),
     ...(region ? { why: courseReasons(region, days, places, closedSkipped, hotel.name) } : {}),
+    ...(skipped.length ? { offSeason: skipped } : {}),
   };
+}
+
+/** 갈 수는 있지만 제철이 아닌 곳이면 알려 줄 말을 붙인다. */
+function markOffSeason(st: CourseStop, places: Place[], iso: string): void {
+  const p = places.find((x) => x.id === st.placeId);
+  const off = p && offSeason(p, iso);
+  if (off) st.offSeason = off.text;
+  else delete st.offSeason;
+}
+
+/** 이미 짜 둔 일정의 한 칸이 철과 안 맞으면 이유와 대신 갈 만한 곳 이름. used: 일정에 이미 있는 제목들. */
+export function offSeasonFor(country: string, city: string, title: string, iso: string, used: string[] = []): { text: string; instead: string[] } | undefined {
+  const region = regionFor(country, city);
+  const name = placeNameOf(title);
+  const p = region?.places.find((x) => x.name === name);
+  const off = p && offSeason(p, iso);
+  if (!off) return undefined;
+  const have = new Set(used.map(placeNameOf));
+  return { text: off.text, instead: off.skip ? seasonAlternatives(p, iso, region!.places.filter((q) => !have.has(q.name))).map((q) => q.name) : [] };
+}
+
+/** 여행 내내 철이 안 맞아 뺀 곳. 이름난 곳부터 네 곳까지, 대안은 서로 겹치지 않게. */
+function offSeasonPicks(days: CourseDay[], places: Place[]): OffSeasonPick[] {
+  const dates = days.map((d) => d.date);
+  if (!dates.length) return [];
+  const inCourse = new Set(days.flatMap((d) => d.stops.map((x) => x.placeId)));
+  const date = days.find((d) => d.stops.length)?.date ?? dates[0];
+  const taken = new Set<string>();
+  return places
+    .filter((p) => dates.every((iso) => offSeason(p, iso)?.skip))
+    .sort((a, b) => b.popularity - a.popularity)
+    .slice(0, 4)
+    .map((p) => {
+      const instead = seasonAlternatives(p, date, places.filter((q) => !taken.has(q.id)));
+      instead.forEach((q) => taken.add(q.id));
+      return { name: p.name, emoji: p.emoji, text: offSeason(p, date)!.text, instead: instead.map((q) => ({ placeId: q.id, name: q.name, emoji: q.emoji, inCourse: inCourse.has(q.id) })) };
+    });
 }
 
 /** 왜 이 순서인지: 동선, 제철, 실내, 휴무, 축제. 실제 자료가 있는 것만 말한다. */
@@ -1278,7 +1331,7 @@ function courseReasons(region: RegionData, days: CourseDay[], places: Place[], c
   const visited = days.flatMap((d) => d.stops.filter((x) => !x.meal).map((x) => ({ p: byId.get(x.placeId ?? ''), date: d.date })));
   const month = (iso: string) => Number(iso.slice(5, 7));
   const list = (n: string[]) => `${[...new Set(n)].slice(0, 3).join(', ')}${new Set(n).size > 3 ? ' 등' : ''}`;
-  const now = visited.filter((v) => v.p?.months?.includes(month(v.date))).map((v) => v.p!.name);
+  const now = visited.filter((v) => v.p?.months?.includes(month(v.date)) || (v.p?.seasonal && v.p.seasonal.off !== 'closed' && v.p.seasonal.months.includes(month(v.date)))).map((v) => v.p!.name);
   if (now.length) out.push(`${month(visited[0].date)}월에 가기 좋은 곳을 먼저 넣었어요: ${list(now)}`);
   const indoor = visited.filter((v) => v.p?.indoor).map((v) => v.p!.name);
   const c = region.climate?.[month(days[0].date) - 1];
@@ -1414,13 +1467,15 @@ export function stopAlternatives(course: Course, day: number, index: number, pla
   const st = d?.stops[index];
   if (!d || !st) return [];
   const used = new Set(course.days.flatMap((x) => x.stops.map((s) => s.placeId)));
+  // 그날 쉬거나 철이 지나 볼 수 없는 곳은 권하지 않는다
+  places = places.filter((p) => !isClosedOn(p, d.date) && !offSeason(p, d.date)?.skip);
   const wantMeal = !!st.meal;
   const kindOk = (p: Place, strict: boolean) => (wantMeal ? isMealPlace(p) || p.kind === 'cafe' : !isMealPlace(p) && (!strict || p.kind !== 'cafe' || st.kind === 'cafe'));
   // 명소 자리엔 명소 먼저, 모자라면 카페도
   let pool = places.filter((p) => !used.has(p.id) && kindOk(p, true));
   if (pool.length < 4) pool = places.filter((p) => !used.has(p.id) && kindOk(p, false));
   return pool
-    .map((p) => ({ p, s: haversineKm(st, p) - p.popularity * 0.3 - (p.rating ?? 0) * 0.2 }))
+    .map((p) => ({ p, s: haversineKm(st, p) - p.popularity * 0.3 - (p.rating ?? 0) * 0.2 + (offSeason(p, d.date) ? 2 : 0) }))
     .sort((a, b) => a.s - b.s)
     .slice(0, limit)
     .map((x) => x.p);
@@ -1447,6 +1502,7 @@ export function editCourseStop(course: Course, day: number, index: number, edit:
       const p = edit.place;
       const len = old.meal ? oldLen : p.durationMin;
       stops[index] = { ...toStop(p, startMin, undefined, old.meal), end: hhmm(startMin + len) };
+      markOffSeason(stops[index], [p], d.date);
     } else {
       const len = Math.max(15, Math.min(600, edit.minutes ?? oldLen));
       stops[index] = { name: edit.name.trim().slice(0, 40) || '직접 넣은 일정', kind: old.kind, emoji: '📝', area: edit.area?.trim() || old.area, start: old.start, end: hhmm(startMin + len), cost: Math.max(0, Math.round(edit.cost ?? 0)), ...(old.meal ? { meal: old.meal } : {}), note: '직접 넣음', lat: old.lat, lng: old.lng };

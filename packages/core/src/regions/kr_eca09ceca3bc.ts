@@ -181,6 +181,14 @@ export const region: RegionData = {
    "tip": "서우봉과 함께",
    "approximateAddress": true,
    "indoor": false,
+   "seasonal": {
+    "months": [
+     7,
+     8
+    ],
+    "what": "해수욕",
+    "off": "less"
+   },
    "source": "https://www.jeju.com/blog/spots-jeju-east-attractions"
   },
   {
@@ -199,6 +207,14 @@ export const region: RegionData = {
    "phone": "+82647287752",
    "website": "https://www.visitjeju.net/kr/detail/view?contentsid=CONT_000000000500083",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     7,
+     8
+    ],
+    "what": "해수욕",
+    "off": "less"
+   },
    "source": "https://www.jeju.com/blog/spots-jeju-east-attractions"
   },
   {
@@ -326,6 +342,15 @@ export const region: RegionData = {
     10,
     11
    ],
+   "seasonal": {
+    "months": [
+     9,
+     10,
+     11
+    ],
+    "what": "억새",
+    "off": "less"
+   },
    "source": "https://www.jeju.com/blog/spots-jeju-east-attractions",
    "lastEntry": "17:00"
   },
@@ -406,6 +431,14 @@ export const region: RegionData = {
    "address": "애월읍 곽지리 1565",
    "phone": "+10647283985",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     7,
+     8
+    ],
+    "what": "해수욕",
+    "off": "less"
+   },
    "source": "https://www.jeju.com/blog/spots-jeju-west-attractions"
   },
   {
@@ -422,6 +455,14 @@ export const region: RegionData = {
    "hours": "종일",
    "approximateAddress": true,
    "indoor": false,
+   "seasonal": {
+    "months": [
+     7,
+     8
+    ],
+    "what": "해수욕",
+    "off": "less"
+   },
    "source": "https://www.jeju.com/blog/spots-jeju-west-attractions"
   },
   {
@@ -440,6 +481,14 @@ export const region: RegionData = {
    "phone": "+82647287672",
    "website": "http://www.visitjeju.net/ko/tourView.jto?menuCd=DOM_000001718002000000&areaId=CONT_000000000500079",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     7,
+     8
+    ],
+    "what": "해수욕",
+    "off": "less"
+   },
    "source": "https://www.jeju.com/blog/spots-jeju-west-attractions"
   },
   {
@@ -484,6 +533,15 @@ export const region: RegionData = {
     11,
     12
    ],
+   "seasonal": {
+    "months": [
+     9,
+     10,
+     11
+    ],
+    "what": "억새",
+    "off": "less"
+   },
    "source": "https://www.jeju.com/blog/spots-jeju-west-attractions"
   },
   {
@@ -638,6 +696,16 @@ export const region: RegionData = {
     1,
     2
    ],
+   "seasonal": {
+    "months": [
+     11,
+     12,
+     1,
+     2
+    ],
+    "what": "동백",
+    "off": "less"
+   },
    "source": "https://www.jeju.com/blog/spots-jeju-west-attractions",
    "lastEntry": "17:00"
   },
@@ -833,6 +901,15 @@ export const region: RegionData = {
     12,
     1
    ],
+   "seasonal": {
+    "months": [
+     11,
+     12,
+     1
+    ],
+    "what": "감귤",
+    "off": "less"
+   },
    "source": "https://www.jeju.com/blog/spots-jeju-january-festivals-events",
    "closedDates": [
     [
@@ -1299,7 +1376,7 @@ export const region: RegionData = {
    "popularity": 4,
    "emoji": "🍽️",
    "note": "김밥",
-   "address": "동문동로 2",
+   "address": "서귀포시 동문동로 2",
    "phone": "+82647628927",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=Q8ROhfWrB6g"
@@ -1334,7 +1411,7 @@ export const region: RegionData = {
    "costUnknown": true,
    "popularity": 4,
    "emoji": "🍽️",
-   "address": "용금로 501 한양동뷔페",
+   "address": "한경면 용금로 501",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=Ho31v4yryLY"
   },
@@ -1350,7 +1427,7 @@ export const region: RegionData = {
    "costUnknown": true,
    "popularity": 4,
    "emoji": "🍽️",
-   "address": "51 Yeonsin-ro",
+   "address": "제주시 연신로 51",
    "phone": "+82648057158",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=A6fLtxFNRaI"
@@ -1403,7 +1480,7 @@ export const region: RegionData = {
    "costUnknown": true,
    "popularity": 3,
    "emoji": "🍽️",
-   "address": "안덕면 사계리 2820-4",
+   "address": "안덕면 산방로 378",
    "phone": "+82647945558",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=Q8ROhfWrB6g"
@@ -1439,7 +1516,7 @@ export const region: RegionData = {
    "popularity": 3,
    "emoji": "🍽️",
    "note": "회",
-   "address": "대한민국 제주특별자치도 제주시 연동 262-24",
+   "address": "제주시 연동3길 35",
    "phone": "+82647470317",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=i2vz7cKmj-s"
@@ -1457,7 +1534,7 @@ export const region: RegionData = {
    "popularity": 3,
    "emoji": "🍽️",
    "note": "해장국 · 같은 이름의 지점이 더 있음",
-   "address": "30-4 Seongsanjungang-ro, Seongsan-eup",
+   "address": "성산읍 성산중앙로 30-4",
    "phone": "+82647824978",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=Q8ROhfWrB6g"
@@ -1475,7 +1552,7 @@ export const region: RegionData = {
    "popularity": 3,
    "emoji": "🍽️",
    "note": "고기국수·접착뼈국 · 같은 이름의 지점이 더 있음",
-   "address": "도남동 915",
+   "address": "제주시 서문로 9-1",
    "phone": "+82647277080",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=Q8ROhfWrB6g"

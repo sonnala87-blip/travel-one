@@ -421,7 +421,7 @@ export const region: RegionData = {
    "popularity": 4,
    "emoji": "☕",
    "note": "빵집 · 같은 이름의 지점이 더 있음",
-   "address": "석사동 796-2",
+   "address": "춘천시 퇴계로 191",
    "phone": "+82332550008",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=rJ9Sz7mOcZE"
@@ -475,7 +475,7 @@ export const region: RegionData = {
    "popularity": 3,
    "emoji": "🍽️",
    "note": "막국수·닭갈비",
-   "address": "29 Gongji-ro",
+   "address": "춘천시 공지로 29",
    "phone": "+82332615775",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=Pc4Xt4MHg1o"
@@ -510,7 +510,7 @@ export const region: RegionData = {
    "costUnknown": true,
    "popularity": 3,
    "emoji": "🍽️",
-   "address": "공지로242번길 25 1층",
+   "address": "춘천시 공지로242번길 25",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=iSb8VImtvP8"
   }

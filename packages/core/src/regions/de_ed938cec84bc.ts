@@ -175,6 +175,17 @@ export const region: RegionData = {
    "phone": "+4983623002950",
    "website": "https://www.forggensee-schifffahrt.de/",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "what": "호수에 물이 차는",
+    "off": "gone"
+   },
    "source": "https://www.openstreetmap.org"
   },
   {

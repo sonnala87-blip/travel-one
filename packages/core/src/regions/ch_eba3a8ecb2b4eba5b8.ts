@@ -66,6 +66,19 @@ export const region: RegionData = {
    "phone": "+41412271717",
    "website": "http://www.museggmauer.ch",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "what": "탑 입장",
+    "off": "less"
+   },
    "source": "https://www.openstreetmap.org"
   },
   {

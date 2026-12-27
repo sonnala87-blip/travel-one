@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DESTINATIONS, HOURS_UNKNOWN, checkedCities, courseItinerary, isClosedOn, minutesOf, placeDataLevel, placesFor, regionFor, searchHotels, seasonInfo, skippedTransport, suggestCourses, ownHotel, cityInfoFor, haversineKm, type PlanRequest } from '../src/index';
+import { DESTINATIONS, HOURS_UNKNOWN, checkedCities, courseItinerary, isClosedOn, minutesOf, monthRange, offSeason, offSeasonFor, stopAlternatives, placeDataLevel, placesFor, regionFor, searchHotels, seasonInfo, skippedTransport, suggestCourses, ownHotel, cityInfoFor, haversineKm, type PlanRequest } from '../src/index';
 
 const jeju = (startDate: string, endDate: string): PlanRequest => ({ country: 'KR', city: '제주', startDate, endDate, travelers: 2, budget: 1_500_000 });
 
@@ -148,4 +148,71 @@ describe('항공권·교통편 없이 넘어가기', () => {
       const last = c.days[3].stops.at(-1);
       if (last) expect(last.end <= '18:00').toBe(true);
     });
+});
+
+describe('철이 안 맞는 볼거리', () => {
+  const course = async (country: string, city: string, startDate: string, endDate: string) => {
+    const req: PlanRequest = { country, city, startDate, endDate, travelers: 2, budget: 5_000_000 };
+    const f = skippedTransport(req);
+    return suggestCourses(req, f, (await searchHotels(req, f))[0]);
+  };
+
+  it('달을 이어서 읽는다', () => {
+    expect(monthRange([3, 4, 11])).toBe('3~4월·11월');
+    expect(monthRange([11, 12, 1, 2])).toBe('11~2월');
+    expect(monthRange([5])).toBe('5월');
+  });
+
+  it('12월 삼척 코스에는 장미공원이 없고, 이유와 겨울에 갈 수 있는 대안이 있다', async () => {
+    for (const c of await course('KR', '동해·삼척', '2026-12-28', '2026-12-31')) {
+      expect(c.days.flatMap((d) => d.stops).some((x) => x.name === '삼척장미공원')).toBe(false);
+      const pick = c.offSeason?.find((x) => x.name === '삼척장미공원');
+      expect(pick?.text).toBe('장미 시기는 5~6월이에요');
+      expect(pick?.instead.length).toBeGreaterThan(0);
+    }
+    expect((await course('KR', '동해·삼척', '2027-05-20', '2027-05-23'))[0].offSeason?.some((x) => x.name === '삼척장미공원') ?? false).toBe(false);
+  });
+
+  it('철을 안 타는 구경거리가 있는 곳은 남기고 제철이 아니라고 알린다', () => {
+    const ueno = placesFor('JP', '도쿄').find((p) => p.name === '우에노 공원')!;
+    expect(offSeason(ueno, '2026-12-28')).toEqual({ skip: false, text: '벚꽃 시기는 3~4월이에요' });
+    expect(offSeason(ueno, '2027-04-01')).toBeUndefined();
+  });
+
+  it('이미 짠 일정도 알려 주고, 일정에 있는 곳은 대안으로 다시 권하지 않는다', () => {
+    const first = offSeasonFor('KR', '동해·삼척', '삼척장미공원', '2026-12-29')!;
+    expect(first.instead.length).toBe(2);
+    expect(offSeasonFor('KR', '동해·삼척', '삼척장미공원', '2026-12-29', [first.instead[0]])!.instead).not.toContain(first.instead[0]);
+    expect(offSeasonFor('KR', '동해·삼척', '삼척장미공원', '2027-05-20')).toBeUndefined();
+  });
+
+  it('모든 도시, 열두 달: 볼 수 없는 곳이 코스·대안·바꿀 곳에 없고 도착한 날부터 빈 날이 없다', async () => {
+    const bad: string[] = [];
+    for (const d of DESTINATIONS)
+      for (const { name } of d.cities) {
+        const places = placesFor(d.code, name);
+        const byId = new Map(places.map((p) => [p.id, p]));
+        for (let m = 1; m <= 12; m++) {
+          const mm = String(m).padStart(2, '0');
+          const cs = await course(d.code, name, `2027-${mm}-12`, `2027-${mm}-15`);
+          for (const c of cs.slice(0, 3)) {
+            for (const day of c.days) {
+              for (const st of day.stops) {
+                const p = byId.get(st.placeId ?? '');
+                const off = p && offSeason(p, day.date);
+                if (off?.skip) bad.push(`${name} ${m}월 ${p!.name}`);
+                if (off && !off.skip && st.offSeason !== off.text) bad.push(`${name} ${m}월 ${p!.name} 안내 없음`);
+              }
+              if (day.stops[0] && stopAlternatives(c, day.day, 0, places).some((p) => offSeason(p, day.date)?.skip)) bad.push(`${name} ${m}월 바꿀 곳`);
+            }
+            for (const x of c.offSeason ?? []) {
+              if (!x.instead.length) bad.push(`${name} ${m}월 ${x.name} 대안 없음`);
+              if (x.instead.some((q) => offSeason(byId.get(q.placeId)!, `2027-${mm}-13`))) bad.push(`${name} ${m}월 대안도 철이 안 맞음`);
+            }
+            if (c.days.slice(1, -1).some((x) => !x.stops.length)) bad.push(`${name} ${m}월 빈 날 (${c.theme})`);
+          }
+        }
+      }
+    expect(bad).toEqual([]);
+  }, 60_000);
 });

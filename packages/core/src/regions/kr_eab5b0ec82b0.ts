@@ -297,7 +297,7 @@ export const region: RegionData = {
    "popularity": 5,
    "emoji": "☕",
    "note": "단팥빵·야채빵",
-   "address": "중앙로1가 12-2",
+   "address": "군산시 중앙로 177",
    "phone": "+10634452772",
    "website": "http://leesungdang1945.com",
    "indoor": true,
@@ -316,7 +316,7 @@ export const region: RegionData = {
    "popularity": 5,
    "emoji": "🍽️",
    "note": "소고기뭇국",
-   "address": "구영3길 63",
+   "address": "군산시 구영3길 63",
    "phone": "+82634465491",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=a9HJtXNYwsY"
@@ -351,7 +351,7 @@ export const region: RegionData = {
    "popularity": 5,
    "emoji": "🍽️",
    "note": "짬뽕 · 같은 이름의 지점이 더 있음",
-   "address": "미원동 332",
+   "address": "군산시 월명로 382",
    "phone": "+82634458412",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=-5dS1JM3xGU"
@@ -368,7 +368,7 @@ export const region: RegionData = {
    "costUnknown": true,
    "popularity": 5,
    "emoji": "☕",
-   "approximateAddress": true,
+   "address": "군산시 구영5길 68",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=lmOC-6qKNB8"
   },
@@ -385,7 +385,7 @@ export const region: RegionData = {
    "popularity": 4,
    "emoji": "🍽️",
    "note": "고추짜장",
-   "address": "미원동 87",
+   "address": "군산시 미원로 87",
    "phone": "+10634672905",
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=lmOC-6qKNB8"

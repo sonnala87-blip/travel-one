@@ -163,6 +163,14 @@ export const region: RegionData = {
    "tip": "5월 철쭉, 10월 억새",
    "address": "산청군 차황면 법평리",
    "indoor": false,
+   "seasonal": {
+    "months": [
+     5,
+     10
+    ],
+    "what": "철쭉·억새",
+    "off": "gone"
+   },
    "source": "https://allseason.co.kr/sancheong/"
   },
   {
@@ -365,6 +373,58 @@ export const region: RegionData = {
    "approximateAddress": true,
    "phone": "+82559727009",
    "source": "https://overturemaps.org"
+  },
+  {
+   "id": "kr-진주·산청-y01",
+   "name": "철도문화공원",
+   "kind": "nature",
+   "area": "망경",
+   "lat": 35.17836,
+   "lng": 128.08895,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 3,
+   "emoji": "🌿",
+   "hoursGuess": "08:00~18:00",
+   "tip": "옛 진주역",
+   "address": "강남동 245-242",
+   "source": "https://www.youtube.com/watch?v=dugoUOhDg0M"
+  },
+  {
+   "id": "kr-진주·산청-y02",
+   "name": "지리산 천왕봉",
+   "kind": "nature",
+   "area": "중산리",
+   "lat": 35.33695,
+   "lng": 127.73058,
+   "durationMin": 480,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 3,
+   "emoji": "🌿",
+   "hoursGuess": "08:00~18:00",
+   "tip": "종일 산행",
+   "approximateAddress": true,
+   "source": "https://www.youtube.com/watch?v=OB56IIDdO1E"
+  },
+  {
+   "id": "kr-진주·산청-y03",
+   "name": "문산선지국",
+   "kind": "food",
+   "area": "진성 근교",
+   "lat": 35.16956,
+   "lng": 128.16236,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 3,
+   "emoji": "🍽️",
+   "note": "선지국",
+   "address": "783-1 Somun-ri, Munsan-eup",
+   "phone": "+82557618288",
+   "indoor": true,
+   "source": "https://www.youtube.com/watch?v=iI0pLZvqGzI"
   }
  ],
  "unplaced": [

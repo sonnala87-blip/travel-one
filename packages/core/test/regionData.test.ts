@@ -13,6 +13,14 @@ describe('조사한 지역 데이터', () => {
       }
   });
 
+  it('가격을 모르는 고급 숙소를 싼 값으로 넣지 않는다', async () => {
+    const req: PlanRequest = { country: 'JP', city: '교토', startDate: '2027-01-26', endDate: '2027-01-28', travelers: 2, budget: 3_000_000 };
+    const hs = await searchHotels(req, skippedTransport(req));
+    const rate = (n: string) => hs.find((h) => h.name.includes(n))!;
+    expect(rate('Banyan Tree').nightlyRate).toBeGreaterThan(rate('포털 호텔').nightlyRate);
+    expect(rate('Banyan Tree').priceEstimated).toBe(true);
+  });
+
   it('조사한 국내 도시는 모두 목록에서 고를 수 있다', () => {
     const cities = DESTINATIONS.find((d) => d.code === 'KR')!.cities.map((c) => c.name);
     for (const c of checkedCities('KR')) expect(cities).toContain(c);

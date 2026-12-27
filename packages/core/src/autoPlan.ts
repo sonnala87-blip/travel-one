@@ -512,6 +512,12 @@ const HOTEL_KINDS: Array<{ suffix: string; stars: number; factor: number; emoji:
 /** 가격을 모르는 실제 숙소: 성급별로 어림한 배수. */
 const STAR_FACTOR: Record<number, number> = { 1: 0.5, 2: 0.6, 3: 1, 4: 1.4, 5: 2.3 };
 
+/** 성급을 확인하지 못한 숙소: 널리 알려진 이름으로 예산용 등급만 어림한다 (화면에는 성급으로 보여 주지 않는다). */
+const LUXURY_HOTEL = /banyan tree|st\.? regis|grand hyatt|park hyatt|intercontinental|인터컨티넨탈|shangri|four seasons|ritz.?carlton|\bW (?:taipei|seoul|osaka|hotel)|fauchon|sindhorn|신라호텔|롯데호텔|시그니엘|파라다이스|조선 ?팰리스|inspire entertainment|반얀트리/i;
+const UPSCALE_HOTEL = /hilton|힐튼|hyatt|하얏트|ハイアット|marriott|메리어트|sheraton|쉐라톤|autograph|le m[ée]ridien|crown ?e? plaza|크라운 ?플라자|doubletree|double tree|courtyard|코트야드|novotel|노보텔|grand mercure|centara grand|stanford|스탠포드|royal park|로열 파크|melia|autograph|알펜시아|sono calm|소노캄|한화리조트|포레스트 리솜/i;
+const BUDGET_HOTEL = /hostel|호스텔|게스트하우스|guest ?house|pocket hotel|hilton garden|tru by|ibis|toyoko|토요코|holiday inn express/i;
+const guessStars = (name: string) => (BUDGET_HOTEL.test(name) ? (/hostel|호스텔|게스트하우스|guest ?house/i.test(name) ? 2 : 3) : LUXURY_HOTEL.test(name) ? 5 : UPSCALE_HOTEL.test(name) ? 4 : 3);
+
 export class MockHotelProvider implements HotelSearchProvider {
   readonly name = '예시';
   async searchHotels(q: HotelQuery): Promise<HotelOffer[]> {
@@ -520,7 +526,7 @@ export class MockHotelProvider implements HotelSearchProvider {
     const known = regionFor(q.country, q.city)?.hotels ?? [];
     if (known.length >= 3)
       // 조사한 도시는 실제 숙소. 가격은 확인한 때의 1박 최저가라 고른 날짜와 다를 수 있다 (priceBasis로 알린다)
-      return known.map((h, i) => ({ ...h, rate: h.priceFrom ?? round1000(info.baseRoom * (STAR_FACTOR[h.stars ?? 3] ?? 1)), i })).map((h) => ({
+      return known.map((h, i) => ({ ...h, rate: h.priceFrom ?? round1000(info.baseRoom * (STAR_FACTOR[h.stars ?? guessStars(h.name)] ?? 1)), i })).map((h) => ({
         id: `rg-${h.i}`,
         name: h.name,
         area: h.area,

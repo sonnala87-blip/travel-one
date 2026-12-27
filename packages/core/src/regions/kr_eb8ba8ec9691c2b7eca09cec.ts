@@ -624,6 +624,15 @@ export const region: RegionData = {
    "listedOnly": true,
    "website": "http://resom.co.kr/forest/",
    "source": "http://resom.co.kr/forest/"
+  },
+  {
+   "name": "청풍힐호텔",
+   "area": "청풍",
+   "lat": 37.01952,
+   "lng": 128.17912,
+   "listedOnly": true,
+   "phone": "+82436407000",
+   "source": "https://overturemaps.org"
   }
  ],
  "gifts": [

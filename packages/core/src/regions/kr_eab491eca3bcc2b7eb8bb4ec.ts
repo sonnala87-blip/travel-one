@@ -129,7 +129,7 @@ export const region: RegionData = {
    "costUnknown": true,
    "popularity": 3,
    "emoji": "🛍️",
-   "hours": "11:00~21:00 (운영 시간 확인)",
+   "hoursGuess": "11:00~21:00",
    "tip": "가게마다 시간 다름",
    "address": "동구 서석로 37",
    "phone": "+827041391252",
@@ -237,7 +237,7 @@ export const region: RegionData = {
    "cost": 0,
    "popularity": 3,
    "emoji": "🛍️",
-   "hours": "11:00~21:00 (운영 시간 확인)",
+   "hoursGuess": "11:00~21:00",
    "address": "담양군 담양읍 깊은실길 2-17",
    "phone": "+82613831710",
    "source": "https://allseason.co.kr/damyang/"

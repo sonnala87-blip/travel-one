@@ -116,7 +116,7 @@ export const region: RegionData = {
    "cost": 0,
    "popularity": 5,
    "emoji": "🛍️",
-   "hours": "11:00~21:00 (운영 시간 확인)",
+   "hoursGuess": "11:00~21:00",
    "tip": "가게마다 시간이 다름. 주말 혼잡",
    "approximateAddress": true,
    "source": "https://allseason.co.kr/gyeongju/"

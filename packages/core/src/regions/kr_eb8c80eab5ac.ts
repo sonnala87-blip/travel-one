@@ -67,7 +67,7 @@ export const region: RegionData = {
    "costUnknown": true,
    "popularity": 5,
    "emoji": "🛍️",
-   "hours": "11:00~21:00 (운영 시간 확인)",
+   "hoursGuess": "11:00~21:00",
    "address": "대구광역시 삼덕1가 35-2번지",
    "approximateAddress": true,
    "phone": "+82534259316",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DESTINATIONS, checkedCities, courseItinerary, isClosedOn, minutesOf, placeDataLevel, placesFor, regionFor, searchHotels, seasonInfo, skippedTransport, suggestCourses, ownHotel, cityInfoFor, haversineKm, type PlanRequest } from '../src/index';
+import { DESTINATIONS, HOURS_UNKNOWN, checkedCities, courseItinerary, isClosedOn, minutesOf, placeDataLevel, placesFor, regionFor, searchHotels, seasonInfo, skippedTransport, suggestCourses, ownHotel, cityInfoFor, haversineKm, type PlanRequest } from '../src/index';
 
 const jeju = (startDate: string, endDate: string): PlanRequest => ({ country: 'KR', city: '제주', startDate, endDate, travelers: 2, budget: 1_500_000 });
 
@@ -22,12 +22,28 @@ describe('조사한 지역 데이터', () => {
   });
 
   it('반나절 넘게 걸리는 대표 명소는 온종일 있는 날에 넣는다', async () => {
-    for (const [country, city, name] of [['VN', '다낭', '바나힐'], ['JP', '오사카', '유니버설 스튜디오 재팬']]) {
+    for (const [country, city, name] of [['VN', '다낭', '바나힐'], ['JP', '오사카', '유니버설 스튜디오 재팬'], ['CH', '인터라켄', '융프라우요흐']]) {
       const req: PlanRequest = { country, city, startDate: '2027-04-13', endDate: '2027-04-16', travelers: 2, budget: 3_000_000 };
       const f = skippedTransport(req);
       const c = (await suggestCourses(req, f, (await searchHotels(req, f))[0])).find((x) => x.theme === 'classic')!;
       expect(c.days.slice(1, -1).some((d) => d.stops.some((s) => s.name.includes(name))), city).toBe(true);
     }
+  });
+
+  it('도시 목록의 모든 도시에 조사 자료가 있고, 운영 시간을 모르면 추정 시간을 내보이지 않는다', async () => {
+    for (const d of DESTINATIONS) for (const c of d.cities) expect(placeDataLevel(d.code, c.name), `${d.code} ${c.name}`).toBe('checked');
+    const req: PlanRequest = { country: 'FR', city: '파리', startDate: '2027-07-13', endDate: '2027-07-16', travelers: 2, budget: 5_000_000 };
+    const f = skippedTransport(req);
+    const byId = new Map(placesFor('FR', '파리').map((p) => [p.id, p]));
+    let seen = 0;
+    for (const c of await suggestCourses(req, f, (await searchHotels(req, f))[0]))
+      for (const s of c.days.flatMap((d) => d.stops)) {
+        const p = byId.get(s.placeId ?? '');
+        if (!p?.hoursGuess) continue;
+        seen++;
+        expect(s.hours).toBe(HOURS_UNKNOWN);
+      }
+    expect(seen).toBeGreaterThan(0);
   });
 
   it('조사한 국내 도시는 모두 목록에서 고를 수 있다', () => {

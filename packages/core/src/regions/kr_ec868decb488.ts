@@ -64,7 +64,7 @@ export const region: RegionData = {
    "costUnknown": true,
    "popularity": 3,
    "emoji": "📸",
-   "hours": "10:00~17:00 (운영 시간 확인)",
+   "hoursGuess": "10:00~17:00",
    "tip": "케이블카. 바람이 세면 운행 중단",
    "address": "설악산로 1085",
    "indoor": false,

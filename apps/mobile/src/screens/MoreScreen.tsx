@@ -57,6 +57,7 @@ export function MoreScreen() {
           testID="more-coach-reset"
         />
       </Card>
+      <Sub>장소·식당·숙소 위치: © OpenStreetMap contributors (ODbL), Overture Maps · 평년 날씨: NOAA GSOD</Sub>
       <Sub>Travel One v0.5 · {l.trip.name}</Sub>
     </Screen>
   );

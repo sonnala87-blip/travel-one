@@ -158,7 +158,7 @@ export const region: RegionData = {
    "costUnknown": true,
    "popularity": 5,
    "emoji": "📸",
-   "hours": "10:00~17:00 (운영 시간 확인)",
+   "hoursGuess": "10:00~17:00",
    "tip": "운영시간·요금 확인",
    "approximateAddress": true,
    "source": "https://namu.wiki/w/%ED%95%9C%EA%B5%AD%EA%B4%80%EA%B4%91100%EC%84%A0"

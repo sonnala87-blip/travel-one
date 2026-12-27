@@ -117,7 +117,7 @@ export function CheckedNotes({ region }: { region: RegionData }) {
         </>
       ) : null}
       <Sub style={{ marginTop: 8 }}>
-        {day(region.checkedAt)}에 여행 사이트·블로그·관광청 글로 조사했어요. 요금과 시간은 바뀔 수 있으니 가기 전에 한 번 더 확인해 주세요. 장소를 누르면 확인한 곳을 볼 수 있어요. 위치: 공개 지도 (© OpenStreetMap contributors, Foursquare 등).
+        {day(region.checkedAt)}에 여행 사이트·블로그·관광청 글로 조사했어요. 요금과 시간은 바뀔 수 있으니 가기 전에 한 번 더 확인해 주세요. 장소를 누르면 확인한 곳을 볼 수 있어요. 위치: 공개 지도 (© OpenStreetMap contributors, Overture Maps).
       </Sub>
     </View>
   );

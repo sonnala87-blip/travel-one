@@ -2,7 +2,7 @@
 import { transportKind } from '../tripTransport';
 import React, { useRef, useState } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
-import { DEFAULT_CATEGORIES, clockToMin, diffItinerary, localDayIndex, isClosedAt, isDomesticGround, isLateAt, isNowSlot, moveInList, retimeDay, stopForDay, transferOnDay, type ItineraryItem } from '@travel-one/core';
+import { DEFAULT_CATEGORIES, HOURS_UNKNOWN, clockToMin, diffItinerary, localDayIndex, isClosedAt, isDomesticGround, isLateAt, isNowSlot, moveInList, retimeDay, stopForDay, transferOnDay, type ItineraryItem } from '@travel-one/core';
 import { useNavigation } from '@react-navigation/native';
 import { useApp } from '../store';
 import type { Nav } from '../navigation';
@@ -404,7 +404,7 @@ export function ItineraryScreen() {
                         {i.original ? ' (재설계로 바뀜)' : ''}
                         {i.isUserLocked ? ' 📌' : ''}
                         {/* 영업시간은 이름 옆에 작게 (Son 2026-12-17) */}
-                        {tg?.stop.hours && !flight && i.category !== '숙박' ? <Text testID="itin-hours" style={{ fontSize: Math.round(11 * C.font), fontWeight: '600', color: closed ? C.spent : C.mute }}>{`  영업 ${tg.stop.hours}`}</Text> : null}
+                        {tg?.stop.hours && !flight && i.category !== '숙박' ? <Text testID="itin-hours" style={{ fontSize: Math.round(11 * C.font), fontWeight: '600', color: closed ? C.spent : C.mute }}>{tg.stop.hours === HOURS_UNKNOWN ? `  ${HOURS_UNKNOWN}` : `  영업 ${tg.stop.hours}`}</Text> : null}
                       </Text>
                       <Text style={[s.body, s.num, { marginLeft: 8 }, i.isPaid && { color: C.mute }]}>{i.isPaid ? '낸 돈' : won(i.estimatedCost)}</Text>
                     </Row>

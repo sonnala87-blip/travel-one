@@ -980,7 +980,7 @@ function toStop(p: Place, start: number, travel: Travel | undefined, meal?: Cour
     ...(meal ? { meal } : {}),
     ...(p.note ? { note: p.note } : {}),
     ...(p.tip ? { tip: p.tip } : {}),
-    ...(p.hours ? { hours: p.hours } : {}),
+    ...(p.hours ? { hours: p.hours } : p.hoursGuess ? { hours: HOURS_UNKNOWN } : {}),
     ...(p.rating != null ? { rating: p.rating } : {}),
     ...(travel ? { travel } : {}),
     lat: p.lat,
@@ -1013,9 +1013,20 @@ export function fitsHours(hours: string | undefined, arrive: number, stay: numbe
   return arrive >= h[0] && arrive + stay <= h[1];
 }
 
+/** 운영 시간을 확인하지 못한 곳에 보여 주는 말. */
+export const HOURS_UNKNOWN = '운영 시간 확인 필요';
+
+/** 배치할 때 쓰는 시간대. 추정 시간대보다 오래 머무는 곳(놀이공원)은 닫는 시각을 늦춰 본다. */
+function placeWindow(p: Place): [number, number] | null {
+  if (p.hours) return openHours(p.hours);
+  const g = openHours(p.hoursGuess);
+  return g && [g[0], Math.max(g[1], g[0] + p.durationMin + 60)];
+}
+
 /** 영업시간에 더해 매표·주문 마감과 식당 쉬는 시간까지 본다. */
 function fitsPlace(p: Place, arrive: number): boolean {
-  if (!fitsHours(p.hours, arrive, p.durationMin)) return false;
+  const h = placeWindow(p);
+  if (h && (arrive < h[0] || arrive + p.durationMin > h[1])) return false;
   if (p.lastEntry && !(p.lastEntry < '05:00') && arrive > clockMin(p.lastEntry)) return false;
   const b = openHours(p.breakTime);
   return !b || arrive + p.durationMin <= b[0] || arrive >= b[1];
@@ -1094,7 +1105,7 @@ function schedule(theme: CourseTheme, hotel: Pt, route: Place[], win: { start: n
     const p = queue.shift()!;
     maybeMeals(p);
     const arrive = t + estimateTravel(cur, p, info, travelers).minutes;
-    const h = openHours(p.hours);
+    const h = placeWindow(p);
     if (!fitsPlace(p, arrive)) {
       if (h && arrive < h[0] && h[0] - arrive <= 90 && h[0] + p.durationMin <= h[1]) {
         t += h[0] - arrive;
@@ -1175,7 +1186,9 @@ export function buildCourse(theme: CourseTheme, req: PlanRequest, flight: Flight
       const route = optimizeRoute(hotelPt, list.sort((a, b) => Number(a.kind === 'night') - Number(b.kind === 'night')));
       const ordered = [...route.filter((p) => p.kind !== 'night'), ...route.filter((p) => p.kind === 'night')];
       const sch = schedule(theme, hotelPt, ordered, w, meals, usedMeals, info, req.travelers);
-      return { ok: sch.end <= w.end + 15, sch };
+      // 문 여는 시간에 안 맞아 빠진 곳이 있으면 안 된다 (다녀온 곳으로 치면 다른 날에도 못 넣는다)
+      const placed = new Set(sch.stops.map((x) => x.placeId));
+      return { ok: sch.end <= w.end + 15 && list.every((p) => placed.has(p.id)), sch };
     };
     const chosen: Place[] = [];
     let result: Sched | undefined;

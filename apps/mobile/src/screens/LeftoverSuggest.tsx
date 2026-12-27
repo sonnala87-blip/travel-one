@@ -215,7 +215,7 @@ export function LeftoverSuggest({ open, onClose, onManual }: { open: boolean; on
           const go = estimateTravel(sl.from, p, info, travelers);
           const back = sl.next ? estimateTravel(p, sl.next, info, travelers) : { minutes: 0 };
           const at = sl.free + go.minutes;
-          if (at + p.durationMin + back.minutes > sl.until || isClosedAt(p.hours, at, p.durationMin)) continue;
+          if (at + p.durationMin + back.minutes > sl.until || isClosedAt(p.hours ?? p.hoursGuess, at, p.durationMin)) continue;
           taken.add(key);
           places.push({
             id: `place-${p.id}`,

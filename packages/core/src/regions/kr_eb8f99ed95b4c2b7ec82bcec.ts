@@ -99,7 +99,7 @@ export const region: RegionData = {
    "costUnknown": true,
    "popularity": 5,
    "emoji": "📸",
-   "hours": "10:00~17:00 (운영 시간 확인)",
+   "hoursGuess": "10:00~17:00",
    "tip": "운영시간·요금 확인",
    "address": "2-109 Mukhojin-dong",
    "approximateAddress": true,

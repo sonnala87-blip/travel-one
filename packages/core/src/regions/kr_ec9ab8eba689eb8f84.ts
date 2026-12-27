@@ -62,7 +62,7 @@ export const region: RegionData = {
    "costUnknown": true,
    "popularity": 3,
    "emoji": "📸",
-   "hours": "10:00~17:00 (운영 시간 확인)",
+   "hoursGuess": "10:00~17:00",
    "tip": "날씨와 운행 확인",
    "address": "울릉군 울릉읍 약수터길 99",
    "phone": "+82547917960",

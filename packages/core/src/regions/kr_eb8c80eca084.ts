@@ -140,7 +140,7 @@ export const region: RegionData = {
    "costUnknown": true,
    "popularity": 3,
    "emoji": "📸",
-   "hours": "10:00~17:00 (운영 시간 확인)",
+   "hoursGuess": "10:00~17:00",
    "tip": "동물원과 놀이공원",
    "address": "사정공원로 70",
    "phone": "+82425804820",

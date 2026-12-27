@@ -24,6 +24,8 @@ export interface Place {
   emoji: string;
   /** 영업·운영 시간 메모. */
   hours?: string;
+  /** 운영 시간을 확인하지 못한 곳을 배치할 때만 쓰는 추정 시간대. 화면에는 운영 시간으로 보여 주지 않는다. */
+  hoursGuess?: string;
   /** 짧은 설명 (맛집은 대표 메뉴). */
   note?: string;
   /** 알아 두면 좋은 정보. */

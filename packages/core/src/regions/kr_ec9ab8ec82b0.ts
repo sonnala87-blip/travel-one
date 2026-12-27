@@ -211,7 +211,7 @@ export const region: RegionData = {
    "costUnknown": true,
    "popularity": 3,
    "emoji": "🌙",
-   "hours": "18:00~22:00 (운영 시간 확인)",
+   "hoursGuess": "18:00~22:00",
    "tip": "밤에 조명이 켜지는 대숲. 운영시간 확인",
    "address": "중구 태화동 969-12",
    "indoor": false,

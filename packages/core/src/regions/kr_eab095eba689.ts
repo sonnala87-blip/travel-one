@@ -143,7 +143,7 @@ export const region: RegionData = {
    "costUnknown": true,
    "popularity": 5,
    "emoji": "🌿",
-   "hours": "08:00~18:00 (운영 시간 확인)",
+   "hoursGuess": "08:00~18:00",
    "tip": "날씨에 따라 통제",
    "approximateAddress": true,
    "indoor": false,
@@ -332,7 +332,7 @@ export const region: RegionData = {
    "costUnknown": true,
    "popularity": 3,
    "emoji": "📸",
-   "hours": "10:00~17:00 (운영 시간 확인)",
+   "hoursGuess": "10:00~17:00",
    "approximateAddress": true,
    "source": "https://allseason.co.kr/gangneung/"
   },

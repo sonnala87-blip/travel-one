@@ -791,6 +791,7 @@ function Leg({ label, leg }: { label: string; leg: FlightOffer['outbound'] }) {
 
 function CourseCard({ c, req, flight, hotel, open, onToggle, onChoose, fromTrip, first, places, onEdit, tier, focus }: { tier: Parameters<typeof TierTag>[0]['t']; focus: StopFocus | null; places: Place[]; onEdit: (day: number, index: number, e: StopEdit) => void; first?: boolean; c: Course; req: PlanRequest; flight: FlightOffer; hotel: HotelOffer; open: boolean; onToggle: () => void; onChoose: () => void; fromTrip: boolean }) {
   const b = planBudget(req, flight, hotel, c);
+  const unknownCost = c.days.flatMap((d) => d.stops).filter((x) => x.costUnknown && !x.meal).length;
   const [tab, setTab] = useState<'days' | 'food' | 'gift' | 'info'>('days');
   const region = regionFor(req.country, req.city);
   const slotRefs = useRef(new Map<string, View | null>());
@@ -858,6 +859,7 @@ function CourseCard({ c, req, flight, hotel, open, onToggle, onChoose, fromTrip,
         <Sub>
           이동 {c.totalDistanceKm}km · 맛집 {c.restaurants.length}곳 · 현지 경비 1인 {won(c.perPersonCost)} {open ? '▲' : '▼ 자세히'}
         </Sub>
+        {unknownCost ? <Sub>요금을 확인하지 못한 곳 {unknownCost}곳의 입장료는 빠져 있어요. 예산에 여유를 두세요.</Sub> : null}
       </Pressable>
 
       {open ? (

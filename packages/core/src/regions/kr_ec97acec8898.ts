@@ -166,7 +166,7 @@ export const region: RegionData = {
    "costUnknown": true,
    "popularity": 3,
    "emoji": "📸",
-   "hours": "10:00~17:00 (운영 시간 확인)",
+   "hoursGuess": "10:00~17:00",
    "tip": "봄 진달래철",
    "address": "흥국사길 160",
    "approximateAddress": true,

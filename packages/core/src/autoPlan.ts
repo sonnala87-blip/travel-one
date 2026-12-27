@@ -218,6 +218,8 @@ export interface HotelOffer {
   bookingUrl?: string;
   /** 조사할 때 확인한 최저가면 그 기준 (예: '2026-12-26 조회 …'). 고른 날짜의 요금이 아니다. */
   priceBasis?: string;
+  /** 가격을 확인하지 못해 예산에만 넣은 어림값 (성급 기준). */
+  priceEstimated?: boolean;
 }
 
 // ───────────────────────── Provider ─────────────────────────
@@ -394,6 +396,8 @@ export function placesFor(country: string, city: string): Place[] {
   const prefix = info.addressPrefix ?? `${findDestination(country)?.name ?? ''} ${city}`.trim();
   return (regionFor(country, city)?.places ?? CITY_PLACES[city] ?? syntheticPlaces(city, info)).map((p) => ({
     ...p,
+    // 밥값을 확인하지 못한 식당은 0원이 아니라 보통 한 끼 값으로 예산에 넣는다 (화면에는 '예상'으로)
+    ...(p.costUnknown && p.kind === 'food' ? { cost: round1000(info.transitFare * 8) } : {}),
     ...(p.address ? {} : { address: `${prefix} ${p.area} 일대`, approximateAddress: true }),
     ...(p.menu || !SAMPLE_MENUS[p.id] ? {} : { menu: SAMPLE_MENUS[p.id] }),
   }));
@@ -492,16 +496,19 @@ const HOTEL_KINDS: Array<{ suffix: string; stars: number; factor: number; emoji:
   { suffix: '호스텔', stars: 2, factor: 0.55, emoji: '🛏️', amenities: ['공용 라운지', '와이파이'] },
 ];
 
+/** 가격을 모르는 실제 숙소: 성급별로 어림한 배수. */
+const STAR_FACTOR: Record<number, number> = { 1: 0.5, 2: 0.6, 3: 1, 4: 1.4, 5: 2.3 };
+
 export class MockHotelProvider implements HotelSearchProvider {
   readonly name = '예시';
   async searchHotels(q: HotelQuery): Promise<HotelOffer[]> {
     const info = cityInfoFor(q.country, q.city);
     const nights = Math.max(1, tripDayCount(q.checkIn, q.checkOut) - 1);
-    const known = (regionFor(q.country, q.city)?.hotels ?? []).filter((h) => h.priceFrom);
+    const known = regionFor(q.country, q.city)?.hotels ?? [];
     if (known.length >= 3)
       // 조사한 도시는 실제 숙소. 가격은 확인한 때의 1박 최저가라 고른 날짜와 다를 수 있다 (priceBasis로 알린다)
-      return known.map((h, i) => ({
-        id: `rg-${i}`,
+      return known.map((h, i) => ({ ...h, rate: h.priceFrom ?? round1000(info.baseRoom * (STAR_FACTOR[h.stars ?? 3] ?? 1)), i })).map((h) => ({
+        id: `rg-${h.i}`,
         name: h.name,
         area: h.area,
         lat: h.lat,
@@ -509,19 +516,19 @@ export class MockHotelProvider implements HotelSearchProvider {
         stars: h.stars ?? 0,
         rating: 0,
         reviewCount: 0,
-        nightlyRate: h.priceFrom!,
+        nightlyRate: h.rate,
         rooms: q.rooms,
         nights,
         checkIn: q.checkIn,
         checkOut: q.checkOut,
-        totalPrice: h.priceFrom! * nights * q.rooms,
+        totalPrice: h.rate * nights * q.rooms,
         distanceKm: Math.round(haversineKm(info.center, h) * 10) / 10,
         amenities: [],
         freeCancel: false,
         emoji: '🏨',
         provider: '조사 자료',
         tags: [],
-        priceBasis: h.priceBasis ?? '조사할 때 확인한 가격',
+        ...(h.priceFrom ? { priceBasis: h.priceBasis ?? '조사할 때 확인한 가격' } : { priceBasis: '가격 확인 전', priceEstimated: true }),
       }));
     const r = seeded(`hotels:${q.city}:${q.checkIn}:${q.checkOut}`);
     const out: HotelOffer[] = [];
@@ -618,7 +625,9 @@ export async function searchHotels(req: PlanRequest, flight: FlightOffer, provid
   const score = (h: HotelOffer) => (h.rating || 8) - Math.min(h.distanceKm, 5) * 0.4 + h.stars * 0.15 + (h.fitsBudget ? 3 : 0);
   const sorted = list.sort((a, b) => score(b) - score(a));
   sorted[0].tags.push('추천');
-  list.reduce((a, b) => (b.totalPrice < a.totalPrice ? b : a)).tags.push('최저가');
+  // 가격을 확인한 숙소끼리만 비교한다
+  const priced = list.filter((h) => !h.priceEstimated);
+  if (priced.length > 1 || priced.length === list.length) priced.reduce((a, b) => (b.totalPrice < a.totalPrice ? b : a)).tags.push('최저가');
   const top = list.reduce((a, b) => (b.rating > a.rating ? b : a));
   if (top.rating) top.tags.push('평점 최고');
   const near = list.reduce((a, b) => (b.distanceKm < a.distanceKm ? b : a));
@@ -976,7 +985,7 @@ function fitsPlace(p: Place, arrive: number): boolean {
 }
 
 /** 식당을 찾는 반경 (직선, km). 이 안에 아는 맛집이 없으면 '근처 식당'으로 둔다. */
-const MEAL_RADIUS_KM = 8;
+const MEAL_RADIUS_KM = 5;
 
 /** 정해진 순서대로 시간을 매기고 점심·저녁(·간식)을 가까운 맛집으로 끼워 넣는다. */
 function schedule(theme: CourseTheme, hotel: Pt, route: Place[], win: { start: number; end: number }, meals: Place[], usedMeals: Set<string>, info: CityInfo, travelers: number): Sched {
@@ -1215,7 +1224,7 @@ function courseReasons(region: RegionData, days: CourseDay[], places: Place[], c
   if (now.length) out.push(`${month(visited[0].date)}월에 가기 좋은 곳을 먼저 넣었어요: ${list(now)}`);
   const indoor = visited.filter((v) => v.p?.indoor).map((v) => v.p!.name);
   const c = region.climate?.[month(days[0].date) - 1];
-  if (indoor.length && c?.avg != null) out.push(`${month(days[0].date)}월 평균 기온 ${c.avg}도${c.rainDays ? `, 비 오는 날 ${Math.round(c.rainDays)}일쯤` : ''}이라 실내도 섞었어요: ${list(indoor)}`);
+  if (indoor.length && c?.avg != null) out.push(`${month(days[0].date)}월 평균 기온이 ${c.avg}도${c.rainDays && c.rainDays >= 5 ? `이고 비 오는 날이 ${Math.round(c.rainDays)}일쯤이라` : '라서'} 실내도 섞었어요: ${list(indoor)}`);
   const fest = [...new Set(days.flatMap((d) => festivalsOn(region, d.date).filter((f) => { const at = festivalPlace(f, places); return at && d.stops.some((x) => x.placeId === at.id); }).map((f) => `${f.name}(${at0(f.start!)}~${at0(f.end ?? f.start!)})`)))];
   if (fest.length) out.push(`여행 기간에 열리는 축제를 넣었어요: ${fest.join(', ')}`);
   const missed = [...closed].filter((n) => !visited.some((v) => v.p?.name === n));

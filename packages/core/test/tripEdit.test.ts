@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { affectedBookings, createBusanPastLedger, diffItinerary } from '../src/index';
+import { TripLedger, affectedBookings, createBusanPastLedger, diffItinerary } from '../src/index';
 
 const make = () => createBusanPastLedger({ now: () => '2026-12-17T12:00:00+09:00' });
 
@@ -41,6 +41,14 @@ describe('확정한 일정 수정', () => {
     const c = diffItinerary(snap, l.itinerarySnapshot()).changes;
     expect(c).toHaveLength(1);
     expect(c[0].kinds).toEqual(['moved']);
+  });
+
+  it('지운 일정의 번호를 새 일정이 물려받지 않는다 (저장했다 불러와도)', () => {
+    const l = make();
+    const a = l.addItineraryItem({ day: 0, title: '예약한 투어', category: '관광', estimatedCost: 10_000 });
+    l.removeItineraryItem(a.id);
+    const again = TripLedger.fromState(JSON.parse(JSON.stringify(l.exportState())), { fx: l.fx });
+    expect(again.addItineraryItem({ day: 0, title: '다른 곳', category: '관광', estimatedCost: 0 }).id).not.toBe(a.id);
   });
 
   it('되돌리면 일정·날짜·결제 연결이 처음과 같고 결제 기록은 그대로다', () => {

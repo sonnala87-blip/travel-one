@@ -24,6 +24,8 @@ describe('조사한 지역 데이터', () => {
     expect(isClosedOn({ closedNth: [[1, 1]] }, '2027-01-04')).toBe(true); // 첫째 월요일
     expect(isClosedOn({ closedNth: [[1, 1]] }, '2027-01-11')).toBe(false);
     expect(isClosedOn({ closedWeekdays: [1] }, '2027-01-11')).toBe(true);
+    expect(isClosedOn({ closedDates: [['12-28', '01-01']] }, '2026-12-30')).toBe(true);
+    expect(isClosedOn({ closedDates: [['12-28', '01-01']] }, '2027-01-02')).toBe(false);
   });
 
   it('코스에는 그날 쉬는 곳·마감이 지난 곳이 없다', async () => {

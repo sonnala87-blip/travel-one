@@ -27,6 +27,8 @@ export interface RegionHotel {
   /** 확인한 때의 1박 최저가 (원). */
   priceFrom?: number;
   priceBasis?: string;
+  /** 지도에 등록된 실제 호텔이지만 추천 글로 확인한 곳은 아님. */
+  listedOnly?: boolean;
   phone?: string;
   website?: string;
   source?: string;
@@ -53,6 +55,8 @@ export interface RegionFestival {
   lat?: number;
   lng?: number;
   confirmed: boolean;
+  /** 발표 전일 때 날짜의 근거 (예: '지난 회차 날짜, 다음 일정은 발표 전'). start·end는 지난 회차 날짜다. */
+  basis?: string;
   source?: string;
 }
 
@@ -96,10 +100,12 @@ export const checkedCities = (country?: string): string[] => REGIONS.filter((r) 
 const weekdayOf = (iso: string) => new Date(`${iso}T00:00:00Z`).getUTCDay();
 const monthOf = (iso: string) => Number(iso.slice(5, 7));
 
-/** 그날 쉬는 곳인지 (정기 휴무 요일, 매월 n째 요일). */
-export function isClosedOn(p: Pick<Place, 'closedWeekdays' | 'closedNth'>, iso: string): boolean {
+/** 그날 쉬는 곳인지 (정기 휴무 요일, 매월 n째 요일, 해마다 쉬는 날). */
+export function isClosedOn(p: Pick<Place, 'closedWeekdays' | 'closedNth' | 'closedDates'>, iso: string): boolean {
   const wd = weekdayOf(iso);
   if (p.closedWeekdays?.includes(wd)) return true;
+  const md = iso.slice(5);
+  if (p.closedDates?.some(([a, b]) => (a <= b ? a <= md && md <= b : md >= a || md <= b))) return true;
   const nth = Math.ceil(Number(iso.slice(8, 10)) / 7);
   return !!p.closedNth?.some(([n, w]) => n === nth && w === wd);
 }
@@ -140,7 +146,7 @@ export interface SeasonInfo {
   crowdNote?: string;
   /** 여행 기간에 열리는, 날짜가 발표된 축제. */
   festivals: RegionFestival[];
-  /** 그 달에 열리지만 날짜가 아직 발표되지 않은 축제. */
+  /** 해마다 이맘때 열리지만 이번 날짜는 아직 발표되지 않은 축제. */
   maybeFestivals: RegionFestival[];
   checkedAt: string;
 }
@@ -164,7 +170,7 @@ export function seasonInfo(req: { country: string; city: string; startDate: stri
     crowd,
     crowdNote: crowd && crowd !== 'normal' ? r.seasonNotes.find((n) => kind.includes(n.kind ?? '') && n.months?.some((m) => months.includes(m)))?.note : undefined,
     festivals: r.festivals.filter((f) => f.confirmed && f.start && f.start <= req.endDate && (f.end ?? f.start) >= req.startDate),
-    maybeFestivals: r.festivals.filter((f) => !f.confirmed && f.when && ym.has(f.when.slice(0, 7))),
+    maybeFestivals: r.festivals.filter((f) => !f.confirmed && (f.when ? ym.has(f.when.slice(0, 7)) : !!f.start && months.includes(monthOf(f.start)))),
     checkedAt: r.checkedAt,
   };
 }

@@ -35,6 +35,30 @@ export const region: RegionData = {
    "lastEntry": "17:00"
   },
   {
+   "id": "kr-제주-001",
+   "name": "섭지코지",
+   "kind": "nature",
+   "area": "성산",
+   "lat": 33.43662,
+   "lng": 126.92209,
+   "durationMin": 60,
+   "cost": 0,
+   "popularity": 3,
+   "emoji": "🌿",
+   "hours": "종일",
+   "approximateAddress": true,
+   "indoor": false,
+   "months": [
+    3,
+    4,
+    5,
+    9,
+    10,
+    11
+   ],
+   "source": "https://www.jeju.com/blog/spots-jeju-east-attractions"
+  },
+  {
    "id": "kr-제주-002",
    "name": "광치기해변",
    "kind": "nature",
@@ -810,6 +834,12 @@ export const region: RegionData = {
     1
    ],
    "source": "https://www.jeju.com/blog/spots-jeju-january-festivals-events",
+   "closedDates": [
+    [
+     "01-01",
+     "01-01"
+    ]
+   ],
    "lastEntry": "17:30"
   },
   {
@@ -1010,6 +1040,23 @@ export const region: RegionData = {
    "source": "https://www.jeju.com/blog/food-restaurants-by-region"
   },
   {
+   "id": "kr-제주-055",
+   "name": "금돗 성산흑돼지",
+   "kind": "food",
+   "area": "성산",
+   "lat": 33.46386,
+   "lng": 126.93183,
+   "durationMin": 80,
+   "cost": 33000,
+   "popularity": 3,
+   "emoji": "🍽️",
+   "hours": "11:00~22:30",
+   "note": "흑돼지 구이 (한 판 66,000원, 2인으로 나눈 값)",
+   "address": "서귀포시 성산읍 성산등용로 17",
+   "indoor": true,
+   "source": "https://www.jeju.com/blog/food-restaurants-by-region"
+  },
+  {
    "id": "kr-제주-056",
    "name": "복자씨연탄구이 성산본점",
    "kind": "food",
@@ -1063,6 +1110,23 @@ export const region: RegionData = {
    "note": "숙성 흑돼지 280g",
    "address": "서귀포시 일주서로 909",
    "phone": "+82647394619",
+   "indoor": true,
+   "source": "https://www.jeju.com/blog/food-restaurants-by-region"
+  },
+  {
+   "id": "kr-제주-060",
+   "name": "바다를본돼지 서귀포올레시장점",
+   "kind": "food",
+   "area": "서귀포",
+   "lat": 33.2429,
+   "lng": 126.56749,
+   "durationMin": 80,
+   "cost": 31500,
+   "popularity": 3,
+   "emoji": "🍽️",
+   "hours": "12:00~22:00",
+   "note": "흑돼지 2인 63,000원",
+   "address": "서귀포시 칠십리로 123",
    "indoor": true,
    "source": "https://www.jeju.com/blog/food-restaurants-by-region"
   },
@@ -1222,15 +1286,6 @@ export const region: RegionData = {
  ],
  "unplaced": [
   {
-   "name": "섭지코지",
-   "kind": "nature",
-   "emoji": "🌿",
-   "area": "성산",
-   "hours": "종일",
-   "cost": 0,
-   "source": "https://www.jeju.com/blog/spots-jeju-east-attractions"
-  },
-  {
    "name": "사려니숲길",
    "kind": "nature",
    "emoji": "🌿",
@@ -1281,16 +1336,6 @@ export const region: RegionData = {
    "source": "https://www.jeju.com/blog/food-restaurants-by-region"
   },
   {
-   "name": "금돗 성산흑돼지",
-   "kind": "food",
-   "emoji": "🍽️",
-   "area": "성산",
-   "hours": "11:00~22:30",
-   "cost": 33000,
-   "note": "흑돼지 구이 (한 판 66,000원, 2인으로 나눈 값)",
-   "source": "https://www.jeju.com/blog/food-restaurants-by-region"
-  },
-  {
    "name": "국수바다 서귀포본점",
    "kind": "food",
    "emoji": "🍽️",
@@ -1298,16 +1343,6 @@ export const region: RegionData = {
    "hours": "08:00~21:00",
    "cost": 9000,
    "note": "고기국수",
-   "source": "https://www.jeju.com/blog/food-restaurants-by-region"
-  },
-  {
-   "name": "바다를본돼지 서귀포올레시장점",
-   "kind": "food",
-   "emoji": "🍽️",
-   "area": "서귀포",
-   "hours": "12:00~22:00",
-   "cost": 31500,
-   "note": "흑돼지 2인 63,000원",
    "source": "https://www.jeju.com/blog/food-restaurants-by-region"
   },
   {
@@ -1617,11 +1652,55 @@ export const region: RegionData = {
  ],
  "festivals": [
   {
+   "name": "서귀포 유채꽃 국제걷기대회",
+   "start": "2026-03-28",
+   "end": "2026-03-29",
+   "place": "서귀포 월드컵로",
+   "confirmed": false,
+   "basis": "지난 회차 날짜, 다음 일정은 발표 전",
+   "source": "https://chukjemoa.co.kr/2027-03/"
+  },
+  {
+   "name": "골체오름 벚꽃축제",
+   "start": "2026-04-04",
+   "end": "2026-04-05",
+   "place": "조천읍 선흘리",
+   "confirmed": false,
+   "basis": "지난 회차 날짜, 다음 일정은 발표 전",
+   "source": "https://chukjemoa.co.kr/2027-04/"
+  },
+  {
+   "name": "이호테우축제",
+   "start": "2026-07-31",
+   "end": "2026-08-02",
+   "place": "이호테우해변",
+   "confirmed": false,
+   "basis": "지난 회차 날짜, 다음 일정은 발표 전",
+   "source": "https://chukjemoa.co.kr/2026-07/"
+  },
+  {
+   "name": "탐라문화제",
+   "start": "2026-10-17",
+   "end": "2026-10-21",
+   "place": "제주시민복지타운광장",
+   "confirmed": false,
+   "basis": "지난 회차 날짜, 다음 일정은 발표 전",
+   "source": "https://chukjemoa.co.kr/2026-10/"
+  },
+  {
    "name": "성산일출축제",
    "start": "2026-12-31",
    "end": "2027-01-01",
    "place": "성산일출봉 일원, 34회",
    "confirmed": true,
+   "source": "https://www.jeju.com/blog/spots-jeju-january-festivals-events"
+  },
+  {
+   "name": "휴애리·카멜리아힐 동백",
+   "when": "2027-01",
+   "place": "축제 기간은 발표 전",
+   "confirmed": false,
+   "basis": "시기만 확인",
    "source": "https://www.jeju.com/blog/spots-jeju-january-festivals-events"
   },
   {
@@ -1639,13 +1718,6 @@ export const region: RegionData = {
    "place": "제주목 관아·관덕정 일대",
    "confirmed": true,
    "source": "https://www.newsnjeju.com/news/articleView.html?idxno=303904"
-  },
-  {
-   "name": "휴애리·카멜리아힐 동백",
-   "when": "2027-01",
-   "place": "축제 기간은 발표 전",
-   "confirmed": false,
-   "source": "https://www.jeju.com/blog/spots-jeju-january-festivals-events"
   }
  ]
 };

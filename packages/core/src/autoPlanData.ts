@@ -49,6 +49,8 @@ export interface Place {
   closedWeekdays?: number[];
   /** 매월 n째 요일 휴무 [n, 요일]. */
   closedNth?: Array<[number, number]>;
+  /** 해마다 쉬는 날 ['MM-DD', 'MM-DD'] (연말을 넘길 수 있다). */
+  closedDates?: Array<[string, string]>;
   /** 가기 좋은 달 (1~12). 없으면 아무 때나. */
   months?: number[];
   /** 매표·입장·주문 마감 'HH:MM'. */

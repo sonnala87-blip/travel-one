@@ -104,7 +104,7 @@ export function classifyHotels(list: HotelOffer[]): Array<Tiered<HotelOffer>> {
   return assign(
     list,
     list.map((h) => price(h.nightlyRate) * 0.6 + stars(h.stars) * 0.15 + (1 - dist(h.distanceKm)) * 0.15 + rating(h.rating) * 0.1),
-    list.map((h) => [h.nightlyRate === minP ? '최저가' : '', h.stars ? `${h.stars}성급` : '', h.distanceKm <= 1.5 ? '중심가' : `중심까지 ${h.distanceKm}km`, h.rating ? `평점 ${h.rating.toFixed(1)}` : ''].filter(Boolean)),
+    list.map((h) => [h.nightlyRate === minP && !h.priceEstimated ? '최저가' : '', h.stars ? `${h.stars}성급` : '', h.distanceKm <= 1.5 ? '중심가' : `중심까지 ${h.distanceKm}km`, h.rating ? `평점 ${h.rating.toFixed(1)}` : ''].filter(Boolean)),
   );
 }
 

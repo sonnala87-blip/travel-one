@@ -47,8 +47,7 @@ export function diffItinerary(before: ItinerarySnapshot, after: Pick<ItinerarySn
   const unmatched: ItineraryItem[] = [];
   for (const b of before.items) {
     const a = left.get(b.id);
-    // id만 같고 이름·종류가 다 다르면 새 일정이 빈 번호를 물려받은 것일 수 있어 뒤에서 이름으로 다시 찾는다
-    if (a && (a.title === b.title || (a.category === b.category && a.day === b.day))) {
+    if (a) {
       pairs.push([b, a]);
       left.delete(b.id);
     } else unmatched.push(b);

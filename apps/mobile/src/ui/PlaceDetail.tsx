@@ -9,7 +9,7 @@ import { Image, Linking, Modal, Pressable, ScrollView, Text, View } from 'react-
 import { directionsUrl, estimateTravel, mapUrl, routeSteps, streetViewUrl, type CityInfo, type CourseStop, type Travel } from '@travel-one/core';
 import { RefPhoto, usePhoto } from './RefPhoto';
 import { TransitSheet, type TransitRequest } from './TransitSheet';
-import { won } from '../format';
+import { priceText, won } from '../format';
 import { useBackHandler } from '../backNav';
 import { Button, Card, H, Row, Sub, s } from './kit';
 import { C } from './theme';
@@ -81,17 +81,18 @@ function Body({ t, onClose }: { t: PlaceDetailTarget; onClose: () => void }) {
           <Text style={[s.body, { fontWeight: '800', fontSize: 20, marginTop: 2 }]}>
             {st.emoji} {st.name}
           </Text>
-          <Sub>{[st.note, st.rating ? `★ ${st.rating}` : '', st.cost ? `1인 약 ${won(st.cost)}` : '무료'].filter(Boolean).join(' · ')}</Sub>
+          <Sub>{[st.note, st.rating ? `★ ${st.rating}` : '', priceText(st.cost, st.costUnknown)].filter(Boolean).join(' · ')}</Sub>
           {st.tip ? <Sub style={{ color: C.accent, marginTop: 4 }}>💡 {st.tip}</Sub> : null}
         </Card>
 
         <Card>
           <H>정보</H>
-          <InfoRow icon="📍" label="주소" value={st.address ?? '정보 없음'} hint={st.approximateAddress ? '대략적인 위치예요. 정확한 번지는 장소 API 연결 후 표시돼요.' : undefined} onPress={() => open(mapUrl(query))} action="지도" />
+          <InfoRow icon="📍" label="주소" value={st.address ?? '정보 없음'} hint={st.approximateAddress ? '대략적인 위치예요. 정확한 번지는 지도에서 한 번 더 확인해 주세요.' : undefined} onPress={() => open(mapUrl(query))} action="지도" />
           <InfoRow icon="🕘" label="운영 시간" value={st.hours ?? '정보 없음'} />
-          <InfoRow icon="📞" label="연락처" value={st.phone ?? '장소 API 연결 후 표시'} onPress={st.phone ? () => open(`tel:${st.phone}`) : undefined} action={st.phone ? '전화' : undefined} muted={!st.phone} />
-          <InfoRow icon="✉️" label="이메일" value={st.email ?? '장소 API 연결 후 표시'} onPress={st.email ? () => open(`mailto:${st.email}`) : undefined} action={st.email ? '메일' : undefined} muted={!st.email} />
+          <InfoRow icon="📞" label="연락처" value={st.phone ?? '확인된 정보 없음'} onPress={st.phone ? () => open(`tel:${st.phone}`) : undefined} action={st.phone ? '전화' : undefined} muted={!st.phone} />
+          <InfoRow icon="✉️" label="이메일" value={st.email ?? '확인된 정보 없음'} onPress={st.email ? () => open(`mailto:${st.email}`) : undefined} action={st.email ? '메일' : undefined} muted={!st.email} />
           {st.website ? <InfoRow icon="🌐" label="웹사이트" value={st.website} onPress={() => open(st.website as string)} action="열기" /> : null}
+          {st.source ? <InfoRow icon="🔎" label="확인한 곳" value={st.source.replace(/^https?:\/\/(www\.)?/, '').split('/')[0]} onPress={() => open(st.source as string)} action="열기" /> : null}
           <View style={{ marginTop: 8 }}>
             <Button small kind="secondary" title="구글 지도에서 사진·리뷰·연락처 보기" onPress={() => open(mapUrl(query))} testID="detail-map" />
           </View>

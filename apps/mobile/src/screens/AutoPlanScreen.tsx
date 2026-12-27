@@ -48,12 +48,17 @@ import {
   domesticTransport,
   isDomesticGround,
   DOMESTIC_MODE_ICON,
+  placeDataLevel,
+  regionFor,
+  skippedTransport,
 } from '@travel-one/core';
 import { useApp } from '../store';
 import { liveTravelProviders, type DataSource } from '../liveProviders';
 import { geocodeAddress } from '../geocodeAddress';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { won } from '../format';
+import { priceText, won } from '../format';
+import { isTransportItem, saveBooking, useBooking } from '../bookingState';
+import { CheckedNotes, DataLevelNote, GiftList, SeasonCard } from '../ui/RegionInfo';
 import { Banner, Button, Card, Chip, Field, H, Row, Screen, Sub, s, useScreenScroll } from '../ui/kit';
 import { TierBar, TierTag, TIER_START, sortWord, type SortLabels, type TierState } from '../ui/TierBar';
 import { MapTag, PinMap, type Pin } from '../ui/PinMap';
@@ -98,7 +103,7 @@ export function AutoPlanScreen() {
   /** 항공·호텔·장소가 실제 검색인지 예시인지 (화면 위에 표시). */
   const [sources, setSources] = useState<Partial<Record<'flights' | 'hotels' | 'places', DataSource>>>({});
   const providers = useMemo(() => liveTravelProviders(auth, !!user, (kind, src) => setSources((o) => (o[kind] === src ? o : { ...o, [kind]: src }))), [auth, user]);
-  const { records, savePlanned, savePlaces, prefs } = useMemories();
+  const { records, savePlanned, savePlaces, placesOf, prefs } = useMemories();
   const { planPrefs } = useRecaps();
   const nav = useNavigation<Nav>();
 
@@ -130,6 +135,24 @@ export function AutoPlanScreen() {
   /** 이미 예약한 숙소: 검색에서 고른 호텔 또는 주소로 찾은 위치 (없으면 시내 중심). */
   const [ownPick, setOwnPick] = useState<OwnPick | null>(null);
   const ownOpts = () => (ownPick ? { name: ownPick.name, lat: ownPick.lat, lng: ownPick.lng, area: ownPick.area } : { name: ownHotelName });
+  /** 확정한 뒤 다시 짤 때: 예약했거나 이미 낸 교통편·숙소는 그대로 두고 그 단계를 건너뛴다. */
+  const [booking] = useBooking(l.trip.tripId);
+  const isBooked = (i: { id: string; isPaid: boolean; isUserLocked: boolean }) => i.isPaid || i.isUserLocked || !!booking?.done.includes(i.id);
+  const bookedTransport = fromTrip ? l.timeline().filter((i) => isTransportItem(i) && isBooked(i)) : [];
+  const bookedHotel = fromTrip ? l.timeline().find((i) => i.category === '숙박' && isBooked(i)) : undefined;
+  const presetDone = useRef(false);
+  useEffect(() => {
+    if (!fromTrip || !booking || presetDone.current) return;
+    presetDone.current = true;
+    if (bookedTransport.length) setHaveFlight(true);
+    if (bookedHotel) {
+      const name = bookedHotel.title.replace(/\s*체크인.*$/, '');
+      const known = placesOf(l.trip.tripId)?.hotel;
+      setHaveHotel(true);
+      setOwnHotelName(name);
+      setOwnPick({ name, area: bookedHotel.place, ...(known ? { lat: known.lat, lng: known.lng } : {}) });
+    }
+  }, [booking, fromTrip]); // eslint-disable-line react-hooks/exhaustive-deps
   const [busy, setBusy] = useState(false);
   /** 지금 찾는 것 (대기 화면 안내). */
   const [busyWhat, setBusyWhat] = useState<'flights' | 'hotels' | 'courses'>('flights');
@@ -223,8 +246,7 @@ export function AutoPlanScreen() {
       if (haveFlight) {
         // 항공권(국내면 교통편)이 이미 있으면 그 단계를 건너뛴다
         const info = await providers.places.cityInfo(draft);
-        const none = domesticTransport(draft).find((x) => x.mode === 'none')!;
-        const f = ground ? { ...none, id: 'own-ground', airline: '이미 예약한 교통편', tags: ['이미 예약함'] } : ownFlight(draft, info);
+        const f = ground ? ownGround(draft, bookedTransport) : ownFlight(draft, info, { departTime: bookedTransport[0]?.time, returnTime: bookedTransport.length > 1 ? bookedTransport[bookedTransport.length - 1].time : undefined });
         if (haveHotel) await toCourses(draft, f, ownHotel(draft, info, ownOpts()));
         else await toHotels(draft, f);
         return;
@@ -272,6 +294,9 @@ export function AutoPlanScreen() {
       await toHotels(req, f);
     });
 
+  /** 항공권·교통편을 고르지 않고 다음으로 (Son 2026-12-27, 국내 여행). */
+  const skipTransport = () => req && pickFlight(skippedTransport(req));
+
   const pickHotel = (h: HotelOffer) =>
     run(async () => {
       if (!req || !flight) return;
@@ -285,6 +310,8 @@ export function AutoPlanScreen() {
       const items = courseItinerary(req, flight, hotel, c);
       const target = fromTrip ? l : createTrip({ stops: [{ country: req.country, city: req.city }], startDate: req.startDate, endDate: req.endDate, totalBudget: req.budget, budgetMode: req.travelers > 1 ? 'group' : 'personal', companions: Array.from({ length: req.travelers - 1 }, (_, i) => `동행 ${i + 1}`) });
       if (fromTrip) {
+        // 확정한 일정이면 고치기 전 상태를 먼저 담아 둔다 (일정 탭에서 견주고 되돌릴 수 있게)
+        if (booking?.confirmedAt && !booking.edit) void saveBooking(l.trip.tripId, { edit: { startedAt: new Date().toISOString(), snapshot: l.itinerarySnapshot(), places: placesOf(l.trip.tripId) } });
         // 날짜·도시를 바꿨으면 여행 정보도 맞춘다
         const changed = req.startDate !== l.trip.startDate || tripDayCount(req.startDate, req.endDate) !== l.trip.days || req.city !== first?.city || (l.trip.stops?.length ?? 0) !== 1;
         if (changed) {
@@ -293,9 +320,14 @@ export function AutoPlanScreen() {
           l.updateTrip({ startDate: req.startDate, days: d, stops: planStops([{ country: req.country, city: req.city }], d), ...(currency && currency !== l.trip.baseCurrency && !l.trip.localCurrencies.includes(currency) ? { localCurrencies: [...l.trip.localCurrencies, currency] } : {}) });
         }
       }
-      // 이미 낸 일정·고정한 일정은 두고 나머지를 코스로 바꾼다
-      for (const it of [...target.itinerary]) if (!it.isPaid && !it.isUserLocked) target.removeItineraryItem(it.id);
-      for (const it of items) target.addItineraryItem(it);
+      // 이미 낸 일정·고정한 일정·예약한 일정은 두고 나머지를 코스로 바꾼다.
+      // 예약한 교통편·숙소라도 '이미 있음'을 끄고 새로 골랐으면 새것으로 바꾼다
+      const keep = (it: (typeof target.itinerary)[number]) => it.isPaid || it.isUserLocked || (fromTrip && !!booking?.done.includes(it.id) && (isTransportItem(it) ? haveFlight : it.category === '숙박' ? haveHotel : true));
+      const kept = target.itinerary.filter(keep);
+      for (const it of [...target.itinerary]) if (!keep(it)) target.removeItineraryItem(it.id);
+      const dup = (it: (typeof items)[number]) => (isTransportItem(it) ? haveFlight && kept.some(isTransportItem) : it.category === '숙박' ? haveHotel && kept.some((k) => k.category === '숙박') : kept.some((k) => k.title === it.title));
+      for (const it of items) if (!dup(it)) target.addItineraryItem(it);
+      void saveBooking(target.trip.tripId, { transport: flight.skipped ? 'later' : undefined });
       // 앱이 짜 준 일정을 남겨 두면, 여행이 끝난 뒤 유저가 바꾼 곳을 배워 다음 계획에 쓴다
       savePlanned(target.trip.tripId, items);
       savePlaces(target.trip.tripId, { country: req.country, city: req.city, hotel: { name: hotel.name, lat: hotel.lat, lng: hotel.lng }, stops: c.days.flatMap((d) => d.stops.map((x) => ({ ...x, day: d.day }))) });
@@ -339,13 +371,13 @@ export function AutoPlanScreen() {
               </Text>
               <Sub>
                 예산 {won(req.budget)}
-                {flight ? ` · ${flight.mode ? DOMESTIC_MODE_ICON[flight.mode] : '✈️'} ${flight.airline}` : ''}
+                {flight ? ` · ${flight.skipped ? '🕓' : flight.mode ? DOMESTIC_MODE_ICON[flight.mode] : '✈️'} ${flight.airline}` : ''}
                 {hotel && step === 'courses' ? ` · 🏨 ${hotel.name}` : ''}
               </Sub>
             </View>
             <Button small kind="ghost" title="‹ 이전" onPress={back} testID="auto-back" />
           </Row>
-          <StepDots step={step} ground={groundReq} />
+          <StepDots step={step} ground={groundReq} skipped={!!flight?.skipped && step !== 'flights'} />
         </Card>
       ) : null}
 
@@ -387,6 +419,7 @@ export function AutoPlanScreen() {
                   ))}
                   {city && !dest.cities.some((c) => c.name === city) ? <ChoiceChip label={city} on onPress={() => {}} /> : null}
                 </View>
+                {city ? <DataLevelNote country={country!} city={city} /> : null}
                 <Row style={{ gap: 8, alignItems: 'flex-end', marginTop: 8 }}>
                   <View style={{ flex: 1 }}>
                     <Field label="목록에 없으면 직접 입력" value={customCity} onChangeText={setCustomCity} placeholder="예: 가나자와" />
@@ -458,6 +491,7 @@ export function AutoPlanScreen() {
       {step === 'flights' && req && groundReq ? (
         <>
           <Sub>서울에서 {req.city}까지 갈 방법을 골라 주세요. 시간·요금은 예시 값이에요 (가는 날 9시, 오는 날 17시 출발 기준).</Sub>
+          <SkipCard ground onSkip={skipTransport} disabled={busy} />
           {flights.map((f, fi) => (
             <Spot key={f.id} on={fi === 0}>
               <Card onPress={() => setFlightMark(f.id)} testID={`ground-${f.mode}`} style={flightMark === f.id ? markStyle() : undefined}>
@@ -493,6 +527,7 @@ export function AutoPlanScreen() {
       {step === 'flights' && req && !groundReq ? (
         <>
           <SourceBadge source={sources.flights} live="실제 항공권 · Google 항공권 검색 결과 (가격은 예약 때 바뀔 수 있어요)" />
+          {req.country === 'KR' ? <SkipCard onSkip={skipTransport} disabled={busy} /> : null}
           <Sub>왕복 항공편 {flights.length}개 · {sortWord(flightView, FLIGHT_SORT)} (가격과 현지에서 보낼 수 있는 시간을 함께 봤어요)</Sub>
           <CoachSpot id="tiers"><TierBar list={flightTiers} state={flightView} onChange={setFlightView} labels={FLIGHT_SORT} testID="flight-tiers" kind="flight" /></CoachSpot>
           {!shownFlights.length ? <Sub>이 칸에 맞는 항공편이 없어요.</Sub> : null}
@@ -547,7 +582,7 @@ export function AutoPlanScreen() {
               badge={
                 <>
                   <MapTag text={`🏨 ${req.city} 호텔 ${shownHotels.length}곳`} />
-                  {sources.hotels === 'sample' ? <MapTag tone="review" text="예시 데이터 (실제 가격 아님)" /> : sources.hotels === 'live' ? <MapTag tone="ok" text="✅ 실제 호텔 검색" /> : null}
+                  {sources.hotels === 'sample' ? <MapTag tone="review" text="예시 데이터 (실제 가격 아님)" /> : sources.hotels === 'live' ? <MapTag tone="ok" text="✅ 실제 호텔 검색" /> : sources.hotels === 'checked' ? <MapTag tone="ok" text="실제 숙소 · 위치 확인함" /> : null}
                 </>
               }
             />
@@ -579,13 +614,15 @@ export function AutoPlanScreen() {
                 <View style={{ flex: 1 }}>
                   <Text style={[s.body, { fontWeight: '800' }]}>{h.name}</Text>
                   <Sub>
-                    {'★'.repeat(h.stars)} · 평점 {h.rating.toFixed(1)} ({h.reviewCount.toLocaleString('ko-KR')}) · 중심까지 {h.distanceKm}km
+                    {[h.stars ? '★'.repeat(h.stars) : '', h.rating ? `평점 ${h.rating.toFixed(1)} (${h.reviewCount.toLocaleString('ko-KR')})` : h.area, h.priceBasis && h.distanceKm > 10 ? '' : `중심까지 ${h.distanceKm}km`].filter(Boolean).join(' · ')}
                   </Sub>
                   {h.areaNote ? <Sub>{h.area}: {h.areaNote}</Sub> : null}
-                  <Sub>
-                    {h.amenities.join(' · ')}
-                    {h.freeCancel ? ' · 무료 취소' : ''}
-                  </Sub>
+                  {h.amenities.length || h.freeCancel ? (
+                    <Sub>
+                      {h.amenities.join(' · ')}
+                      {h.freeCancel ? ' · 무료 취소' : ''}
+                    </Sub>
+                  ) : null}
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 2 }}>
                     {h.tags.map((t) => (
                       <Chip key={t} label={t} tone={t === '추천' ? 'ok' : 'asset'} />
@@ -595,10 +632,10 @@ export function AutoPlanScreen() {
                 </View>
               </Row>
               <Row style={{ marginTop: 6 }}>
-                <Sub>1박 {won(h.nightlyRate)} × {h.nights}박 × {h.rooms}실</Sub>
+                <Sub>{h.priceEstimated ? `가격 확인 전 · 예산에는 1박 ${won(h.nightlyRate)}으로 넣어요` : `1박 ${won(h.nightlyRate)} × ${h.nights}박 × ${h.rooms}실`}</Sub>
                 <Text style={[s.body, s.num]}>{won(h.totalPrice)}</Text>
               </Row>
-              <PriceNote live={sources.hotels === 'live'} at={searchedAt} what="호텔" url={hotelBookingUrl(h, req.city)} />
+              <PriceNote live={sources.hotels === 'live'} at={searchedAt} basis={h.priceBasis} estimated={h.priceEstimated} what="호텔" url={hotelBookingUrl(h, req.city)} />
             </Card>
             </View>
             </Spot>
@@ -608,6 +645,7 @@ export function AutoPlanScreen() {
 
       {step === 'courses' && req && flight && hotel ? (
         <>
+          <SeasonCard req={req} />
           <CoachSpot id="map">
           <CourseMap
             course={shownCourses.find((x) => x.item.id === openCourse)?.item ?? shownCourses[0]?.item ?? courses[0]}
@@ -692,9 +730,9 @@ function Spot({ on, id = 'list', children }: { on: boolean; id?: string; childre
   return on ? <CoachSpot id={id}>{children}</CoachSpot> : <>{children}</>;
 }
 
-function StepDots({ step, ground }: { step: Step; ground?: boolean }) {
+function StepDots({ step, ground, skipped }: { step: Step; ground?: boolean; skipped?: boolean }) {
   const steps: Array<[Step, string]> = [
-    ['flights', ground ? '이동' : '항공'],
+    ['flights', `${ground ? '이동' : '항공'}${skipped ? ' 건너뜀' : ''}`],
     ['hotels', '호텔'],
     ['courses', '코스'],
   ];
@@ -702,10 +740,35 @@ function StepDots({ step, ground }: { step: Step; ground?: boolean }) {
   return (
     <Row style={{ gap: 6, marginTop: 8, justifyContent: 'flex-start' }}>
       {steps.map(([k, label], i) => (
-        <Chip key={k} label={`${i < at ? '✓' : i + 1} ${label}`} tone={i === at ? 'review' : i < at ? 'ok' : 'default'} />
+        <Chip key={k} label={`${i < at ? (i === 0 && skipped ? '↷' : '✓') : i + 1} ${label}`} tone={i === at ? 'review' : i < at ? 'ok' : 'default'} />
       ))}
     </Row>
   );
+}
+
+/** 항공권·교통편을 고르지 않고 다음으로 가는 칸 (국내 여행). */
+function SkipCard({ ground, onSkip, disabled }: { ground?: boolean; onSkip: () => void; disabled?: boolean }) {
+  return (
+    <Card testID="transport-skip-card">
+      <Text style={[s.body, { fontWeight: '800', fontSize: 16 }]}>이미 샀거나 아직 못 정했나요?</Text>
+      <Sub>낮 12시쯤 도착해 마지막 날 저녁 6시쯤 돌아오는 걸로 짜 드려요. 일정 탭에서 언제든 넣을 수 있어요.</Sub>
+      <View style={{ marginTop: 10 }}>
+        <Button title={ground ? '교통편 없이 넘어가기' : '항공권 없이 넘어가기'} onPress={onSkip} disabled={disabled} testID="transport-skip" />
+      </View>
+    </Card>
+  );
+}
+
+/** 이미 예약한 국내 교통편: 예약한 수단과 시각을 그대로 쓴다 (없으면 이동 필요 없음처럼). */
+function ownGround(req: PlanRequest, booked: Array<{ transport?: string; time?: string }>): FlightOffer {
+  const list = domesticTransport(req);
+  const base = list.find((x) => x.mode !== 'none' && x.mode === booked[0]?.transport) ?? list.find((x) => x.mode === 'none')!;
+  const at = (leg: FlightOffer['outbound'], time?: string): FlightOffer['outbound'] => {
+    if (!time || !/^\d{2}:\d{2}$/.test(time)) return leg;
+    const departAt = `${leg.departAt.slice(0, 10)}T${time}`;
+    return { ...leg, departAt, arriveAt: new Date(Date.parse(`${departAt}:00Z`) + leg.durationMin * 60000).toISOString().slice(0, 16) };
+  };
+  return { ...base, id: 'own-ground', airline: '이미 예약한 교통편', outbound: at(base.outbound, booked[0]?.time), inbound: at(base.inbound, booked.length > 1 ? booked[booked.length - 1].time : undefined), pricePerPerson: 0, totalPrice: 0, budgetShare: 0, tags: ['이미 예약함'] };
 }
 
 function Leg({ label, leg }: { label: string; leg: FlightOffer['outbound'] }) {
@@ -728,7 +791,8 @@ function Leg({ label, leg }: { label: string; leg: FlightOffer['outbound'] }) {
 
 function CourseCard({ c, req, flight, hotel, open, onToggle, onChoose, fromTrip, first, places, onEdit, tier, focus }: { tier: Parameters<typeof TierTag>[0]['t']; focus: StopFocus | null; places: Place[]; onEdit: (day: number, index: number, e: StopEdit) => void; first?: boolean; c: Course; req: PlanRequest; flight: FlightOffer; hotel: HotelOffer; open: boolean; onToggle: () => void; onChoose: () => void; fromTrip: boolean }) {
   const b = planBudget(req, flight, hotel, c);
-  const [tab, setTab] = useState<'days' | 'food' | 'info'>('days');
+  const [tab, setTab] = useState<'days' | 'food' | 'gift' | 'info'>('days');
+  const region = regionFor(req.country, req.city);
   const slotRefs = useRef(new Map<string, View | null>());
   const scroller = useScreenScroll();
   // 지도에서 장소를 누르면: 날짜별 코스를 펴고 그 일정으로 스크롤
@@ -783,6 +847,7 @@ function CourseCard({ c, req, flight, hotel, open, onToggle, onChoose, fromTrip,
         </Row>
         {c.recommended ? <Text style={[s.sub, { color: C.free, fontWeight: '700', marginTop: 2 }]}>⭐ {c.recommended}</Text> : null}
         <Sub>{c.summary}</Sub>
+        {placeDataLevel(req.country, req.city) === 'checked' ? null : <DataLevelNote country={req.country} city={req.city} short />}
         <Sub style={{ marginTop: 4 }}>📍 {c.highlights.join(' · ')}</Sub>
         <Row style={{ marginTop: 8, gap: 8 }}>
           <Sub style={{ flex: 1 }}>
@@ -797,12 +862,24 @@ function CourseCard({ c, req, flight, hotel, open, onToggle, onChoose, fromTrip,
 
       {open ? (
         <View style={{ marginTop: 10 }}>
-          <Row style={{ gap: 6, justifyContent: 'flex-start' }}>
+          <Row style={{ gap: 6, justifyContent: 'flex-start', flexWrap: 'wrap' }}>
             <ChoiceChip label="날짜별 코스" on={tab === 'days'} onPress={() => setTab('days')} />
             <ChoiceChip label={`맛집 ${c.restaurants.length}`} on={tab === 'food'} onPress={() => setTab('food')} testID={`course-food-${c.theme}`} />
+            {region?.gifts.length ? <ChoiceChip label={`선물 ${region.gifts.length}`} on={tab === 'gift'} onPress={() => setTab('gift')} testID={`course-gift-${c.theme}`} /> : null}
             <ChoiceChip label="여행 정보" on={tab === 'info'} onPress={() => setTab('info')} testID={`course-info-${c.theme}`} />
           </Row>
 
+          {tab === 'days' && c.why?.length ? (
+            <View style={{ marginTop: 12, padding: 12, borderRadius: C.radiusSm, backgroundColor: C.tint }} testID={`course-why-${c.theme}`}>
+              <Text style={[s.body, { fontWeight: '800' }]}>왜 이렇게 짰나요?</Text>
+              {c.why.map((w) => (
+                <Sub key={w} style={{ marginTop: 4, color: C.ink }}>
+                  • {w}
+                </Sub>
+              ))}
+            </View>
+          ) : null}
+          {tab === 'gift' && region ? <GiftList region={region} /> : null}
           {tab === 'days'
             ? c.days.map((d) => (
                 <View key={d.day} style={{ marginTop: 12 }}>
@@ -864,7 +941,7 @@ function CourseCard({ c, req, flight, hotel, open, onToggle, onChoose, fromTrip,
                                 {st.name}
                               </Text>
                               <Sub>
-                                {[st.area, st.note, st.rating ? `★ ${st.rating}` : '', st.hours ? `🕘 ${st.hours}` : '', `~${st.end}`, st.cost ? `1인 ${won(st.cost)}` : '무료'].filter(Boolean).join(' · ')}
+                                {[st.area, st.note, st.rating ? `★ ${st.rating}` : '', st.hours ? `🕘 ${st.hours}` : '', `~${st.end}`, st.placeId?.startsWith('generic-') ? `예상 ${won(st.cost)}` : priceText(st.cost, st.costUnknown)].filter(Boolean).join(' · ')}
                               </Sub>
                               {st.tip ? <Sub style={{ color: C.accent }}>💡 {st.tip}</Sub> : null}
                             </View>
@@ -903,7 +980,7 @@ function CourseCard({ c, req, flight, hotel, open, onToggle, onChoose, fromTrip,
                     {r.tip ? <Sub style={{ color: C.accent }}>💡 {r.tip}</Sub> : null}
                   </View>
                   <View style={{ alignItems: 'flex-end' }}>
-                    <Text style={[s.sub, s.num, { color: C.ink }]}>1인 {won(r.cost)}</Text>
+                    <Text style={[s.sub, s.num, { color: C.ink }]}>{priceText(r.cost, r.costUnknown)}</Text>
                     {r.menu?.length ? <Sub>메뉴 {r.menu.length} ›</Sub> : <Sub>›</Sub>}
                   </View>
                 </Pressable>
@@ -916,6 +993,7 @@ function CourseCard({ c, req, flight, hotel, open, onToggle, onChoose, fromTrip,
               {c.tips.map((t) => (
                 <TipRow key={t.title} t={t} open={openTip === t.title} onToggle={() => setOpenTip(openTip === t.title ? null : t.title)} theme={c.theme} />
               ))}
+              {region ? <CheckedNotes region={region} /> : null}
             </View>
           ) : null}
 
@@ -924,7 +1002,7 @@ function CourseCard({ c, req, flight, hotel, open, onToggle, onChoose, fromTrip,
               <Button title={fromTrip ? '이 코스로 일정 바꾸기' : '이 코스로 여행 만들기'} onPress={onChoose} testID={`course-choose-${c.theme}`} />
             </Spot>
           </View>
-          <Sub style={{ marginTop: 6 }}>{fromTrip ? '이미 낸 일정과 고정한 일정은 그대로 두고 나머지를 이 코스로 바꿔요.' : '항공·호텔·코스가 날짜·시간 순 일정으로 들어가요. 예약은 각 사이트에서 해 주세요.'}</Sub>
+          <Sub style={{ marginTop: 6 }}>{fromTrip ? '이미 낸 일정, 고정한 일정, 예약한 일정은 그대로 두고 나머지를 이 코스로 바꿔요.' : '항공·호텔·코스가 날짜·시간 순 일정으로 들어가요. 예약은 각 사이트에서 해 주세요.'}</Sub>
         </View>
       ) : null}
     </Card>
@@ -996,11 +1074,15 @@ function WaitCard({ what, skipFlight, skipHotel, ground }: { what: 'flights' | '
 }
 
 /** 가격 옆 안내: 언제 찾은 가격인지, 세금 포함 여부, 예약 사이트로 가는 링크. */
-function PriceNote({ live, at, what, url }: { live: boolean; at: Date | null; what: '항공' | '호텔'; url: string }) {
+function PriceNote({ live, at, what, url, basis, estimated }: { live: boolean; at: Date | null; what: '항공' | '호텔'; url: string; basis?: string; estimated?: boolean }) {
   const hhmm = at ? `${at.getMonth() + 1}/${at.getDate()} ${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}` : '';
   const text = live
     ? `${hhmm} 검색 가격 · ${what === '항공' ? '세금 포함, 수하물·좌석 선택은 별도일 수 있어요' : '세금 포함 추정, 사이트마다 수수료가 다를 수 있어요'}`
-    : '예시 가격이에요 (테스트 버전). 실제 가격은 예약 사이트에서 확인해 주세요';
+    : estimated
+      ? '실제 숙소지만 가격은 아직 확인하지 못했어요. 위 금액은 예산 계산용이니 예약 사이트에서 꼭 확인해 주세요'
+    : basis
+      ? `확인할 때 가격이에요 (${basis}). 고른 날짜의 가격은 예약 사이트에서 확인해 주세요`
+      : '예시 가격이에요 (테스트 버전). 실제 가격은 예약 사이트에서 확인해 주세요';
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 }}>
       <Text style={[s.sub, { flex: 1, fontSize: 12 }]}>{text}</Text>
@@ -1045,7 +1127,7 @@ function CourseMap({ course, hotel, day, onDay, focus, onStop, source }: { cours
           <>
             <MapTag text={`${course.emoji} ${course.title}`} />
             {d ? <MapTag text={`${d.day + 1}일차 · ${d.stops.length}곳 · ${d.distanceKm}km · 이동 ${minutes}분`} /> : null}
-            {source === 'sample' ? <MapTag tone="review" text="예시 데이터" /> : null}
+            {source === 'sample' ? <MapTag tone="review" text="예시 데이터" /> : source === 'checked' ? <MapTag tone="ok" text="실제 장소 · 위치 확인함" /> : null}
           </>
         }
       />

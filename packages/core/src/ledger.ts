@@ -106,6 +106,8 @@ export interface LedgerState {
   budget: TripBudget;
   userId: string;
   itinerary: ItineraryItem[];
+  /** 지금까지 쓴 일정 번호 (예전 저장본에는 없다). */
+  itinSeq?: number;
   scheduledPayments: ScheduledPayment[];
   privacy: PrivacySettings;
   categoryRules: CategoryRule[];
@@ -173,6 +175,7 @@ export class TripLedger {
   readonly userId: string;
   fx: FxRateProvider;
   itinerary: ItineraryItem[];
+  private itinSeq = 0;
   scheduledPayments: ScheduledPayment[];
   privacy: PrivacySettings;
   categoryRules: CategoryRule[];
@@ -1226,8 +1229,10 @@ export class TripLedger {
     if (!input.title.trim()) throw new Error('일정 이름을 입력해 주세요');
     if (!Number.isInteger(input.estimatedCost) || input.estimatedCost < 0) throw new Error('예상 비용은 0 이상의 정수여야 합니다');
     checkItineraryTime(input.time);
-    let n = this.itinerary.length + 1;
-    while (this.itinerary.some((x) => x.id === `it${n}`)) n++;
+    // 지운 일정의 번호는 다시 쓰지 않는다: '예약 완료' 표시나 결제 연결이 엉뚱한 새 일정에 붙는다
+    const used = this.itinerary.map((x) => Number(/^it(\d+)$/.exec(x.id)?.[1] ?? 0));
+    const n = Math.max(this.itinSeq, this.itinerary.length, ...used) + 1;
+    this.itinSeq = n;
     const item: ItineraryItem = {
       id: `it${n}`,
       day: Math.max(0, Math.min(this.trip.days - 1, Math.floor(input.day))),
@@ -1273,6 +1278,7 @@ export class TripLedger {
   }
 
   removeItineraryItem(id: string): void {
+    this.itinSeq = Math.max(this.itinSeq, Number(/^it(\d+)$/.exec(id)?.[1] ?? 0));
     this.itinerary = this.itinerary.filter((x) => x.id !== id);
     for (const t of this.txs.values()) if (t.linkedItineraryId === id) t.linkedItineraryId = null;
     for (const sp of this.scheduledPayments) if (sp.linkedItineraryId === id) sp.linkedItineraryId = null;
@@ -1440,6 +1446,7 @@ export class TripLedger {
       budget: this.budget,
       userId: this.userId,
       itinerary: this.itinerary,
+      itinSeq: this.itinSeq,
       scheduledPayments: this.scheduledPayments,
       privacy: this.privacy,
       categoryRules: this.categoryRules,
@@ -1472,6 +1479,7 @@ export class TripLedger {
       idPrefix: s.idPrefix,
     });
     l.privacy = s.privacy;
+    l.itinSeq = s.itinSeq ?? 0;
     l.seq = s.seq;
     l.eventSeq = s.eventSeq;
     l.todayOverride = s.todayOverride;

@@ -6,7 +6,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import type { CourseStop, Place, StopEdit } from '@travel-one/core';
 import { useBackHandler } from '../backNav';
-import { won } from '../format';
+import { priceText, won } from '../format';
 import { Button, Field, Row, Sub, s } from './kit';
 import { C } from './theme';
 
@@ -74,7 +74,7 @@ export function EditStopSheet({ target, onClose, onApply }: { target: EditTarget
                 <Text style={{ fontSize: 24 }}>{p.emoji}</Text>
                 <View style={{ flex: 1 }}>
                   <Text style={[s.body, { fontWeight: '700' }]}>{p.name}</Text>
-                  <Sub>{[p.area, p.note, p.rating ? `★ ${p.rating}` : '', p.hours ? `🕘 ${p.hours}` : '', p.cost ? `1인 ${won(p.cost)}` : '무료'].filter(Boolean).join(' · ')}</Sub>
+                  <Sub>{[p.area, p.note, p.rating ? `★ ${p.rating}` : '', p.hours ? `🕘 ${p.hours}` : '', priceText(p.cost, p.costUnknown)].filter(Boolean).join(' · ')}</Sub>
                 </View>
                 <Text style={{ color: C.accent, fontWeight: '800' }}>선택</Text>
               </Pressable>

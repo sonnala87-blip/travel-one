@@ -136,7 +136,7 @@ export const region: RegionData = {
    "area": "칭수이",
    "lat": 24.31034,
    "lng": 120.55019,
-   "durationMin": 60,
+   "durationMin": 100,
    "cost": 0,
    "costUnknown": true,
    "popularity": 5,

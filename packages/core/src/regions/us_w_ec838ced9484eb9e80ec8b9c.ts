@@ -35,7 +35,7 @@ export const region: RegionData = {
    "area": "앨커트래즈",
    "lat": 37.82673,
    "lng": -122.423,
-   "durationMin": 60,
+   "durationMin": 180,
    "cost": 0,
    "costUnknown": true,
    "popularity": 5,
@@ -148,7 +148,7 @@ export const region: RegionData = {
    "area": "골든게이트파크",
    "lat": 37.77034,
    "lng": -122.47005,
-   "durationMin": 60,
+   "durationMin": 120,
    "cost": 0,
    "costUnknown": true,
    "popularity": 5,
@@ -187,12 +187,10 @@ export const region: RegionData = {
    "lat": 37.77134,
    "lng": -122.4687,
    "durationMin": 90,
-   "cost": 0,
-   "costUnknown": true,
-   "popularity": 3,
+   "cost": 34500,
+   "popularity": 4,
    "emoji": "📸",
    "hoursGuess": "10:00~17:00",
-   "tip": "휴무 요일은 방문 전 확인",
    "address": "50 Hagiwara Tea Garden Dr",
    "phone": "+14157503600",
    "website": "https://www.famsf.org/visit/de-young",
@@ -200,7 +198,7 @@ export const region: RegionData = {
    "closedWeekdays": [
     1
    ],
-   "source": "https://www.openstreetmap.org"
+   "source": "https://www.citypass.com/san-francisco"
   },
   {
    "id": "us-샌프란시스코-010",
@@ -266,12 +264,10 @@ export const region: RegionData = {
    "lat": 37.78347,
    "lng": -122.40897,
    "durationMin": 90,
-   "cost": 0,
-   "costUnknown": true,
-   "popularity": 3,
+   "cost": 41400,
+   "popularity": 4,
    "emoji": "📸",
    "hoursGuess": "10:00~17:00",
-   "tip": "휴무 요일은 방문 전 확인",
    "address": "4 Mason St",
    "approximateAddress": true,
    "phone": "+14154414777",
@@ -279,7 +275,7 @@ export const region: RegionData = {
    "closedWeekdays": [
     3
    ],
-   "source": "https://www.openstreetmap.org"
+   "source": "https://www.citypass.com/san-francisco"
   },
   {
    "id": "us-샌프란시스코-014",

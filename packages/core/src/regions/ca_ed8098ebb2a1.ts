@@ -208,7 +208,7 @@ export const region: RegionData = {
    "area": "몽모랑시",
    "lat": 46.88956,
    "lng": -71.14915,
-   "durationMin": 60,
+   "durationMin": 120,
    "cost": 0,
    "costUnknown": true,
    "popularity": 5,

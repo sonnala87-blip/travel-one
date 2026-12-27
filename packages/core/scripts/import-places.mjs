@@ -59,7 +59,7 @@ function rules(tip = '') {
 function place(p) {
   return clean({
     id: p.id, name: p.name, kind: p.kind, area: p.area ?? '', lat: p.lat, lng: p.lng,
-    durationMin: LONGER[p.name] ?? p.durationMin, cost: p.cost ?? 0, costUnknown: p.cost == null || undefined,
+    durationMin: p.durationMin, cost: p.cost ?? 0, costUnknown: p.cost == null || undefined,
     popularity: p.popularity, emoji: p.emoji, hours: p.hours, hoursGuess: p.hours ? undefined : p.suggestedWindow, note: p.note, tip: p.tip,
     address: p.address, approximateAddress: p.approximateAddress || (!p.address && p.lat != null) || undefined,
     phone: p.phone, website: https(p.website), indoor: p.indoor,
@@ -68,8 +68,6 @@ function place(p) {
   });
 }
 const clean = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== ''));
-/** 조사 자료의 머무는 시간이 너무 짧은 곳 (분). 융프라우요흐는 산악 열차로 오르내리는 시간까지 반나절이 넘는다. */
-const LONGER = { 융프라우요흐: 300 };
 /** 지도에 숙소로 올라 있지만 여행객이 바로 묵기 어려운 곳 (공무원 시설, 사진관, 야영장, 대실 숙소, 공원·회사 이름). */
 const NOT_HOTEL = /연수원|수련원|휴양소|인생네컷|캠핑|야영|love h[oô]tel|national park$|delaware north/i;
 const placed = (p) => Number.isFinite(p.lat) && Number.isFinite(p.lng);

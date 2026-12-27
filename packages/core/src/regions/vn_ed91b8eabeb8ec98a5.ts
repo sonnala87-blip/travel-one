@@ -34,7 +34,7 @@ export const region: RegionData = {
    "area": "북부",
    "lat": 10.33987,
    "lng": 103.89582,
-   "durationMin": 60,
+   "durationMin": 240,
    "cost": 52200,
    "popularity": 5,
    "emoji": "📸",

@@ -18,8 +18,7 @@ export const region: RegionData = {
    "lat": 40.74914,
    "lng": -73.98663,
    "durationMin": 60,
-   "cost": 0,
-   "costUnknown": true,
+   "cost": 78100,
    "popularity": 5,
    "emoji": "📸",
    "hoursGuess": "10:00~17:00",
@@ -27,7 +26,7 @@ export const region: RegionData = {
    "phone": "+17149106565",
    "website": "https://esbnyc.com",
    "indoor": true,
-   "source": "https://www.openstreetmap.org"
+   "source": "https://www.citypass.com/new-york-c-all"
   },
   {
    "id": "us-뉴욕-001",
@@ -37,7 +36,7 @@ export const region: RegionData = {
    "lat": 40.75904,
    "lng": -73.9794,
    "durationMin": 60,
-   "cost": 55200,
+   "cost": 94700,
    "popularity": 5,
    "emoji": "📸",
    "hours": "09:00~23:00",
@@ -45,7 +44,7 @@ export const region: RegionData = {
    "address": "30 Rockefeller Plz",
    "phone": "+12126982000",
    "website": "https://www.topoftherocknyc.com/",
-   "source": "https://ryo.co/en/articles/united-states/new-york-city/things-do-new-york/",
+   "source": "https://www.citypass.com/new-york-c-all",
    "lastEntry": "22:10"
   },
   {
@@ -56,16 +55,15 @@ export const region: RegionData = {
    "lat": 40.75395,
    "lng": -74.00068,
    "durationMin": 50,
-   "cost": 0,
-   "costUnknown": true,
-   "popularity": 3,
+   "cost": 85600,
+   "popularity": 4,
    "emoji": "📸",
    "hoursGuess": "10:00~17:00",
    "address": "30 Hudson Yards",
    "phone": "+13322048500",
    "website": "http://edgenyc.com/",
    "indoor": false,
-   "source": "https://www.openstreetmap.org"
+   "source": "https://www.citypass.com/new-york-c-all"
   },
   {
    "id": "us-뉴욕-003",
@@ -75,8 +73,7 @@ export const region: RegionData = {
    "lat": 40.71295,
    "lng": -74.01304,
    "durationMin": 50,
-   "cost": 0,
-   "costUnknown": true,
+   "cost": 63500,
    "popularity": 4,
    "emoji": "📸",
    "hours": "10:00~19:00",
@@ -84,7 +81,7 @@ export const region: RegionData = {
    "phone": "+12126024070",
    "website": "https://linktr.ee/oneworldobservatory",
    "indoor": true,
-   "source": "https://gocity.com/new-york/en-us/guidebook/all-inclusive"
+   "source": "https://ryo.co/en/articles/united-states/new-york-city/things-do-new-york/"
   },
   {
    "id": "us-뉴욕-004",
@@ -93,19 +90,19 @@ export const region: RegionData = {
    "area": "로어맨해튼",
    "lat": 40.71157,
    "lng": -74.01254,
-   "durationMin": 60,
-   "cost": 41400,
+   "durationMin": 120,
+   "cost": 49700,
    "popularity": 5,
    "emoji": "📸",
    "hours": "09:00~19:00",
-   "tip": "추모 공원은 매일 08:00~20:00",
+   "tip": "추모 공원은 매일 08:00~20:00. 추모 광장은 무료",
    "address": "180 Greenwich St",
    "phone": "+12123128800",
    "website": "https://www.911memorial.org",
    "closedWeekdays": [
     2
    ],
-   "source": "https://ryo.co/en/articles/united-states/new-york-city/things-do-new-york/"
+   "source": "https://www.citypass.com/new-york-c-all"
   },
   {
    "id": "us-뉴욕-005",
@@ -114,16 +111,15 @@ export const region: RegionData = {
    "area": "리버티섬",
    "lat": 40.68924,
    "lng": -74.04454,
-   "durationMin": 60,
-   "cost": 0,
-   "costUnknown": true,
+   "durationMin": 240,
+   "cost": 35900,
    "popularity": 5,
    "emoji": "📸",
    "hoursGuess": "10:00~17:00",
-   "tip": "배터리 파크에서 배 예약",
+   "tip": "배터리 파크에서 배 예약. 페리 포함",
    "approximateAddress": true,
    "indoor": false,
-   "source": "https://www.openstreetmap.org"
+   "source": "https://www.citypass.com/new-york-c-all"
   },
   {
    "id": "us-뉴욕-006",
@@ -133,8 +129,7 @@ export const region: RegionData = {
    "lat": 40.78132,
    "lng": -73.97398,
    "durationMin": 150,
-   "cost": 0,
-   "costUnknown": true,
+   "cost": 59300,
    "popularity": 5,
    "emoji": "📸",
    "hours": "10:00~17:30",
@@ -143,7 +138,7 @@ export const region: RegionData = {
    "phone": "+12127695100",
    "website": "http://www.amnh.org/",
    "indoor": true,
-   "source": "https://gocity.com/new-york/en-us/guidebook/all-inclusive"
+   "source": "https://www.citypass.com/new-york-c-all"
   },
   {
    "id": "us-뉴욕-007",
@@ -193,8 +188,7 @@ export const region: RegionData = {
    "lat": 40.78301,
    "lng": -73.95914,
    "durationMin": 90,
-   "cost": 0,
-   "costUnknown": true,
+   "cost": 41400,
    "popularity": 4,
    "emoji": "📸",
    "hours": "10:30~17:30",
@@ -203,7 +197,7 @@ export const region: RegionData = {
    "phone": "+12124233500",
    "website": "https://guggenheim.org",
    "indoor": true,
-   "source": "https://gocity.com/new-york/en-us/guidebook/all-inclusive"
+   "source": "https://www.citypass.com/new-york-c-all"
   },
   {
    "id": "us-뉴욕-010",
@@ -213,8 +207,7 @@ export const region: RegionData = {
    "lat": 40.75147,
    "lng": -74.00696,
    "durationMin": 90,
-   "cost": 0,
-   "costUnknown": true,
+   "cost": 41400,
    "popularity": 4,
    "emoji": "📸",
    "hours": "10:30~18:00",
@@ -226,7 +219,7 @@ export const region: RegionData = {
    "closedWeekdays": [
     2
    ],
-   "source": "https://www.artvisitguide.com/museums-open-on-monday/"
+   "source": "https://www.citypass.com/new-york-c-all"
   },
   {
    "id": "us-뉴욕-011",
@@ -235,8 +228,8 @@ export const region: RegionData = {
    "area": "미드타운",
    "lat": 40.75634,
    "lng": -73.97987,
-   "durationMin": 60,
-   "cost": 49700,
+   "durationMin": 120,
+   "cost": 52400,
    "popularity": 4,
    "emoji": "📸",
    "hours": "10:00~17:00",
@@ -244,7 +237,7 @@ export const region: RegionData = {
    "approximateAddress": true,
    "phone": "+12129577041",
    "website": "http://www.intrepidmuseum.org/Host-an-Event.aspx",
-   "source": "https://ryo.co/en/articles/united-states/new-york-city/things-do-new-york/"
+   "source": "https://www.citypass.com/new-york-c-all"
   },
   {
    "id": "us-뉴욕-012",
@@ -253,9 +246,8 @@ export const region: RegionData = {
    "area": "센트럴파크",
    "lat": 40.78252,
    "lng": -73.96551,
-   "durationMin": 60,
+   "durationMin": 120,
    "cost": 0,
-   "costUnknown": true,
    "popularity": 5,
    "emoji": "🌿",
    "hoursGuess": "08:00~18:00",
@@ -263,7 +255,7 @@ export const region: RegionData = {
    "phone": "+12123106600",
    "website": "https://www.centralparknyc.org",
    "indoor": false,
-   "source": "https://www.openstreetmap.org"
+   "source": "https://ryo.co/en/articles/united-states/new-york-city/things-do-new-york/"
   },
   {
    "id": "us-뉴욕-013",
@@ -274,7 +266,6 @@ export const region: RegionData = {
    "lng": -73.986,
    "durationMin": 60,
    "cost": 0,
-   "costUnknown": true,
    "popularity": 5,
    "emoji": "🌙",
    "hours": "종일",
@@ -282,7 +273,7 @@ export const region: RegionData = {
    "phone": "+12129213720",
    "website": "https://www.margaritavilleresorts.com/margaritaville-resort-times-square",
    "indoor": false,
-   "source": "https://www.openstreetmap.org"
+   "source": "https://ryo.co/en/articles/united-states/new-york-city/things-do-new-york/"
   },
   {
    "id": "us-뉴욕-014",
@@ -293,14 +284,13 @@ export const region: RegionData = {
    "lng": -73.99,
    "durationMin": 60,
    "cost": 0,
-   "costUnknown": true,
    "popularity": 5,
    "emoji": "📸",
    "hours": "종일",
    "address": "High St",
    "website": "http://www.mta.info",
    "indoor": false,
-   "source": "https://www.openstreetmap.org"
+   "source": "https://ryo.co/en/articles/united-states/new-york-city/things-do-new-york/"
   },
   {
    "id": "us-뉴욕-015",
@@ -348,15 +338,14 @@ export const region: RegionData = {
    "lng": -74.00463,
    "durationMin": 60,
    "cost": 0,
-   "costUnknown": true,
-   "popularity": 3,
+   "popularity": 4,
    "emoji": "🛒",
    "hoursGuess": "10:00~20:00",
    "address": "75 9th Ave",
    "phone": "+12126522111",
    "website": "http://youtube.com/",
    "indoor": true,
-   "source": "https://www.openstreetmap.org"
+   "source": "https://ryo.co/en/articles/united-states/new-york-city/things-do-new-york/"
   },
   {
    "id": "us-뉴욕-018",
@@ -406,8 +395,7 @@ export const region: RegionData = {
    "lng": -73.9594,
    "durationMin": 60,
    "cost": 0,
-   "costUnknown": true,
-   "popularity": 3,
+   "popularity": 4,
    "emoji": "📸",
    "hoursGuess": "10:00~17:00",
    "address": "328 E 67th St",
@@ -415,7 +403,7 @@ export const region: RegionData = {
    "phone": "+12127341717",
    "website": "http://www.nypl.org",
    "indoor": true,
-   "source": "https://www.openstreetmap.org"
+   "source": "https://ryo.co/en/articles/united-states/new-york-city/things-do-new-york/"
   },
   {
    "id": "us-뉴욕-021",

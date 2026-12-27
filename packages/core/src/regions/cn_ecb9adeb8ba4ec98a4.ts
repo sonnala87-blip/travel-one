@@ -36,7 +36,7 @@ export const region: RegionData = {
    "area": "맥주",
    "lat": 36.07899,
    "lng": 120.34304,
-   "durationMin": 60,
+   "durationMin": 100,
    "cost": 0,
    "costUnknown": true,
    "popularity": 5,

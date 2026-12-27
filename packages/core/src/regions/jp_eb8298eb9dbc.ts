@@ -17,7 +17,7 @@ export const region: RegionData = {
    "area": "나라공원",
    "lat": 34.68476,
    "lng": 135.83376,
-   "durationMin": 60,
+   "durationMin": 90,
    "cost": 0,
    "costUnknown": true,
    "popularity": 5,

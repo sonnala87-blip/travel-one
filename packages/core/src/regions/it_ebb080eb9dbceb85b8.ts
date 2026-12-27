@@ -17,7 +17,7 @@ export const region: RegionData = {
    "area": "두오모",
    "lat": 45.46408,
    "lng": 9.19192,
-   "durationMin": 60,
+   "durationMin": 100,
    "cost": 0,
    "costUnknown": true,
    "popularity": 5,
@@ -55,12 +55,11 @@ export const region: RegionData = {
    "lat": 45.46671,
    "lng": 9.16962,
    "durationMin": 60,
-   "cost": 0,
-   "costUnknown": true,
+   "cost": 37500,
    "popularity": 5,
    "emoji": "📸",
    "hoursGuess": "10:00~17:00",
-   "tip": "예약 필수 · 휴무 요일은 방문 전 확인",
+   "tip": "예약 필수",
    "address": "Via Giuseppe Antonio Sassi, 3",
    "phone": "+39024676111",
    "website": "http://www.grazieop.it",
@@ -68,7 +67,7 @@ export const region: RegionData = {
    "closedWeekdays": [
     1
    ],
-   "source": "https://www.openstreetmap.org"
+   "source": "https://italyplanner.com/italy-museum-prices-2027.html"
   },
   {
    "id": "it-밀라노-003",

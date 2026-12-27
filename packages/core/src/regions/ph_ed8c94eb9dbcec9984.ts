@@ -17,7 +17,7 @@ export const region: RegionData = {
    "area": "사방",
    "lat": 10.18657,
    "lng": 118.92607,
-   "durationMin": 60,
+   "durationMin": 300,
    "cost": 0,
    "costUnknown": true,
    "popularity": 5,

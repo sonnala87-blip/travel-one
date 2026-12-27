@@ -12,6 +12,61 @@ export const region: RegionData = {
  "places": [
   {
    "id": "jp-도쿄-000",
+   "name": "아메요코 시장",
+   "kind": "market",
+   "area": "우에노",
+   "lat": 35.70858,
+   "lng": 139.77466,
+   "durationMin": 80,
+   "cost": 0,
+   "popularity": 3,
+   "emoji": "🛒",
+   "hoursGuess": "10:00~20:00",
+   "address": "6 Chome-11-11 Ueno",
+   "source": "https://www.youtube.com/watch?v=10_taRWL9Ao"
+  },
+  {
+   "id": "jp-도쿄-001",
+   "name": "국립서양미술관",
+   "kind": "sight",
+   "area": "우에노",
+   "lat": 35.7154,
+   "lng": 139.77563,
+   "durationMin": 90,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 3,
+   "emoji": "📸",
+   "hoursGuess": "10:00~17:00",
+   "tip": "휴무 요일은 방문 전 확인",
+   "address": "上野公園7-7",
+   "phone": "+81357778600",
+   "website": "http://www.nmwa.go.jp",
+   "indoor": true,
+   "closedWeekdays": [
+    1
+   ],
+   "source": "https://www.youtube.com/watch?v=10_taRWL9Ao"
+  },
+  {
+   "id": "jp-도쿄-002",
+   "name": "아자부다이 힐즈",
+   "kind": "shopping",
+   "area": "미나토",
+   "lat": 35.66143,
+   "lng": 139.74194,
+   "durationMin": 60,
+   "cost": 0,
+   "popularity": 3,
+   "emoji": "🛍️",
+   "hoursGuess": "11:00~21:00",
+   "address": "虎ノ門5/麻布台1/六本木3",
+   "phone": "+81364338100",
+   "website": "https://www.azabudai-hills.com",
+   "source": "https://www.youtube.com/watch?v=10_taRWL9Ao"
+  },
+  {
+   "id": "jp-도쿄-003",
    "name": "신주쿠 교엔",
    "kind": "nature",
    "area": "신주쿠",
@@ -30,7 +85,7 @@ export const region: RegionData = {
    "source": "https://japanactivity.com/tokyo-attractions"
   },
   {
-   "id": "jp-도쿄-001",
+   "id": "jp-도쿄-004",
    "name": "도쿄도청 전망대",
    "kind": "sight",
    "area": "신주쿠",
@@ -47,7 +102,7 @@ export const region: RegionData = {
    "source": "https://japanactivity.com/tokyo-attractions"
   },
   {
-   "id": "jp-도쿄-002",
+   "id": "jp-도쿄-005",
    "name": "신주쿠 골든가이",
    "kind": "night",
    "area": "신주쿠",
@@ -64,7 +119,7 @@ export const region: RegionData = {
    "source": "https://japanactivity.com/tokyo-attractions"
   },
   {
-   "id": "jp-도쿄-003",
+   "id": "jp-도쿄-006",
    "name": "시부야 스크램블 교차로",
    "kind": "sight",
    "area": "시부야",
@@ -80,7 +135,7 @@ export const region: RegionData = {
    "source": "https://japanactivity.com/tokyo-attractions"
   },
   {
-   "id": "jp-도쿄-004",
+   "id": "jp-도쿄-007",
    "name": "시부야 스카이",
    "kind": "sight",
    "area": "시부야",
@@ -100,7 +155,7 @@ export const region: RegionData = {
    "source": "https://japanactivity.com/tokyo-attractions"
   },
   {
-   "id": "jp-도쿄-005",
+   "id": "jp-도쿄-008",
    "name": "메이지 신궁",
    "kind": "sight",
    "area": "하라주쿠",
@@ -119,7 +174,7 @@ export const region: RegionData = {
    "source": "https://japanactivity.com/tokyo-attractions"
   },
   {
-   "id": "jp-도쿄-006",
+   "id": "jp-도쿄-009",
    "name": "하라주쿠 다케시타 거리",
    "kind": "shopping",
    "area": "하라주쿠",
@@ -136,7 +191,7 @@ export const region: RegionData = {
    "source": "https://japanactivity.com/tokyo-attractions"
   },
   {
-   "id": "jp-도쿄-007",
+   "id": "jp-도쿄-010",
    "name": "센소지",
    "kind": "sight",
    "area": "아사쿠사",
@@ -153,7 +208,7 @@ export const region: RegionData = {
    "source": "https://japanactivity.com/tokyo-attractions"
   },
   {
-   "id": "jp-도쿄-008",
+   "id": "jp-도쿄-011",
    "name": "도쿄 스카이트리",
    "kind": "sight",
    "area": "스미다",
@@ -170,7 +225,7 @@ export const region: RegionData = {
    "source": "https://japanactivity.com/tokyo-attractions"
   },
   {
-   "id": "jp-도쿄-009",
+   "id": "jp-도쿄-012",
    "name": "료고쿠 국기관",
    "kind": "sight",
    "area": "스미다",
@@ -190,7 +245,7 @@ export const region: RegionData = {
    "source": "https://japanactivity.com/tokyo-attractions"
   },
   {
-   "id": "jp-도쿄-010",
+   "id": "jp-도쿄-013",
    "name": "우에노 공원",
    "kind": "nature",
    "area": "우에노",
@@ -198,7 +253,7 @@ export const region: RegionData = {
    "lng": 139.77326,
    "durationMin": 60,
    "cost": 0,
-   "popularity": 3,
+   "popularity": 4,
    "emoji": "🌿",
    "hoursGuess": "08:00~18:00",
    "tip": "벚꽃",
@@ -209,7 +264,7 @@ export const region: RegionData = {
    "source": "https://japanactivity.com/tokyo-attractions"
   },
   {
-   "id": "jp-도쿄-011",
+   "id": "jp-도쿄-014",
    "name": "도쿄 국립박물관",
    "kind": "sight",
    "area": "우에노",
@@ -227,7 +282,7 @@ export const region: RegionData = {
    "source": "https://japanactivity.com/tokyo-attractions"
   },
   {
-   "id": "jp-도쿄-012",
+   "id": "jp-도쿄-015",
    "name": "야나카 긴자",
    "kind": "sight",
    "area": "우에노",
@@ -245,7 +300,7 @@ export const region: RegionData = {
    "source": "https://japanactivity.com/tokyo-attractions"
   },
   {
-   "id": "jp-도쿄-013",
+   "id": "jp-도쿄-016",
    "name": "팀랩 플래닛 도쿄",
    "kind": "sight",
    "area": "도요스",
@@ -264,7 +319,7 @@ export const region: RegionData = {
    "source": "https://japanactivity.com/tokyo-attractions"
   },
   {
-   "id": "jp-도쿄-014",
+   "id": "jp-도쿄-017",
    "name": "도요스 시장",
    "kind": "market",
    "area": "도요스",
@@ -282,7 +337,7 @@ export const region: RegionData = {
    "source": "https://japanactivity.com/tokyo-attractions"
   },
   {
-   "id": "jp-도쿄-015",
+   "id": "jp-도쿄-018",
    "name": "쓰키지 장외시장",
    "kind": "market",
    "area": "쓰키지·긴자",
@@ -300,7 +355,7 @@ export const region: RegionData = {
    "source": "https://japanactivity.com/tokyo-attractions"
   },
   {
-   "id": "jp-도쿄-016",
+   "id": "jp-도쿄-019",
    "name": "긴자",
    "kind": "shopping",
    "area": "쓰키지·긴자",
@@ -308,7 +363,7 @@ export const region: RegionData = {
    "lng": 139.76747,
    "durationMin": 60,
    "cost": 0,
-   "popularity": 3,
+   "popularity": 4,
    "emoji": "🛍️",
    "hoursGuess": "11:00~21:00",
    "address": "2 Chome-8-13 Ginza",
@@ -317,7 +372,7 @@ export const region: RegionData = {
    "source": "https://japanactivity.com/tokyo-attractions"
   },
   {
-   "id": "jp-도쿄-017",
+   "id": "jp-도쿄-020",
    "name": "고쿄 히가시교엔 (황궁 동쪽 정원)",
    "kind": "sight",
    "area": "마루노우치",
@@ -335,7 +390,7 @@ export const region: RegionData = {
    "source": "https://japanactivity.com/tokyo-attractions"
   },
   {
-   "id": "jp-도쿄-018",
+   "id": "jp-도쿄-021",
    "name": "아키하바라",
    "kind": "shopping",
    "area": "아키하바라",
@@ -352,7 +407,7 @@ export const region: RegionData = {
    "source": "https://japanactivity.com/tokyo-attractions"
   },
   {
-   "id": "jp-도쿄-019",
+   "id": "jp-도쿄-022",
    "name": "도쿄 타워",
    "kind": "sight",
    "area": "미나토",
@@ -371,7 +426,7 @@ export const region: RegionData = {
    "source": "https://japanactivity.com/tokyo-attractions"
   },
   {
-   "id": "jp-도쿄-020",
+   "id": "jp-도쿄-023",
    "name": "롯폰기 힐즈 도쿄 시티뷰",
    "kind": "sight",
    "area": "미나토",
@@ -389,7 +444,7 @@ export const region: RegionData = {
    "source": "https://japanactivity.com/tokyo-attractions"
   },
   {
-   "id": "jp-도쿄-021",
+   "id": "jp-도쿄-024",
    "name": "팀랩 보더리스",
    "kind": "sight",
    "area": "미나토",
@@ -408,7 +463,7 @@ export const region: RegionData = {
    "source": "https://japanactivity.com/tokyo-attractions"
   },
   {
-   "id": "jp-도쿄-022",
+   "id": "jp-도쿄-025",
    "name": "오다이바 해변공원",
    "kind": "sight",
    "area": "오다이바",
@@ -427,7 +482,7 @@ export const region: RegionData = {
    "source": "https://japanactivity.com/tokyo-attractions"
   },
   {
-   "id": "jp-도쿄-023",
+   "id": "jp-도쿄-026",
    "name": "도쿄 조이폴리스",
    "kind": "sight",
    "area": "오다이바",
@@ -447,7 +502,7 @@ export const region: RegionData = {
    "source": "https://japanactivity.com/tokyo-attractions"
   },
   {
-   "id": "jp-도쿄-024",
+   "id": "jp-도쿄-027",
    "name": "지브리 미술관",
    "kind": "sight",
    "area": "미타카",
@@ -467,7 +522,7 @@ export const region: RegionData = {
    "source": "https://japanactivity.com/tokyo-attractions"
   },
   {
-   "id": "jp-도쿄-025",
+   "id": "jp-도쿄-028",
    "name": "기치조지 이노카시라 공원",
    "kind": "nature",
    "area": "미타카",
@@ -484,7 +539,7 @@ export const region: RegionData = {
    "source": "https://japanactivity.com/tokyo-attractions"
   },
   {
-   "id": "jp-도쿄-026",
+   "id": "jp-도쿄-029",
    "name": "고토쿠지",
    "kind": "sight",
    "area": "세타가야",
@@ -503,7 +558,7 @@ export const region: RegionData = {
    "source": "https://japanactivity.com/tokyo-attractions"
   },
   {
-   "id": "jp-도쿄-027",
+   "id": "jp-도쿄-030",
    "name": "시모키타자와",
    "kind": "shopping",
    "area": "세타가야",
@@ -521,7 +576,7 @@ export const region: RegionData = {
    "source": "https://japanactivity.com/tokyo-attractions"
   },
   {
-   "id": "jp-도쿄-028",
+   "id": "jp-도쿄-031",
    "name": "나카메구로 메구로강",
    "kind": "nature",
    "area": "나카메구로",
@@ -538,7 +593,7 @@ export const region: RegionData = {
    "source": "https://japanactivity.com/tokyo-attractions"
   },
   {
-   "id": "jp-도쿄-029",
+   "id": "jp-도쿄-032",
    "name": "나카노 브로드웨이",
    "kind": "shopping",
    "area": "나카노",
@@ -557,7 +612,7 @@ export const region: RegionData = {
    "source": "https://japanactivity.com/tokyo-attractions"
   },
   {
-   "id": "jp-도쿄-031",
+   "id": "jp-도쿄-034",
    "name": "해리포터 스튜디오 투어 도쿄",
    "kind": "sight",
    "area": "네리마",
@@ -575,7 +630,7 @@ export const region: RegionData = {
    "source": "https://japanactivity.com/tokyo-attractions"
   },
   {
-   "id": "jp-도쿄-032",
+   "id": "jp-도쿄-035",
    "name": "도쿄 디즈니랜드",
    "kind": "sight",
    "area": "우라야스",
@@ -595,7 +650,7 @@ export const region: RegionData = {
    "source": "https://kr.trip.com/travel-guide/attraction/tokyo-294/tourist-attractions/"
   },
   {
-   "id": "jp-도쿄-033",
+   "id": "jp-도쿄-036",
    "name": "도쿄 디즈니씨",
    "kind": "sight",
    "area": "우라야스",
@@ -747,6 +802,25 @@ export const region: RegionData = {
   },
   {
    "id": "jp-도쿄-m08",
+   "name": "世界の山ちゃん 上野アメ横店",
+   "kind": "food",
+   "area": "우에노",
+   "lat": 35.70862,
+   "lng": 139.77385,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 1,
+   "emoji": "🍽️",
+   "note": "지도에 등록된 식당. 추천 글로 확인한 곳은 아니고 영업시간·가격은 확인 전",
+   "address": "上野4丁目3-7",
+   "approximateAddress": true,
+   "phone": "+81358120222",
+   "website": "http://www.yamachan.co.jp/shop/shop_detail.php?area=tokyo&name=uenoameyoko",
+   "source": "https://overturemaps.org"
+  },
+  {
+   "id": "jp-도쿄-m09",
    "name": "하가레 (HAGARE)",
    "kind": "food",
    "area": "세타가야",
@@ -763,25 +837,6 @@ export const region: RegionData = {
    "phone": "+81334600822",
    "website": "http://hagare.jp/",
    "source": "https://overturemaps.org"
-  },
-  {
-   "id": "jp-도쿄-m09",
-   "name": "아카미 니쿠가토 (赤身にくがとう)",
-   "kind": "food",
-   "area": "미나토",
-   "lat": 35.66054,
-   "lng": 139.72908,
-   "durationMin": 60,
-   "cost": 0,
-   "costUnknown": true,
-   "popularity": 1,
-   "emoji": "🍽️",
-   "note": "지도에 등록된 식당. 추천 글로 확인한 곳은 아니고 영업시간·가격은 확인 전",
-   "address": "六本木6丁目10-1",
-   "approximateAddress": true,
-   "phone": "+81364340829",
-   "website": "http://www.nikugatou.com/",
-   "source": "https://overturemaps.org"
   }
  ],
  "unplaced": [
@@ -795,6 +850,17 @@ export const region: RegionData = {
  ],
  "hotels": [
   {
+   "name": "Mitsui Garden Hotel Ueno",
+   "area": "우에노",
+   "lat": 35.7119,
+   "lng": 139.77805,
+   "stars": 4,
+   "listedOnly": true,
+   "phone": "+81338391131",
+   "website": "http://www.gardenhotels.co.jp",
+   "source": "http://www.gardenhotels.co.jp"
+  },
+  {
    "name": "토요코인 우에노 다와라마치역 (Toyoko Inn Ueno Tawaramachi-eki)",
    "area": "아사쿠사",
    "lat": 35.70783,
@@ -806,14 +872,14 @@ export const region: RegionData = {
    "source": "http://www.toyoko-inn.com/hotel/00226/"
   },
   {
-   "name": "호텔 인디고 도쿄 시부야 (Hotel Indigo Tokyo Shibuya)",
-   "area": "시부야",
-   "lat": 35.65999,
-   "lng": 139.69698,
+   "name": "Tokyo Guest House Toco",
+   "area": "우에노",
+   "lat": 35.72203,
+   "lng": 139.78397,
    "listedOnly": true,
-   "phone": "+81367127470",
-   "website": "https://www.ihg.com/hotelindigo/hotels/us/en/shibuyaku/hndsh/hoteldetail?cm_mmc=YextLocal-_-IN-_-JP-_-HNDSH",
-   "source": "https://www.ihg.com/hotelindigo/hotels/us/en/shibuyaku/hndsh/hoteldetail?cm_mmc=YextLocal-_-IN-_-JP-_-HNDSH"
+   "phone": "+81364581686",
+   "website": "http://www.backpackersjapan.co.jp/",
+   "source": "http://www.backpackersjapan.co.jp/"
   },
   {
    "name": "안다즈 도쿄 도라노몬 힐스 (Andaz Tokyo Toranomon Hills)",
@@ -836,47 +902,36 @@ export const region: RegionData = {
    "source": "https://all.accor.com/lien_externe.svlt?goto=fiche_hotel&code_hotel=C1F1&merchantid=seo-maps-ja-C1F1&sourceid=bingmaps&utm_medium=seo+maps&utm_source=bing+maps&utm_campaign=seo+maps"
   },
   {
-   "name": "소테츠 그랜드 프레사 도쿄베이 아리아케 (Sotetsu Grand Fresa Tokyo-Bay Ariake)",
-   "area": "오다이바",
-   "lat": 35.6322,
-   "lng": 139.78961,
+   "name": "アパホテル上野駅前",
+   "area": "우에노",
+   "lat": 35.71596,
+   "lng": 139.78038,
    "stars": 3,
    "listedOnly": true,
-   "phone": "+81368992030",
-   "website": "https://fresa-inn.jp/",
-   "source": "https://fresa-inn.jp/"
+   "phone": "+81358301711",
+   "website": "https://www.apahotel.com",
+   "source": "https://www.apahotel.com"
   },
   {
-   "name": "콘래드 도쿄 (Conrad Tokyo)",
-   "area": "쓰키지·긴자",
-   "lat": 35.66303,
-   "lng": 139.76152,
-   "stars": 5,
+   "name": "APA Hotel Asakusa Kaminarimon",
+   "area": "아사쿠사",
+   "lat": 35.71008,
+   "lng": 139.79517,
+   "stars": 3,
    "listedOnly": true,
-   "phone": "3-6388-8000",
-   "website": "https://www.hilton.com/en/hotels/tyocici-conrad-tokyo/",
-   "source": "https://www.hilton.com/en/hotels/tyocici-conrad-tokyo/"
+   "phone": "+81570022911",
+   "website": "https://www.apahotel.com/hotel/shutoken/asakusa-kaminarimon/",
+   "source": "https://www.apahotel.com/hotel/shutoken/asakusa-kaminarimon/"
   },
   {
-   "name": "하얏트 하우스 도쿄 시부야 (Hyatt House Tokyo Shibuya)",
+   "name": "호텔 인디고 도쿄 시부야 (Hotel Indigo Tokyo Shibuya)",
    "area": "시부야",
-   "lat": 35.65582,
-   "lng": 139.70267,
+   "lat": 35.65999,
+   "lng": 139.69698,
    "listedOnly": true,
-   "phone": "+81354283898",
-   "website": "http://hyatthouseshibuya.jp/",
-   "source": "http://hyatthouseshibuya.jp/"
-  },
-  {
-   "name": "더블트리 바이 힐튼 도쿄 아리아케 (DoubleTree by Hilton Tokyo Ariake)",
-   "area": "도요스",
-   "lat": 35.63448,
-   "lng": 139.79225,
-   "stars": 4,
-   "listedOnly": true,
-   "phone": "3-64260390",
-   "website": "https://www.hilton.com/en/hotels/tyoardi-doubletree-tokyo-ariake/",
-   "source": "https://www.hilton.com/en/hotels/tyoardi-doubletree-tokyo-ariake/"
+   "phone": "+81367127470",
+   "website": "https://www.ihg.com/hotelindigo/hotels/us/en/shibuyaku/hndsh/hoteldetail?cm_mmc=YextLocal-_-IN-_-JP-_-HNDSH",
+   "source": "https://www.ihg.com/hotelindigo/hotels/us/en/shibuyaku/hndsh/hoteldetail?cm_mmc=YextLocal-_-IN-_-JP-_-HNDSH"
   }
  ],
  "gifts": [

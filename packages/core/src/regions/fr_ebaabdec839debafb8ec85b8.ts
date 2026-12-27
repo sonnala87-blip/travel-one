@@ -17,14 +17,14 @@ export const region: RegionData = {
    "area": "섬",
    "lat": 48.63609,
    "lng": -1.5112,
-   "durationMin": 60,
-   "cost": 0,
-   "costUnknown": true,
+   "durationMin": 120,
+   "cost": 24000,
    "popularity": 5,
    "emoji": "📸",
    "hoursGuess": "10:00~17:00",
+   "tip": "비수기 €13",
    "approximateAddress": true,
-   "source": "https://www.openstreetmap.org"
+   "source": "https://www.monuments-nationaux.fr/en/groups-tourism-professionals/what-is-advance-ticketing/rates-2026"
   },
   {
    "id": "fr-몽생미셸-001",

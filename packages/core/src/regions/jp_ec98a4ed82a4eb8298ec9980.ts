@@ -168,7 +168,7 @@ export const region: RegionData = {
    "area": "난조",
    "lat": 26.13943,
    "lng": 127.74997,
-   "durationMin": 60,
+   "durationMin": 150,
    "cost": 18000,
    "popularity": 5,
    "emoji": "📸",

@@ -17,9 +17,8 @@ export const region: RegionData = {
    "area": "폼페이",
    "lat": 40.74872,
    "lng": 14.47942,
-   "durationMin": 60,
-   "cost": 0,
-   "costUnknown": true,
+   "durationMin": 210,
+   "cost": 39000,
    "popularity": 5,
    "emoji": "📸",
    "hoursGuess": "10:00~17:00",
@@ -28,7 +27,7 @@ export const region: RegionData = {
    "phone": "+390815369869",
    "website": "http://www.pompeiisites.org/sezione.jsp?idsezione=12&titolo=pompei",
    "indoor": false,
-   "source": "https://www.openstreetmap.org"
+   "source": "https://italyplanner.com/italy-museum-prices-2027.html"
   },
   {
    "id": "it-나폴리-001",
@@ -37,7 +36,7 @@ export const region: RegionData = {
    "area": "에르콜라노",
    "lat": 40.80607,
    "lng": 14.34932,
-   "durationMin": 60,
+   "durationMin": 120,
    "cost": 0,
    "costUnknown": true,
    "popularity": 5,
@@ -56,7 +55,7 @@ export const region: RegionData = {
    "area": "베수비오",
    "lat": 40.82261,
    "lng": 14.42924,
-   "durationMin": 60,
+   "durationMin": 150,
    "cost": 0,
    "costUnknown": true,
    "popularity": 5,

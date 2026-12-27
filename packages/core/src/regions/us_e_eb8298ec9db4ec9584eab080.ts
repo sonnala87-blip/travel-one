@@ -17,7 +17,7 @@ export const region: RegionData = {
    "area": "폭포",
    "lat": 43.0784,
    "lng": -79.07578,
-   "durationMin": 60,
+   "durationMin": 120,
    "cost": 0,
    "costUnknown": true,
    "popularity": 5,

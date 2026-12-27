@@ -36,7 +36,7 @@ export const region: RegionData = {
    "area": "앨버트독",
    "lat": 53.39925,
    "lng": -2.99197,
-   "durationMin": 60,
+   "durationMin": 100,
    "cost": 0,
    "costUnknown": true,
    "popularity": 5,

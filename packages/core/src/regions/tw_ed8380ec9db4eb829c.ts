@@ -90,7 +90,7 @@ export const region: RegionData = {
    "area": "런더",
    "lat": 22.93642,
    "lng": 120.22774,
-   "durationMin": 60,
+   "durationMin": 150,
    "cost": 0,
    "costUnknown": true,
    "popularity": 5,

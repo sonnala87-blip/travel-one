@@ -170,7 +170,7 @@ export const region: RegionData = {
    "area": "나가쿠테",
    "lat": 35.16961,
    "lng": 137.0878,
-   "durationMin": 60,
+   "durationMin": 300,
    "cost": 0,
    "costUnknown": true,
    "popularity": 5,

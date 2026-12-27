@@ -90,7 +90,7 @@ export const region: RegionData = {
    "area": "신들의길",
    "lat": 40.62268,
    "lng": 14.51895,
-   "durationMin": 60,
+   "durationMin": 210,
    "cost": 0,
    "costUnknown": true,
    "popularity": 3,

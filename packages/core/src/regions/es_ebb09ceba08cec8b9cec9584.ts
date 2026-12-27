@@ -206,7 +206,7 @@ export const region: RegionData = {
    "area": "바이오파크",
    "lat": 39.47832,
    "lng": -0.41006,
-   "durationMin": 60,
+   "durationMin": 180,
    "cost": 0,
    "costUnknown": true,
    "popularity": 3,

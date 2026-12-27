@@ -129,7 +129,7 @@ export const region: RegionData = {
    "area": "섬",
    "lat": 6.0095,
    "lng": 116.00633,
-   "durationMin": 60,
+   "durationMin": 300,
    "cost": 0,
    "costUnknown": true,
    "popularity": 5,

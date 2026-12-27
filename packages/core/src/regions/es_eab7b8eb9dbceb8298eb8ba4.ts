@@ -17,7 +17,7 @@ export const region: RegionData = {
    "area": "알함브라",
    "lat": 37.17605,
    "lng": -3.58904,
-   "durationMin": 60,
+   "durationMin": 180,
    "cost": 0,
    "costUnknown": true,
    "popularity": 5,

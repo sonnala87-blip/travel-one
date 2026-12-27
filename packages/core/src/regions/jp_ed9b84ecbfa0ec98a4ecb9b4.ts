@@ -114,7 +114,7 @@ export const region: RegionData = {
    "area": "우미노나카미치",
    "lat": 33.66093,
    "lng": 130.36336,
-   "durationMin": 60,
+   "durationMin": 150,
    "cost": 22500,
    "popularity": 3,
    "emoji": "📸",

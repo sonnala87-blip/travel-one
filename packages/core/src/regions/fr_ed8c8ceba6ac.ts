@@ -18,10 +18,11 @@ export const region: RegionData = {
    "lat": 48.86081,
    "lng": 2.33763,
    "durationMin": 180,
-   "cost": 33000,
+   "cost": 48000,
    "popularity": 5,
    "emoji": "📸",
    "hoursGuess": "10:00~17:00",
+   "tip": "유럽 밖 방문객 요금",
    "address": "Carrousel du Louvre, 99 Rue de Rivoli",
    "phone": "+33140205050",
    "website": "http://www.louvre.fr/",
@@ -29,7 +30,7 @@ export const region: RegionData = {
    "closedWeekdays": [
     2
    ],
-   "source": "https://www.artvisitguide.com/paris/"
+   "source": "https://parisjetaime.com/professionnels/evolution-tarification-musees-parisiens-touristes-hors-europe-a1937"
   },
   {
    "id": "fr-파리-001",
@@ -39,15 +40,15 @@ export const region: RegionData = {
    "lat": 48.8583,
    "lng": 2.2945,
    "durationMin": 60,
-   "cost": 0,
-   "costUnknown": true,
+   "cost": 55100,
    "popularity": 5,
    "emoji": "📸",
-   "hoursGuess": "10:00~17:00",
-   "tip": "저녁 매시 정각 반짝임",
+   "hours": "09:30~24:00",
+   "tip": "09:30~24:00 (입장 마감 22:45) · 저녁 매시 정각 반짝임. 꼭대기 엘리베이터 요금, 2층까지는 €23.5",
    "approximateAddress": true,
    "indoor": false,
-   "source": "https://www.openstreetmap.org"
+   "source": "https://www.toureiffel.paris/en/rates-opening-times",
+   "lastEntry": "22:45"
   },
   {
    "id": "fr-파리-002",
@@ -115,16 +116,16 @@ export const region: RegionData = {
    "lat": 48.87378,
    "lng": 2.29504,
    "durationMin": 60,
-   "cost": 0,
-   "costUnknown": true,
+   "cost": 33000,
    "popularity": 5,
    "emoji": "📸",
    "hoursGuess": "10:00~17:00",
+   "tip": "비수기 €16",
    "address": "27 Rue Vernet",
    "phone": "+33155377377",
    "website": "http://arc-de-triomphe.monuments-nationaux.fr",
    "indoor": false,
-   "source": "https://www.openstreetmap.org"
+   "source": "https://www.monuments-nationaux.fr/en/groups-tourism-professionals/what-is-advance-ticketing/rates-2026"
   },
   {
    "id": "fr-파리-006",
@@ -342,16 +343,16 @@ export const region: RegionData = {
    "lat": 48.84539,
    "lng": 2.35585,
    "durationMin": 60,
-   "cost": 0,
-   "costUnknown": true,
-   "popularity": 3,
+   "cost": 24000,
+   "popularity": 4,
    "emoji": "📸",
    "hoursGuess": "10:00~17:00",
+   "tip": "비수기 €13",
    "address": "1 Rue Guy de la Brosse",
    "phone": "+33183976809",
    "website": "http://www.ciffop.fr/",
    "indoor": true,
-   "source": "https://www.openstreetmap.org"
+   "source": "https://www.monuments-nationaux.fr/en/groups-tourism-professionals/what-is-advance-ticketing/rates-2026"
   },
   {
    "id": "fr-파리-018",
@@ -445,19 +446,18 @@ export const region: RegionData = {
    "lat": 48.80394,
    "lng": 2.12168,
    "durationMin": 300,
-   "cost": 0,
-   "costUnknown": true,
+   "cost": 52500,
    "popularity": 5,
    "emoji": "📸",
    "hoursGuess": "10:00~17:00",
-   "tip": "휴무 요일은 방문 전 확인",
+   "tip": "11~3월은 €25",
    "address": "Château de Versailles, 1er étage au Pavillon d’Orléans",
    "phone": "+33139200832",
    "website": "https://www.angelina-paris.fr/adresses/pavillon-dorleans",
    "closedWeekdays": [
     1
    ],
-   "source": "https://www.openstreetmap.org"
+   "source": "https://parisjetaime.com/professionnels/evolution-tarification-musees-parisiens-touristes-hors-europe-a1937"
   },
   {
    "id": "fr-파리-m01",

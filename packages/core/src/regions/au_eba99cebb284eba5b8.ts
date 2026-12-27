@@ -213,7 +213,7 @@ export const region: RegionData = {
    "area": "칼턴",
    "lat": -37.80328,
    "lng": 144.97171,
-   "durationMin": 60,
+   "durationMin": 120,
    "cost": 0,
    "costUnknown": true,
    "popularity": 3,

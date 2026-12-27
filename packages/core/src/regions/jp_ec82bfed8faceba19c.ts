@@ -262,7 +262,7 @@ export const region: RegionData = {
    "area": "조잔케이",
    "lat": 42.95414,
    "lng": 141.15159,
-   "durationMin": 60,
+   "durationMin": 240,
    "cost": 0,
    "costUnknown": true,
    "popularity": 5,

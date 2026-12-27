@@ -34,7 +34,7 @@ export const region: RegionData = {
    "area": "라일레이",
    "lat": 8.01279,
    "lng": 98.84386,
-   "durationMin": 60,
+   "durationMin": 180,
    "cost": 0,
    "costUnknown": true,
    "popularity": 5,

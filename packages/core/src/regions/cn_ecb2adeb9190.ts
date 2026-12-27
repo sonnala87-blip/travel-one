@@ -17,7 +17,7 @@ export const region: RegionData = {
    "area": "판다",
    "lat": 30.74322,
    "lng": 104.13566,
-   "durationMin": 60,
+   "durationMin": 210,
    "cost": 0,
    "costUnknown": true,
    "popularity": 5,

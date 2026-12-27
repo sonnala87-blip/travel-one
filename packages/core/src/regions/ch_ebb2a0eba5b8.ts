@@ -195,7 +195,7 @@ export const region: RegionData = {
    "area": "구르텐",
    "lat": 46.92184,
    "lng": 7.44127,
-   "durationMin": 60,
+   "durationMin": 100,
    "cost": 0,
    "costUnknown": true,
    "popularity": 3,

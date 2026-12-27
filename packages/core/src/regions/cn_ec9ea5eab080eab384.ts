@@ -167,6 +167,39 @@ export const region: RegionData = {
    "website": "http://tuidang.epochtimes.com/",
    "indoor": false,
    "source": "https://www.openstreetmap.org"
+  },
+  {
+   "id": "cn-장가계-y01",
+   "name": "칠성산",
+   "kind": "sight",
+   "area": "천문산 근교",
+   "lat": 29.01635,
+   "lng": 110.40289,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 3,
+   "emoji": "📸",
+   "hoursGuess": "10:00~17:00",
+   "approximateAddress": true,
+   "source": "https://www.youtube.com/watch?v=Z-m031qbqAg"
+  },
+  {
+   "id": "cn-장가계-y02",
+   "name": "천자산",
+   "kind": "nature",
+   "area": "천자산",
+   "lat": 29.3941,
+   "lng": 110.4948,
+   "durationMin": 150,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 4,
+   "emoji": "🌿",
+   "hoursGuess": "08:00~18:00",
+   "tip": "케이블카로 오르는 봉우리 전망",
+   "approximateAddress": true,
+   "source": "https://www.youtube.com/watch?v=Z-m031qbqAg"
   }
  ],
  "unplaced": [

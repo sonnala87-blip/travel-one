@@ -269,7 +269,7 @@ export const region: RegionData = {
    "popularity": 4,
    "emoji": "📸",
    "hoursGuess": "10:00~17:00",
-   "tip": "2025년 요금",
+   "tip": "2025년 요금. 2025년 요금",
    "address": "Ocean Dr",
    "approximateAddress": true,
    "phone": "+441315555566",

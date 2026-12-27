@@ -22,7 +22,7 @@ export const region: RegionData = {
    "popularity": 5,
    "emoji": "📸",
    "hoursGuess": "10:00~17:00",
-   "tip": "비수기 €13",
+   "tip": "비수기 €13. 비수기 €13",
    "approximateAddress": true,
    "source": "https://www.monuments-nationaux.fr/en/groups-tourism-professionals/what-is-advance-ticketing/rates-2026"
   },

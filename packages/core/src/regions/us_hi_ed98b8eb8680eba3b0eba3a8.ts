@@ -84,7 +84,7 @@ export const region: RegionData = {
    "popularity": 5,
    "emoji": "📸",
    "hours": "08:00~16:00",
-   "tip": "08:00~16:00 (입장 마감 15:00) · 가방 반입 제한. 시간은 미주리함 기준",
+   "tip": "08:00~16:00 (입장 마감 15:00) · 가방 반입 제한. 시간은 미주리함 기준. 시간은 미주리함 기준",
    "address": "1 Arizona Memorial Pl",
    "phone": "+18084223399",
    "website": "http://www.nps.gov/usar/",

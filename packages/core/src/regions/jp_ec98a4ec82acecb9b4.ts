@@ -575,6 +575,80 @@ export const region: RegionData = {
    "phone": "+81662116261",
    "website": "http://r.gnavi.co.jp/c313500/",
    "source": "https://overturemaps.org"
+  },
+  {
+   "id": "jp-오사카-y01",
+   "name": "하나타코",
+   "kind": "food",
+   "area": "우메다",
+   "lat": 34.70317,
+   "lng": 135.49796,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 3,
+   "emoji": "🍽️",
+   "note": "파 다코야키",
+   "address": "北区角田町9-16",
+   "phone": "+81663617518",
+   "indoor": true,
+   "source": "https://www.youtube.com/watch?v=jVj1vqI4Bls"
+  },
+  {
+   "id": "jp-오사카-y02",
+   "name": "야에카츠",
+   "kind": "food",
+   "area": "신세카이",
+   "lat": 34.64963,
+   "lng": 135.50605,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 3,
+   "emoji": "🍽️",
+   "note": "쿠시카츠 · 같은 이름의 지점이 더 있음",
+   "address": "浪速区恵美須東3-4-13",
+   "phone": "+81666436332",
+   "indoor": true,
+   "source": "https://www.youtube.com/watch?v=F3nobxkIv8Y"
+  },
+  {
+   "id": "jp-오사카-y03",
+   "name": "모토무라 규카츠",
+   "kind": "food",
+   "area": "난바",
+   "lat": 34.66654,
+   "lng": 135.50201,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 4,
+   "emoji": "🍽️",
+   "note": "규카츠 · 같은 이름의 지점이 더 있음",
+   "address": "中央区難波3丁目3-1",
+   "phone": "+81666433313",
+   "website": "http://www.gyukatsu-motomura.com/shop/namba",
+   "indoor": true,
+   "source": "https://www.youtube.com/watch?v=g7qo54Eo8EU"
+  },
+  {
+   "id": "jp-오사카-y04",
+   "name": "551 호라이 본점",
+   "kind": "food",
+   "area": "난바",
+   "lat": 34.66794,
+   "lng": 135.49871,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 4,
+   "emoji": "🍽️",
+   "note": "돼지고기 만두 · 같은 이름의 지점이 더 있음",
+   "address": "中央区難波2なんばウォーク1-4",
+   "phone": "+81662130704",
+   "website": "http://www.551horai.co.jp",
+   "indoor": true,
+   "source": "https://www.youtube.com/watch?v=g7qo54Eo8EU"
   }
  ],
  "unplaced": [
@@ -753,6 +827,18 @@ export const region: RegionData = {
    "note": "입문용 칼 3,000엔부터, 젓가락 500엔부터. 칼은 위탁 수하물로만",
    "address": "中央区難波千日前",
    "source": "https://www.triptojapan.com/ko/blog/12-must-buy-souvenirs-from-osaka-japan"
+  },
+  {
+   "name": "오타이산 소화제",
+   "where": "드럭스토어",
+   "note": "의약품이라 복용법 확인",
+   "source": "https://www.youtube.com/watch?v=srZs3JwDT9I"
+  },
+  {
+   "name": "곤약젤리",
+   "where": "돈키호테·드럭스토어",
+   "note": "젤리 형태에 따라 국내 반입이 막힐 수 있어 확인 필요",
+   "source": "https://www.youtube.com/watch?v=43iIgI-PIAg"
   }
  ],
  "climate": [

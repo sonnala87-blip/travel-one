@@ -22,7 +22,7 @@ export const region: RegionData = {
    "popularity": 5,
    "emoji": "📸",
    "hours": "10:00~16:30",
-   "tip": "돔은 예약. 일요일은 13:30부터. 돔·종탑은 따로 예약 (통합권 €30)",
+   "tip": "돔은 예약. 일요일은 13:30부터. 돔·종탑은 따로 예약 (통합권 €30). 일요일은 13:30부터. 돔·종탑은 따로 예약 (통합권 €30)",
    "address": "Piazza Duomo",
    "phone": "+390552302885",
    "website": "http://ilgrandemuseodelduomo.it/#campanile",
@@ -40,7 +40,7 @@ export const region: RegionData = {
    "popularity": 5,
    "emoji": "📸",
    "hours": "08:15~18:30",
-   "tip": "08:15~18:30 (입장 마감 17:30) · 예약. 예매 요금, 당일 €26",
+   "tip": "08:15~18:30 (입장 마감 17:30) · 예약. 예매 요금, 당일 €26. 예매 요금, 당일 €26",
    "approximateAddress": true,
    "indoor": true,
    "closedWeekdays": [

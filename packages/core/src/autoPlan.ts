@@ -1133,6 +1133,9 @@ export function buildCourse(theme: CourseTheme, req: PlanRequest, flight: Flight
   const usedMeals = new Set<string>();
   const hotelPt = { lat: hotel.lat, lng: hotel.lng };
   const days: CourseDay[] = [];
+  // 바나힐·유니버설처럼 반나절 넘게 걸리는 대표 명소: 사흘에 한 곳, 온종일 있는 날에 먼저 넣는다
+  const isBig = (p: Place) => p.popularity >= 4 && p.durationMin >= 240;
+  let bigLeft = theme === 'classic' ? Math.ceil(windows.length / 3) : 0;
 
   for (const w of windows) {
     const avail = w.end - w.start;
@@ -1158,9 +1161,10 @@ export function buildCourse(theme: CourseTheme, req: PlanRequest, flight: Flight
     // 그날의 중심이 될 곳: 점수가 높은 곳부터. 도착일·귀국일처럼 짧은 날은 숙소에서 가까운 쪽을 더 쳐 준다
     const reach = avail < 8 * 60 ? 0.12 : 0.03;
     // '대표 명소' 코스는 그 도시에서 가장 이름난 곳이 멀어도 하루를 내준다
-    const seedScore = (p: Place) => scoreOf(p) + (theme === 'classic' && p.popularity >= 5 && avail >= 8 * 60 ? 3 : 0) - haversineKm(hotelPt, p) * reach;
+    const seedScore = (p: Place) => scoreOf(p) + (theme === 'classic' && p.popularity >= 5 && avail >= 8 * 60 ? 3 : 0) + (bigLeft > 0 && isBig(p) && avail >= 9 * 60 ? 4 : 0) - haversineKm(hotelPt, p) * reach;
     const seed = [...activities].sort((a, b) => seedScore(b) - seedScore(a)).find((p) => !usedPlaces.has(p.id) && fits([p]).ok);
     if (seed) {
+      if (isBig(seed)) bigLeft--;
       chosen.push(seed);
       result = fits([...chosen]).sch;
       // 가까운 곳부터 붙여 본다 (점수가 높을수록 조금 멀어도 괜찮다)

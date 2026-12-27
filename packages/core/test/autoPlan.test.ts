@@ -9,6 +9,7 @@ import {
   minutesOf,
   optimizeRoute,
   placesFor,
+  regionFor,
   planBudget,
   routeLength,
   searchFlights,
@@ -208,19 +209,24 @@ describe('예산과 일정', () => {
 describe('장소 상세', () => {
   // 아직 조사하지 않은 도시 (예시 데이터)
   const tokyo: PlanRequest = { ...osaka, city: '도쿄' };
-  it('코스 장소마다 좌표·대략 주소가 있고, 맛집은 대표 메뉴가 있다', async () => {
+  it('코스 장소마다 좌표·주소가 있고, 연락처와 메뉴는 조사한 자료에 있는 것만 보여 준다', async () => {
     const [f] = await searchFlights(tokyo);
     const [h] = await searchHotels(tokyo, f);
     const [c] = await suggestCourses(tokyo, f, h);
+    const checked = new Map(regionFor('JP', '도쿄')!.places.map((p) => [p.id, p]));
     const stops = c.days.flatMap((d) => d.stops).filter((s) => !s.placeId?.startsWith('generic-'));
+    expect(stops.length).toBeGreaterThan(0);
     for (const s of stops) {
+      const p = checked.get(s.placeId!)!;
       expect(Number.isFinite(s.lat) && Number.isFinite(s.lng)).toBe(true);
-      expect(s.address).toContain('도쿄');
-      expect(s.approximateAddress).toBe(true);
+      // 번지를 모르면 동네 수준의 주소를 넣고 대략이라고 알린다
+      expect(s.address).toBe(p.address ?? `일본 도쿄도 ${p.area} 일대`);
+      if (!p.address) expect(s.approximateAddress).toBe(true);
+      // 지어내지 않는다
+      expect(s.phone).toBe(p.phone);
+      expect(s.menu).toBeUndefined();
+      expect(s.email).toBeUndefined();
     }
-    expect(c.restaurants.filter((r) => r.meal !== 'snack').every((r) => (r.menu?.length ?? 0) > 0)).toBe(true);
-    // 연락처는 실제 장소 API 전에는 지어내지 않는다
-    expect(stops.every((s) => !s.phone && !s.email)).toBe(true);
   });
 
   it('여행 정보는 제목·설명과 열어 볼 링크를 준다', async () => {

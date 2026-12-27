@@ -5,7 +5,7 @@ const jeju = (startDate: string, endDate: string): PlanRequest => ({ country: 'K
 
 describe('조사한 지역 데이터', () => {
   it('모든 지역의 좌표가 중심 근처이고 id가 겹치지 않는다', () => {
-    for (const country of ['KR', 'JP'])
+    for (const country of ['KR', 'JP', 'TW', 'TH', 'VN'])
       for (const city of checkedCities(country)) {
         const r = regionFor(country, city)!;
         expect(new Set(r.places.map((p) => p.id)).size).toBe(r.places.length);
@@ -17,8 +17,17 @@ describe('조사한 지역 데이터', () => {
     const req: PlanRequest = { country: 'JP', city: '교토', startDate: '2027-01-26', endDate: '2027-01-28', travelers: 2, budget: 3_000_000 };
     const hs = await searchHotels(req, skippedTransport(req));
     const rate = (n: string) => hs.find((h) => h.name.includes(n))!;
-    expect(rate('Banyan Tree').nightlyRate).toBeGreaterThan(rate('포털 호텔').nightlyRate);
-    expect(rate('Banyan Tree').priceEstimated).toBe(true);
+    expect(rate('하얏트 리젠시').nightlyRate).toBeGreaterThan(rate('포털 호텔').nightlyRate);
+    expect(rate('하얏트 리젠시').priceEstimated).toBe(true);
+  });
+
+  it('반나절 넘게 걸리는 대표 명소는 온종일 있는 날에 넣는다', async () => {
+    for (const [country, city, name] of [['VN', '다낭', '바나힐'], ['JP', '오사카', '유니버설 스튜디오 재팬']]) {
+      const req: PlanRequest = { country, city, startDate: '2027-04-13', endDate: '2027-04-16', travelers: 2, budget: 3_000_000 };
+      const f = skippedTransport(req);
+      const c = (await suggestCourses(req, f, (await searchHotels(req, f))[0])).find((x) => x.theme === 'classic')!;
+      expect(c.days.slice(1, -1).some((d) => d.stops.some((s) => s.name.includes(name))), city).toBe(true);
+    }
   });
 
   it('조사한 국내 도시는 모두 목록에서 고를 수 있다', () => {

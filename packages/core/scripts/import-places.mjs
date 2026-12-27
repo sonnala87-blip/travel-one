@@ -15,14 +15,30 @@ import { fileURLToPath } from 'node:url';
 const dir = process.argv[2];
 if (!dir) throw new Error('JSON 폴더를 적어 주세요');
 const out = resolve(dirname(fileURLToPath(import.meta.url)), '../src/regions');
-const NTH = { 첫째: 1, 둘째: 2, 셋째: 3, 넷째: 4 };
+const NTH = { 첫째: 1, 둘째: 2, 셋째: 3, 넷째: 4, 마지막: -1 };
 const WD = '일월화수목금토';
 const https = (u) => (/^https?:\/\//.test(u ?? '') ? u : undefined);
+
+/** '3·6·9' → [3,6,9], '11~3' → [11,12,1,2,3]. */
+function monthList(t) {
+  return t.split(/[·,]/).flatMap((x) => {
+    const [a, b = a] = x.split('~').map((v) => Number(v.trim()));
+    const out = [];
+    for (let m = a; ; m = (m % 12) + 1) {
+      out.push(m);
+      if (m === b || out.length >= 12) return out;
+    }
+  });
+}
 
 /** 팁에 적힌 '휴무 매월 첫째 월요일', '매표 마감 17:00', '쉬는 시간 15:00~17:00'. */
 function rules(tip = '') {
   const r = {};
-  const nth = [...tip.matchAll(/매월\s*((?:(?:첫째|둘째|셋째|넷째)[\s·,]*)+)\s*([일월화수목금토])요일/g)].flatMap((m) => [...m[1].matchAll(/첫째|둘째|셋째|넷째/g)].map((n) => [NTH[n[0]], WD.indexOf(m[2])]));
+  // '휴무 첫째·셋째 일요일', '휴무 매월 첫째 월요일', '휴무 3·6월 첫째 월요일', '휴무 마지막 월요일', '11~3월은 월요일 휴무'
+  const nth = [];
+  for (const m of tip.matchAll(/(?:휴무\s*|매월\s*)(?:매월\s*)?(?:([\d·,~\s]+)월\s*)?((?:(?:첫째|둘째|셋째|넷째|마지막)[\s·,]*)+)([일월화수목금토])요일/g))
+    for (const n of m[2].matchAll(/첫째|둘째|셋째|넷째|마지막/g)) nth.push([NTH[n[0]], WD.indexOf(m[3]), ...(m[1] ? [monthList(m[1])] : [])]);
+  for (const m of tip.matchAll(/([\d·,~]+)월[은에는]*\s*([일월화수목금토])요일\s*휴무/g)) nth.push([0, WD.indexOf(m[2]), monthList(m[1])]);
   if (nth.length) r.closedNth = nth;
   const md = '(\\d{1,2})월\\s*(\\d{1,2})일';
   const off = new RegExp(`휴무[^·]*?${md}(?:\\s*~\\s*${md})?`).exec(tip);
@@ -41,14 +57,16 @@ function place(p) {
   return clean({
     id: p.id, name: p.name, kind: p.kind, area: p.area ?? '', lat: p.lat, lng: p.lng,
     durationMin: p.durationMin, cost: p.cost ?? 0, costUnknown: p.cost == null || undefined,
-    popularity: p.popularity, emoji: p.emoji, hours: p.hours, note: p.note, tip: p.tip,
+    popularity: p.popularity, emoji: p.emoji, hours: p.hours ?? (p.hoursStatus === 'unknown' && p.suggestedWindow ? `${p.suggestedWindow} (운영 시간 확인)` : undefined), note: p.note, tip: p.tip,
     address: p.address, approximateAddress: p.approximateAddress || (!p.address && p.lat != null) || undefined,
     phone: p.phone, website: https(p.website), indoor: p.indoor,
     closedWeekdays: p.closedWeekdays?.length ? p.closedWeekdays : undefined,
-    months: p.months?.length ? p.months : undefined, source: https(p.source), ...rules(p.tip),
+    months: p.months?.length ? p.months : undefined, source: https(p.source), ...rules(p.tip), ...(p.lastEntry ? { lastEntry: p.lastEntry } : {}),
   });
 }
 const clean = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== ''));
+/** 지도에 숙소로 올라 있지만 여행객이 묵는 곳이 아니다 (공무원 시설, 사진관). */
+const NOT_HOTEL = /연수원|수련원|휴양소|인생네컷/;
 const placed = (p) => Number.isFinite(p.lat) && Number.isFinite(p.lng);
 
 const only = process.argv[3]?.split(',').map((x) => x.normalize('NFC'));
@@ -66,7 +84,7 @@ for (const f of files) {
     center: d.center,
     places: d.places.filter(placed).map(place),
     unplaced: d.places.filter((p) => !placed(p)).map((p) => clean({ name: p.name, kind: p.kind, emoji: p.emoji, area: p.area, hours: p.hours, cost: p.cost, note: p.note, tip: p.tip, source: https(p.source) })),
-    hotels: (d.hotels ?? []).filter(placed).map((h) => clean({ name: h.name, area: h.area ?? '', lat: h.lat, lng: h.lng, stars: h.stars, priceFrom: h.priceFrom, priceBasis: h.priceBasis, listedOnly: h.listing === 'map' || undefined, phone: h.phone, website: https(h.website), source: https(h.source) })),
+    hotels: (d.hotels ?? []).filter((h) => placed(h) && !NOT_HOTEL.test(h.name)).map((h) => clean({ name: h.name, area: h.area ?? '', lat: h.lat, lng: h.lng, stars: h.stars, priceFrom: h.priceFrom, priceBasis: h.priceBasis, listedOnly: h.listing === 'map' || undefined, phone: h.phone, website: https(h.website), source: https(h.source) })),
     gifts: (d.gifts ?? []).map((g) => clean({ name: g.name, area: g.area, where: g.where, price: g.price, hours: g.hours, note: g.note, address: g.address, source: https(g.source) })),
     climate: d.climate?.length === 12 ? d.climate.map((c) => clean({ avg: c.avg, high: c.high, low: c.low, rainDays: c.rainDays, snowDays: c.snowDays })) : undefined,
     season: d.season?.length === 12 ? d.season : undefined,

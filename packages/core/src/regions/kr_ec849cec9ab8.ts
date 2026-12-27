@@ -44,6 +44,7 @@ export const region: RegionData = {
    "costUnknown": true,
    "popularity": 5,
    "emoji": "📸",
+   "hours": "10:00~17:00 (운영 시간 확인)",
    "tip": "후원은 따로 예약",
    "address": "와룡동 2-71",
    "phone": "+8227628261",
@@ -92,6 +93,7 @@ export const region: RegionData = {
    "costUnknown": true,
    "popularity": 5,
    "emoji": "📸",
+   "hours": "10:00~17:00 (운영 시간 확인)",
    "address": "종로구 창경궁로 185",
    "phone": "+8216000064",
    "website": "https://royal.khs.go.kr/ROYAL/contents/menuInfo-cgg.do?grpCode=cgg",
@@ -192,6 +194,7 @@ export const region: RegionData = {
    "costUnknown": true,
    "popularity": 3,
    "emoji": "🛒",
+   "hours": "10:00~20:00 (운영 시간 확인)",
    "tip": "가게마다 시간이 다름",
    "address": "종로구 창경궁로 88",
    "source": "https://allseason.co.kr/seoul/"
@@ -279,6 +282,18 @@ export const region: RegionData = {
    "website": "https://blog.naver.com/100museum",
    "indoor": true,
    "source": "https://www.yugacrew.com/crewletter/seoul-museums",
+   "closedNth": [
+    [
+     1,
+     1,
+     [
+      3,
+      6,
+      9,
+      12
+     ]
+    ]
+   ],
    "lastEntry": "17:00"
   },
   {
@@ -337,7 +352,13 @@ export const region: RegionData = {
    "phone": "+82237017500",
    "website": "http://www.gogung.go.kr/",
    "indoor": true,
-   "source": "https://www.yugacrew.com/crewletter/seoul-museums"
+   "source": "https://www.yugacrew.com/crewletter/seoul-museums",
+   "closedNth": [
+    [
+     -1,
+     1
+    ]
+   ]
   },
   {
    "id": "kr-서울-017",
@@ -478,6 +499,7 @@ export const region: RegionData = {
    "cost": 0,
    "popularity": 5,
    "emoji": "📸",
+   "hours": "10:00~17:00 (운영 시간 확인)",
    "address": "18 Jahamun-ro 15-gil",
    "approximateAddress": true,
    "phone": "+8227220911",
@@ -495,6 +517,7 @@ export const region: RegionData = {
    "cost": 0,
    "popularity": 5,
    "emoji": "🛍️",
+   "hours": "11:00~21:00 (운영 시간 확인)",
    "approximateAddress": true,
    "source": "https://namu.wiki/w/%ED%95%9C%EA%B5%AD%EA%B4%80%EA%B4%91100%EC%84%A0"
   },

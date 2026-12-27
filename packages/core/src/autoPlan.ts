@@ -111,6 +111,19 @@ const DOMESTIC_TABLE: Record<string, Partial<Record<DomesticMode, [number, numbe
   여수: { SRT: [170, 46_000], KTX: [175, 47_200], 고속버스: [270, 33_000], 자차: [270, 75_000] },
   전주: { SRT: [100, 30_000], KTX: [100, 34_500], 새마을: [200, 24_000], 고속버스: [165, 17_000], 자차: [170, 45_000] },
   속초: { 고속버스: [150, 23_000], 자차: [170, 45_000] },
+  대구: { SRT: [105, 37_400], KTX: [110, 43_500], 새마을: [220, 31_000], 고속버스: [220, 27_000], 자차: [230, 60_000] },
+  대전: { SRT: [60, 20_100], KTX: [60, 23_700], 새마을: [115, 16_000], 고속버스: [120, 16_000], 자차: [130, 33_000] },
+  군산: { 새마을: [185, 24_000], 고속버스: [150, 20_000], 자차: [160, 42_000] },
+  '통영·거제': { 고속버스: [255, 37_000], 자차: [260, 75_000] },
+  '공주·부여': { KTX: [65, 25_100], 고속버스: [95, 13_000], 자차: [110, 30_000] },
+  '태안·보령': { 고속버스: [135, 16_000], 자차: [140, 36_000] },
+  '단양·제천': { KTX: [80, 20_000], 고속버스: [135, 17_000], 자차: [135, 36_000] },
+  '정선·평창': { KTX: [90, 21_000], 고속버스: [170, 22_000], 자차: [160, 42_000] },
+  춘천: { 고속버스: [75, 9_000], 자차: [90, 20_000] },
+  '가평·양평': { 고속버스: [80, 9_000], 자차: [75, 15_000] },
+  파주: { 고속버스: [60, 3_000], 자차: [50, 10_000] },
+  인천: { 자차: [60, 12_000] },
+  '수원·용인': { 고속버스: [60, 3_000], 자차: [55, 10_000] },
   서울: { 자차: [40, 10_000], 도보: [30, 0] },
 };
 const DOMESTIC_DEFAULT: Partial<Record<DomesticMode, [number, number]>> = { KTX: [150, 40_000], 고속버스: [200, 25_000], 자차: [200, 50_000] };
@@ -511,6 +524,7 @@ export class MockHotelProvider implements HotelSearchProvider {
         id: `rg-${h.i}`,
         name: h.name,
         area: h.area,
+        ...(h.listedOnly ? { areaNote: '지도 등록만 확인한 곳' } : {}),
         lat: h.lat,
         lng: h.lng,
         stars: h.stars ?? 0,
@@ -622,7 +636,7 @@ export async function searchHotels(req: PlanRequest, flight: FlightOffer, provid
   const cap = Math.max(0, req.budget - flight.totalPrice) * HOTEL_BUDGET_SHARE;
   for (const h of list) h.fitsBudget = h.totalPrice <= cap;
   // 섬·넓은 지역은 중심에서 먼 게 흠이 아니라서 거리 감점에 한도를 둔다. 평점이 없으면 보통으로 본다
-  const score = (h: HotelOffer) => (h.rating || 8) - Math.min(h.distanceKm, 5) * 0.4 + h.stars * 0.15 + (h.fitsBudget ? 3 : 0);
+  const score = (h: HotelOffer) => (h.rating || 8) - Math.min(h.distanceKm, 5) * 0.4 + h.stars * 0.15 + (h.fitsBudget ? 3 : 0) - (h.priceEstimated && h.areaNote ? 0.5 : 0);
   const sorted = list.sort((a, b) => score(b) - score(a));
   sorted[0].tags.push('추천');
   // 가격을 확인한 숙소끼리만 비교한다

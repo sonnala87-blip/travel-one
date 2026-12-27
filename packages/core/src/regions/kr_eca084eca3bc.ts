@@ -217,6 +217,7 @@ export const region: RegionData = {
    "cost": 0,
    "popularity": 3,
    "emoji": "📸",
+   "hours": "10:00~17:00 (운영 시간 확인)",
    "tip": "갤러리와 공방",
    "address": "서학3길",
    "approximateAddress": true,
@@ -261,6 +262,7 @@ export const region: RegionData = {
    "costUnknown": true,
    "popularity": 3,
    "emoji": "📸",
+   "hours": "10:00~17:00 (운영 시간 확인)",
    "approximateAddress": true,
    "phone": "+82632110288",
    "website": "http://www.palbokart.kr/",
@@ -466,6 +468,24 @@ export const region: RegionData = {
    "phone": "+82632811000",
    "website": "http://www.ronihotel.com/",
    "source": "http://www.ronihotel.com/"
+  },
+  {
+   "name": "BEST WESTERN Plus Jeonju Hotel",
+   "area": "객사",
+   "lat": 35.82217,
+   "lng": 127.14716,
+   "listedOnly": true,
+   "phone": "+82632317777",
+   "source": "https://overturemaps.org"
+  },
+  {
+   "name": "Grand Hillstone",
+   "area": "한옥마을",
+   "lat": 35.83841,
+   "lng": 127.1008,
+   "listedOnly": true,
+   "phone": "+82632518000",
+   "source": "https://overturemaps.org"
   }
  ],
  "gifts": [

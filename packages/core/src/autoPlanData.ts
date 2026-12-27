@@ -47,8 +47,8 @@ export interface Place {
   indoor?: boolean;
   /** 정기 휴무 요일 (0=일 … 6=토). */
   closedWeekdays?: number[];
-  /** 매월 n째 요일 휴무 [n, 요일]. */
-  closedNth?: Array<[number, number]>;
+  /** n째 요일 휴무 [n, 요일, 그 달들(없으면 매월)]. n이 0이면 매주, -1이면 마지막 주. */
+  closedNth?: Array<[number, number, number[]?]>;
   /** 해마다 쉬는 날 ['MM-DD', 'MM-DD'] (연말을 넘길 수 있다). */
   closedDates?: Array<[string, string]>;
   /** 가기 좋은 달 (1~12). 없으면 아무 때나. */

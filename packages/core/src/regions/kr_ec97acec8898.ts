@@ -110,7 +110,13 @@ export const region: RegionData = {
    "address": "하멜로 102",
    "approximateAddress": true,
    "indoor": false,
-   "source": "https://allseason.co.kr/yeosu/"
+   "source": "https://allseason.co.kr/yeosu/",
+   "closedNth": [
+    [
+     1,
+     3
+    ]
+   ]
   },
   {
    "id": "kr-여수-005",
@@ -160,6 +166,7 @@ export const region: RegionData = {
    "costUnknown": true,
    "popularity": 3,
    "emoji": "📸",
+   "hours": "10:00~17:00 (운영 시간 확인)",
    "tip": "봄 진달래철",
    "address": "흥국사길 160",
    "approximateAddress": true,

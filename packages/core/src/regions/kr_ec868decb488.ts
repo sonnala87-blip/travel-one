@@ -64,6 +64,7 @@ export const region: RegionData = {
    "costUnknown": true,
    "popularity": 3,
    "emoji": "📸",
+   "hours": "10:00~17:00 (운영 시간 확인)",
    "tip": "케이블카. 바람이 세면 운행 중단",
    "address": "설악산로 1085",
    "indoor": false,
@@ -496,16 +497,6 @@ export const region: RegionData = {
    "phone": "+82336354371",
    "website": "http://www.aplace.co.kr/",
    "source": "http://www.aplace.co.kr/"
-  },
-  {
-   "name": "농협설악수련원",
-   "area": "조양",
-   "lat": 38.1975,
-   "lng": 128.55132,
-   "listedOnly": true,
-   "phone": "+370336369180",
-   "website": "http://www.nonghyup.com/",
-   "source": "http://www.nonghyup.com/"
   }
  ],
  "gifts": [

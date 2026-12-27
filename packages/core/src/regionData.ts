@@ -107,7 +107,8 @@ export function isClosedOn(p: Pick<Place, 'closedWeekdays' | 'closedNth' | 'clos
   const md = iso.slice(5);
   if (p.closedDates?.some(([a, b]) => (a <= b ? a <= md && md <= b : md >= a || md <= b))) return true;
   const nth = Math.ceil(Number(iso.slice(8, 10)) / 7);
-  return !!p.closedNth?.some(([n, w]) => n === nth && w === wd);
+  const last = new Date(Date.parse(`${iso}T00:00:00Z`) + 7 * 864e5).getUTCMonth() + 1 !== monthOf(iso);
+  return !!p.closedNth?.some(([n, w, months]) => w === wd && (!months || months.includes(monthOf(iso))) && (n === 0 || n === nth || (n === -1 && last)));
 }
 
 /** 그날과 겹치는, 날짜가 발표된 축제. */

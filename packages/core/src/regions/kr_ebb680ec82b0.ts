@@ -192,7 +192,17 @@ export const region: RegionData = {
    "hours": "05:00~22:00",
    "tip": "휴무 첫째·셋째 화요일",
    "address": "중구 자갈치해안로 52",
-   "source": "https://allseason.co.kr/busan/"
+   "source": "https://allseason.co.kr/busan/",
+   "closedNth": [
+    [
+     1,
+     2
+    ],
+    [
+     3,
+     2
+    ]
+   ]
   },
   {
    "id": "kr-부산-010",
@@ -345,6 +355,7 @@ export const region: RegionData = {
    "costUnknown": true,
    "popularity": 3,
    "emoji": "📸",
+   "hours": "10:00~17:00 (운영 시간 확인)",
    "tip": "스파·워터파크. 요금은 시즌마다 다름",
    "address": "해운대구 달맞이길 30",
    "phone": "+825115668007",
@@ -431,6 +442,7 @@ export const region: RegionData = {
    "cost": 0,
    "popularity": 3,
    "emoji": "🛍️",
+   "hours": "11:00~21:00 (운영 시간 확인)",
    "address": "서전로 47번길",
    "approximateAddress": true,
    "source": "https://www.kkday.com/ko/blog/17848/asia-korea-busan-travel-spots"
@@ -482,6 +494,7 @@ export const region: RegionData = {
    "cost": 0,
    "popularity": 3,
    "emoji": "📸",
+   "hours": "10:00~17:00 (운영 시간 확인)",
    "approximateAddress": true,
    "indoor": false,
    "months": [

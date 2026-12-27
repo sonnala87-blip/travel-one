@@ -392,16 +392,6 @@ export const region: RegionData = {
    "source": "http://www.jacksonhotel.co.kr/"
   },
   {
-   "name": "더베네치아스위트",
-   "area": "명동",
-   "lat": 37.87466,
-   "lng": 127.73508,
-   "listedOnly": true,
-   "phone": "+390332559600",
-   "website": "http://www.theveneziasuite.com",
-   "source": "http://www.theveneziasuite.com"
-  },
-  {
    "name": "춘천 베어스 호텔",
    "area": "의암호",
    "lat": 37.8709,

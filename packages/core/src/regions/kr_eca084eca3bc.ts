@@ -474,6 +474,7 @@ export const region: RegionData = {
    "area": "객사",
    "lat": 35.82217,
    "lng": 127.14716,
+   "stars": 3,
    "listedOnly": true,
    "phone": "+82632317777",
    "source": "https://overturemaps.org"

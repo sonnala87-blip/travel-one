@@ -43,7 +43,6 @@ export const region: RegionData = {
    "emoji": "📸",
    "hours": "10:00~17:00 (운영 시간 확인)",
    "address": "1 Đường Phan Đăng Lưu",
-   "phone": "+84905000001",
    "website": "http://asia-park.vn/",
    "indoor": false,
    "source": "https://kr.trip.com/blog/vietnam-danang-hoian-best/"

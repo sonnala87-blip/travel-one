@@ -63,7 +63,9 @@ export function BookFlowScreen() {
             ? [{ label: '코레일 예매', url: 'https://www.letskorail.com/' }]
             : /고속버스/.test(tr)
               ? [{ label: '고속버스 예매', url: 'https://www.kobus.co.kr/' }]
-              : [{ label: '길찾기', url: `https://map.naver.com/p/search/${q(city(it.day))}` }];
+              : tr === '배'
+                ? [{ label: '여객선 예매', url: 'https://island.theksa.co.kr/' }]
+                : [{ label: '길찾기', url: `https://map.naver.com/p/search/${q(city(it.day))}` }];
         out.flight.push(item(it, `${date(it.day).slice(5).replace('-', '/')} ${it.time ?? ''} · ${tr}`, links));
       } else if (it.transport === '항공') {
         const m = /([A-Z]{3})\s*→\s*([A-Z]{3})/.exec(it.title);

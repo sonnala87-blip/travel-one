@@ -493,6 +493,7 @@ export const region: RegionData = {
    "area": "수원 팔달",
    "lat": 37.27752,
    "lng": 127.03247,
+   "stars": 3,
    "listedOnly": true,
    "phone": "+82312300001",
    "website": "https://www.wyndhamhotels.com/ramada/suwon-south-korea/ramada-plaza-suwon/overview",
@@ -503,6 +504,7 @@ export const region: RegionData = {
    "area": "수원 팔달",
    "lat": 37.26223,
    "lng": 127.03567,
+   "stars": 3,
    "listedOnly": true,
    "phone": "+82317849300",
    "website": "https://www.marriott.com/en-us/hotels/selfo-four-points-suwon/overview/?scid=ba372e19-3116-406f-8c8c-cd1679a20d2d",
@@ -519,16 +521,6 @@ export const region: RegionData = {
    "source": "https://www.marriott.com/hotels/travel/selcw-courtyard-suwon/?scid=5d6c9ba8-fdb3-45cd-90d4-fc3cbfe3681c&y_source=1_MTUxNTkyNzUtNTU5LWxvY2F0aW9uLndlYnNpdGU%3D"
   },
   {
-   "name": "Suwon Vella Suite Hotel",
-   "area": "수원 팔달",
-   "lat": 37.26259,
-   "lng": 127.03368,
-   "listedOnly": true,
-   "phone": "+82312312121",
-   "website": "http://www.vellasuitehotel.co.kr/",
-   "source": "http://www.vellasuitehotel.co.kr/"
-  },
-  {
    "name": "호텔게티2",
    "area": "수원 팔달",
    "lat": 37.25686,
@@ -543,6 +535,7 @@ export const region: RegionData = {
    "area": "용인 처인",
    "lat": 37.28654,
    "lng": 127.21667,
+   "stars": 3,
    "listedOnly": true,
    "phone": "+823180976500",
    "website": "https://www.wyndhamhotels.com/ramada/yongin-south-korea/ramada-yongin/overview",
@@ -597,6 +590,16 @@ export const region: RegionData = {
    "phone": "+82312306000",
    "website": "http://www.valuehighend.com/",
    "source": "http://www.valuehighend.com/"
+  },
+  {
+   "name": "Hotel Thesoom Forest",
+   "area": "용인 처인",
+   "lat": 37.28673,
+   "lng": 127.20851,
+   "listedOnly": true,
+   "phone": "+8215222777",
+   "website": "http://www.hotelthesoom.com/",
+   "source": "http://www.hotelthesoom.com/"
   }
  ],
  "gifts": [

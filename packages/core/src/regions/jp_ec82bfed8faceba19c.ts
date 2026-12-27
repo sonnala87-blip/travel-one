@@ -19,14 +19,16 @@ export const region: RegionData = {
    "lng": 141.35645,
    "durationMin": 50,
    "cost": 9000,
-   "popularity": 3,
+   "popularity": 4,
    "emoji": "📸",
-   "hours": "10:00~17:00 (운영 시간 확인)",
-   "tip": "전망대",
+   "hours": "09:00~22:00",
+   "tip": "09:00~22:00 (입장 마감 21:50) · 전망대",
    "address": "中央区大通西1",
    "phone": "+81112411131",
    "website": "http://www.tv-tower.co.jp",
-   "source": "https://japanactivity.com/attractions/sapporo"
+   "indoor": true,
+   "source": "https://japanactivity.com/attractions/sapporo",
+   "lastEntry": "21:50"
   },
   {
    "id": "jp-삿포로-001",
@@ -54,10 +56,10 @@ export const region: RegionData = {
    "lng": 141.32244,
    "durationMin": 60,
    "cost": 18900,
-   "popularity": 3,
+   "popularity": 4,
    "emoji": "🌿",
-   "hours": "08:00~18:00 (운영 시간 확인)",
-   "tip": "로프웨이+모리스카 왕복. 야경 명소",
+   "hours": "11:00~22:00",
+   "tip": "로프웨이+모리스카 왕복. 야경 명소. 여름 10:30부터",
    "address": "Kitanosawa, 藻岩山頂上展望台",
    "phone": "+81115618177",
    "website": "http://www.moiwayama.net",
@@ -92,14 +94,17 @@ export const region: RegionData = {
    "lng": 141.36894,
    "durationMin": 60,
    "cost": 0,
-   "popularity": 3,
+   "popularity": 4,
    "emoji": "📸",
-   "hours": "10:00~17:00 (운영 시간 확인)",
+   "hours": "11:00~18:00",
    "tip": "상설 전시 무료, 유료 투어 1,000엔",
    "address": "東区北7条東9丁目1-1",
    "phone": "+81117481876",
    "website": "http://www.sapporobeer.jp/brewery/s_museum",
    "indoor": true,
+   "closedWeekdays": [
+    1
+   ],
    "source": "https://japanactivity.com/attractions/sapporo"
   },
   {
@@ -548,7 +553,52 @@ export const region: RegionData = {
    "source": "https://www.ihg.com/holidayinnexpress/hotels/us/en/sapporo/ctsss/hoteldetail?cm_mmc=YextLocal-_-EX-_-JP-_-CTSSS"
   }
  ],
- "gifts": [],
+ "gifts": [
+  {
+   "name": "시로이 코이비토",
+   "area": "오도리 본점·공항",
+   "where": "오도리 본점·공항",
+   "price": 7800,
+   "source": "https://www.gltjp.com/ko/article/item/20589/"
+  },
+  {
+   "name": "롯카테이 마루세이 버터샌드",
+   "area": "삿포로 본점·공항",
+   "where": "삿포로 본점·공항",
+   "price": 6100,
+   "source": "https://www.gltjp.com/ko/article/item/20589/"
+  },
+  {
+   "name": "로이스 생초콜릿",
+   "area": "로이스 직영점·신치토세공항",
+   "where": "로이스 직영점·신치토세공항",
+   "price": 10900,
+   "source": "https://www.gltjp.com/ko/article/item/20589/"
+  },
+  {
+   "name": "르타오 더블 프로마주",
+   "area": "오타루 본점·직영점",
+   "where": "오타루 본점·직영점",
+   "price": 21400,
+   "note": "냉장·냉동 보관 확인",
+   "source": "https://www.gltjp.com/ko/article/item/20589/"
+  },
+  {
+   "name": "자가포쿠루",
+   "area": "공항·역 매점",
+   "where": "공항·역 매점",
+   "price": 10900,
+   "source": "https://www.gltjp.com/ko/article/item/20589/"
+  },
+  {
+   "name": "기타카로 개척 오카키",
+   "area": "삿포로 본관·공항",
+   "where": "北菓楼",
+   "price": 4400,
+   "address": "中央区南1条西3丁目",
+   "source": "https://www.gltjp.com/ko/article/item/20589/"
+  }
+ ],
  "climate": [
   {
    "avg": -3,

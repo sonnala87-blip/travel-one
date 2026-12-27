@@ -681,6 +681,7 @@ export const region: RegionData = {
    "area": "일운",
    "lat": 34.84028,
    "lng": 128.69957,
+   "stars": 3,
    "listedOnly": true,
    "phone": "+82556827000",
    "website": "http://www.ramadasuitesgeoje.com/",

@@ -484,6 +484,7 @@ export const region: RegionData = {
    "area": "엑스포",
    "lat": 34.74419,
    "lng": 127.74861,
+   "stars": 3,
    "phone": "+82619245300",
    "website": "https://www.shillastay.com/yeosu/index.do",
    "source": "https://kr.trip.com/blog/korea-yeosu-travelling-information/"
@@ -501,6 +502,7 @@ export const region: RegionData = {
    "area": "오동도",
    "lat": 34.74254,
    "lng": 127.75464,
+   "stars": 4,
    "listedOnly": true,
    "phone": "+10616605800",
    "website": "http://www.mvlhotel.com/yeosu",

@@ -403,6 +403,7 @@ export const region: RegionData = {
    "area": "조양",
    "lat": 38.18474,
    "lng": 128.58142,
+   "stars": 3,
    "listedOnly": true,
    "phone": "+8215770130",
    "website": "http://www.ramadasc.co.kr/",
@@ -413,6 +414,7 @@ export const region: RegionData = {
    "area": "교동",
    "lat": 38.23877,
    "lng": 128.56818,
+   "stars": 4,
    "listedOnly": true,
    "phone": "+82336317601",
    "website": "http://www.kensingtonhotel.com/",
@@ -497,6 +499,16 @@ export const region: RegionData = {
    "phone": "+82336354371",
    "website": "http://www.aplace.co.kr/",
    "source": "http://www.aplace.co.kr/"
+  },
+  {
+   "name": "청간정콘도",
+   "area": "교동",
+   "lat": 38.24084,
+   "lng": 128.57396,
+   "listedOnly": true,
+   "phone": "+82336319332",
+   "website": "http://www.rptkorea.co.kr/camping/rooms.html?no=8",
+   "source": "http://www.rptkorea.co.kr/camping/rooms.html?no=8"
   }
  ],
  "gifts": [

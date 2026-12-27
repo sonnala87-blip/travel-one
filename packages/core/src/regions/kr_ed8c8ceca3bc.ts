@@ -481,6 +481,7 @@ export const region: RegionData = {
    "area": "교하",
    "lat": 37.66247,
    "lng": 126.75027,
+   "stars": 4,
    "listedOnly": true,
    "phone": "+82319277700",
    "website": "http://www.mvlhotel.com/goyang",

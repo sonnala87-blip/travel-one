@@ -879,7 +879,52 @@ export const region: RegionData = {
    "source": "https://www.hilton.com/en/hotels/tyoardi-doubletree-tokyo-ariake/"
   }
  ],
- "gifts": [],
+ "gifts": [
+  {
+   "name": "도쿄 바나나",
+   "area": "역 기념품점·백화점",
+   "where": "역 기념품점·백화점",
+   "price": 6200,
+   "source": "https://www.gltjp.com/ko/article/item/20299/"
+  },
+  {
+   "name": "슈가버터 샌드트리",
+   "area": "주요 역·공항",
+   "where": "주요 역·공항",
+   "price": 4000,
+   "source": "https://www.gltjp.com/ko/article/item/20299/"
+  },
+  {
+   "name": "후나와 고구마 양갱",
+   "area": "아사쿠사 본점·하네다 공항",
+   "where": "舟和",
+   "price": 8700,
+   "address": "高輪3-26-27",
+   "source": "https://www.gltjp.com/ko/article/item/20299/"
+  },
+  {
+   "name": "긴자 다마야 고마타마고 (스카이트리)",
+   "area": "소라마치 4층",
+   "where": "銀座たまや",
+   "price": 14600,
+   "address": "上野7-1-1",
+   "source": "https://www.gltjp.com/ko/article/item/20299/"
+  },
+  {
+   "name": "도쿄 렌가빵",
+   "area": "그란스타 도쿄",
+   "where": "그란스타 도쿄",
+   "price": 3500,
+   "source": "https://www.gltjp.com/ko/article/item/20299/"
+  },
+  {
+   "name": "캡틴 스위츠 버거",
+   "area": "도쿄역",
+   "where": "도쿄역",
+   "price": 7000,
+   "source": "https://www.gltjp.com/ko/article/item/20299/"
+  }
+ ],
  "climate": [
   {
    "avg": 5.9,

@@ -370,7 +370,7 @@ function BudgetWidget({ ctx }: { ctx: Ctx }) {
     const leg = l.itinerary.find((i) => i.category === '교통' && i.transport);
     const mode = leg?.transport ?? (stops[0]?.country === 'KR' && to !== '제주' ? 'KTX' : '항공');
     const ground = mode !== '항공';
-    const PASS_ICON: Record<string, string> = { 항공: '✈️', SRT: '🚄', KTX: '🚄', 새마을: '🚆', 고속버스: '🚌', 자차: '🚗', 도보: '🚶' };
+    const PASS_ICON: Record<string, string> = { 항공: '✈️', SRT: '🚄', KTX: '🚄', 새마을: '🚆', 고속버스: '🚌', 자차: '🚗', 도보: '🚶', 배: '⛴️' };
     const vehicle = PASS_ICON[mode] ?? (/버스/.test(mode) ? '🚌' : /기차|열차|SRT|KTX|ITX/.test(mode) ? '🚆' : /차|택시/.test(mode) ? '🚗' : '✈️');
     return (
       <Card onPress={() => ctx.go('Money')} testID="w-budget" tone={0} style={{ padding: 0, overflow: 'hidden' }}>

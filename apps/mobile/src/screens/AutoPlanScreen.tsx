@@ -490,7 +490,7 @@ export function AutoPlanScreen() {
 
       {step === 'flights' && req && groundReq ? (
         <>
-          <Sub>서울에서 {req.city}까지 갈 방법을 골라 주세요. 시간·요금은 예시 값이에요 (가는 날 9시, 오는 날 17시 출발 기준).</Sub>
+          <Sub>서울에서 {req.city}까지 갈 방법을 골라 주세요. 시간·요금은 예시 값이에요 (가는 날 9시, 오는 날 {req.city === '울릉도' ? '10시' : '17시'} 출발 기준).</Sub>
           <SkipCard ground onSkip={skipTransport} disabled={busy} />
           {flights.map((f, fi) => (
             <Spot key={f.id} on={fi === 0}>
@@ -851,7 +851,7 @@ function CourseCard({ c, req, flight, hotel, open, onToggle, onChoose, fromTrip,
         <Sub style={{ marginTop: 4 }}>📍 {c.highlights.join(' · ')}</Sub>
         <Row style={{ marginTop: 8, gap: 8 }}>
           <Sub style={{ flex: 1 }}>
-            항공 {won(b.flight)} + 숙박 {won(b.hotel)} + 현지 {won(b.activities)}
+            {isDomesticGround(req) ? '교통' : '항공'} {won(b.flight)} + 숙박 {won(b.hotel)} + 현지 {won(b.activities)}
           </Sub>
           <Text style={[s.body, s.num]}>{won(b.total)}</Text>
         </Row>

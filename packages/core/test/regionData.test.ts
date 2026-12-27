@@ -64,6 +64,9 @@ describe('조사한 지역 데이터', () => {
     expect(isClosedOn({ closedNth: [[2, 1, [3, 11]]] }, '2027-03-08')).toBe(true); // 3·11월만
     expect(isClosedOn({ closedNth: [[2, 1, [3, 11]]] }, '2027-04-12')).toBe(false);
     expect(isClosedOn({ closedNth: [[0, 1, [11, 12, 1, 2, 3]]] }, '2027-01-18')).toBe(true); // 겨울엔 매주
+    const cave = regionFor('KR', '동해·삼척')!.places.find((p) => p.name === '환선굴')!; // 매월 18일
+    expect(isClosedOn(cave, '2027-05-18')).toBe(true);
+    expect(isClosedOn(cave, '2027-05-19')).toBe(false);
     expect(isClosedOn({ closedWeekdays: [1] }, '2027-01-11')).toBe(true);
     expect(isClosedOn({ closedDates: [['12-28', '01-01']] }, '2026-12-30')).toBe(true);
     expect(isClosedOn({ closedDates: [['12-28', '01-01']] }, '2027-01-02')).toBe(false);

@@ -99,9 +99,9 @@ export interface FlightOffer {
 }
 
 /** 국내 여행 이동 수단 (Son 2026-12-17: 국내는 항공편 대신 고른다). */
-export type DomesticMode = 'SRT' | 'KTX' | '새마을' | '고속버스' | '자차' | '도보' | 'none';
-export const DOMESTIC_MODE_LABEL: Record<DomesticMode, string> = { SRT: 'SRT', KTX: 'KTX', 새마을: '새마을호', 고속버스: '고속버스', 자차: '자차', 도보: '도보', none: '이동 필요 없음' };
-export const DOMESTIC_MODE_ICON: Record<DomesticMode, string> = { SRT: '🚄', KTX: '🚅', 새마을: '🚆', 고속버스: '🚌', 자차: '🚗', 도보: '🚶', none: '🏠' };
+export type DomesticMode = 'SRT' | 'KTX' | '새마을' | '고속버스' | '자차' | '도보' | '배' | 'none';
+export const DOMESTIC_MODE_LABEL: Record<DomesticMode, string> = { SRT: 'SRT', KTX: 'KTX', 새마을: '새마을호', 고속버스: '고속버스', 자차: '자차', 도보: '도보', 배: '배', none: '이동 필요 없음' };
+export const DOMESTIC_MODE_ICON: Record<DomesticMode, string> = { SRT: '🚄', KTX: '🚅', 새마을: '🚆', 고속버스: '🚌', 자차: '🚗', 도보: '🚶', 배: '⛴️', none: '🏠' };
 
 /** 국내 도시(서울 출발 기준) 편도 [분, 1인 요금(자차는 차 한 대 기름값·통행료)]. 예시 값이라 실제와 다를 수 있다. */
 const DOMESTIC_TABLE: Record<string, Partial<Record<DomesticMode, [number, number]>>> = {
@@ -124,6 +124,21 @@ const DOMESTIC_TABLE: Record<string, Partial<Record<DomesticMode, [number, numbe
   파주: { 고속버스: [60, 3_000], 자차: [50, 10_000] },
   인천: { 자차: [60, 12_000] },
   '수원·용인': { 고속버스: [60, 3_000], 자차: [55, 10_000] },
+  울산: { SRT: [130, 46_000], KTX: [140, 53_500], 고속버스: [255, 33_000], 자차: [270, 75_000] },
+  '동해·삼척': { KTX: [160, 31_300], 고속버스: [190, 20_000], 자차: [190, 52_000] },
+  청주: { KTX: [50, 18_500], 고속버스: [100, 11_000], 자차: [110, 28_000] },
+  '광주·담양': { SRT: [100, 40_700], KTX: [110, 46_800], 고속버스: [210, 27_000], 자차: [220, 60_000] },
+  '목포·신안': { SRT: [135, 46_500], KTX: [150, 52_800], 고속버스: [230, 31_000], 자차: [250, 70_000] },
+  '순천·광양·보성': { SRT: [150, 40_000], KTX: [160, 44_300], 고속버스: [230, 30_000], 자차: [250, 68_000] },
+  '해남·완도·진도': { 고속버스: [290, 40_000], 자차: [300, 80_000] },
+  '포항·영덕': { SRT: [140, 46_000], KTX: [150, 53_600], 고속버스: [240, 32_000], 자차: [260, 70_000] },
+  '안동·영주': { KTX: [125, 25_100], 고속버스: [170, 19_000], 자차: [180, 50_000] },
+  '남해·하동·사천': { 고속버스: [270, 35_000], 자차: [270, 75_000] },
+  '진주·산청': { SRT: [205, 50_000], KTX: [215, 57_600], 고속버스: [220, 28_000], 자차: [230, 65_000] },
+  '창원·진해': { SRT: [180, 46_000], KTX: [180, 53_200], 고속버스: [240, 34_000], 자차: [250, 70_000] },
+  '남원·지리산': { SRT: [130, 35_000], KTX: [125, 39_000], 고속버스: [190, 21_000], 자차: [210, 58_000] },
+  '정읍·부안·고창': { SRT: [90, 33_000], KTX: [95, 38_600], 고속버스: [170, 20_000], 자차: [180, 50_000] },
+  울릉도: { 배: [480, 110_000] },
   서울: { 자차: [40, 10_000], 도보: [30, 0] },
 };
 const DOMESTIC_DEFAULT: Partial<Record<DomesticMode, [number, number]>> = { KTX: [150, 40_000], 고속버스: [200, 25_000], 자차: [200, 50_000] };
@@ -141,24 +156,26 @@ export function domesticTransport(req: PlanRequest): FlightOffer[] {
     const t = Date.parse(`${date}T${hhmm}:00Z`) + min * 60000;
     return new Date(t).toISOString().slice(0, 16);
   };
-  const order: DomesticMode[] = ['SRT', 'KTX', '새마을', '고속버스', '자차', '도보'];
+  const order: DomesticMode[] = ['SRT', 'KTX', '새마을', '고속버스', '자차', '도보', '배'];
   const out: FlightOffer[] = [];
   for (const mode of order) {
     const v = table[mode];
     if (!v) continue;
     const [min, fare] = v;
     const car = mode === '자차';
+    // 배는 오래 걸려서 오전에 나와야 그날 안에 돌아온다
+    const home = mode === '배' ? '10:00' : '17:00';
     // 자차는 차 한 대 왕복, 나머지는 1인 왕복
     const total = car ? fare * 2 : fare * 2 * req.travelers;
     out.push({
       id: `kr-${mode}`,
       airline: DOMESTIC_MODE_LABEL[mode],
       outbound: { flightNo: '', from: '서울', to: req.city, departAt: `${req.startDate}T09:00`, arriveAt: add(req.startDate, '09:00', min), durationMin: min, stops: 0 },
-      inbound: { flightNo: '', from: req.city, to: '서울', departAt: `${req.endDate}T17:00`, arriveAt: add(req.endDate, '17:00', min), durationMin: min, stops: 0 },
+      inbound: { flightNo: '', from: req.city, to: '서울', departAt: `${req.endDate}T${home}`, arriveAt: add(req.endDate, home, min), durationMin: min, stops: 0 },
       pricePerPerson: Math.round(total / req.travelers),
       totalPrice: total,
       baggage: '',
-      cabin: car ? '기름값·통행료 (차 한 대)' : mode === '도보' ? '' : '일반실',
+      cabin: car ? '기름값·통행료 (차 한 대)' : mode === '도보' ? '' : mode === '배' ? '항구까지 버스 포함' : mode === '고속버스' ? '' : '일반실',
       seatsLeft: 0,
       provider: '예시',
       tags: [],
@@ -642,7 +659,7 @@ export async function searchHotels(req: PlanRequest, flight: FlightOffer, provid
   const cap = Math.max(0, req.budget - flight.totalPrice) * HOTEL_BUDGET_SHARE;
   for (const h of list) h.fitsBudget = h.totalPrice <= cap;
   // 섬·넓은 지역은 중심에서 먼 게 흠이 아니라서 거리 감점에 한도를 둔다. 평점이 없으면 보통으로 본다
-  const score = (h: HotelOffer) => (h.rating || 8) - Math.min(h.distanceKm, 5) * 0.4 + h.stars * 0.15 + (h.fitsBudget ? 3 : 0) - (h.priceEstimated && h.areaNote ? 0.5 : 0);
+  const score = (h: HotelOffer) => (h.rating || 8) - Math.min(h.distanceKm, 5) * 0.4 - Math.max(0, Math.min(h.distanceKm, 40) - 5) * 0.05 + h.stars * 0.15 + (h.fitsBudget ? 3 : 0) - (h.priceEstimated && h.areaNote ? 0.5 : 0);
   const sorted = list.sort((a, b) => score(b) - score(a));
   sorted[0].tags.push('추천');
   // 가격을 확인한 숙소끼리만 비교한다
@@ -1137,7 +1154,7 @@ export function buildCourse(theme: CourseTheme, req: PlanRequest, flight: Flight
   const isBig = (p: Place) => p.popularity >= 4 && p.durationMin >= 240;
   let bigLeft = theme === 'classic' ? Math.ceil(windows.length / 3) : 0;
 
-  for (const w of windows) {
+  for (const [wi, w] of windows.entries()) {
     const avail = w.end - w.start;
     if (avail < 60) {
       days.push({ day: w.day, date: w.date, title: w.note?.startsWith('이동') || w.note === '귀국' ? '이동' : '도착·휴식', note: w.note, stops: [], distanceKm: 0, cost: 0 });
@@ -1150,6 +1167,10 @@ export function buildCourse(theme: CourseTheme, req: PlanRequest, flight: Flight
     const meals = allMeals.filter((p) => !isClosedOn(p, w.date));
     // 시간이 짧은 날은 장소 수를 줄인다 (식사 시간을 대략 빼고 본다)
     const maxStops = Math.max(1, Math.min(cfg.maxStops, Math.floor((avail - 90) / 110) + 1));
+    // 갈 곳이 많지 않은 도시는 앞쪽 날에 몰아넣지 않고 남은 날에 나눈다
+    const left = activities.filter((p) => !usedPlaces.has(p.id) && !(p.months?.length && !p.months.includes(Number(w.date.slice(5, 7))))).length;
+    const daysLeft = windows.slice(wi).filter((x) => x.end - x.start >= 60).length;
+    const cap = Math.min(maxStops, Math.max(1, Math.ceil(left / daysLeft)));
     const fits = (list: Place[]) => {
       const route = optimizeRoute(hotelPt, list.sort((a, b) => Number(a.kind === 'night') - Number(b.kind === 'night')));
       const ordered = [...route.filter((p) => p.kind !== 'night'), ...route.filter((p) => p.kind === 'night')];
@@ -1174,7 +1195,7 @@ export function buildCourse(theme: CourseTheme, req: PlanRequest, flight: Flight
         .sort((a, b) => b.s - a.s)
         .map((x) => x.p);
       for (const p of near) {
-        if (chosen.length >= maxStops) break;
+        if (chosen.length >= cap) break;
         const tryIt = fits([...chosen, p]);
         if (tryIt.ok) {
           chosen.push(p);
@@ -1252,6 +1273,8 @@ function courseReasons(region: RegionData, days: CourseDay[], places: Place[], c
   const fest = [...new Set(days.flatMap((d) => festivalsOn(region, d.date).filter((f) => { const at = festivalPlace(f, places); return at && d.stops.some((x) => x.placeId === at.id); }).map((f) => `${f.name}(${at0(f.start!)}~${at0(f.end ?? f.start!)})`)))];
   if (fest.length) out.push(`여행 기간에 열리는 축제를 넣었어요: ${fest.join(', ')}`);
   const missed = [...closed].filter((n) => !visited.some((v) => v.p?.name === n));
+  const quiet = days.slice(1).filter((d) => d.stops.length && !d.stops.some((x) => !x.meal)).length;
+  if (quiet) out.push(`조사한 곳을 거의 다 넣어서 ${quiet}일은 비워 두었어요. 쉬거나 가까운 다른 도시를 더해 보세요.`);
   if (missed.length) out.push(`가는 날 쉬는 곳은 뺐어요: ${list(missed)}`);
   return out;
 }

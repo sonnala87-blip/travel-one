@@ -598,6 +598,7 @@ export const region: RegionData = {
    "area": "안목",
    "lat": 37.78561,
    "lng": 128.92816,
+   "stars": 4,
    "phone": "+82338200100",
    "source": "https://kr.trip.com/blog/tourist-destination-in-gangneung/"
   },

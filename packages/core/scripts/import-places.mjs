@@ -46,6 +46,9 @@ function rules(tip = '') {
     const f = (m, d) => `${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
     r.closedDates = [[f(off[1], off[2]), off[3] ? f(off[3], off[4]) : f(off[1], off[2])]];
   }
+  // '매월 18일 휴무'
+  const monthly = /매월\s*(\d{1,2})일\s*휴무/.exec(tip);
+  if (monthly) r.closedDates = [...(r.closedDates ?? []), ...Array.from({ length: 12 }, (_, i) => { const d = `${String(i + 1).padStart(2, '0')}-${monthly[1].padStart(2, '0')}`; return [d, d]; })];
   const last = /(?:매표|입장|주문|발권)\s*마감\s*(\d{1,2}:\d{2})/.exec(tip);
   if (last) r.lastEntry = last[1].padStart(5, '0');
   const brk = /쉬는 시간\s*(\d{1,2}:\d{2}\s*~\s*\d{1,2}:\d{2})/.exec(tip);
@@ -65,8 +68,8 @@ function place(p) {
   });
 }
 const clean = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== ''));
-/** 지도에 숙소로 올라 있지만 여행객이 묵는 곳이 아니다 (공무원 시설, 사진관). */
-const NOT_HOTEL = /연수원|수련원|휴양소|인생네컷/;
+/** 지도에 숙소로 올라 있지만 여행객이 바로 묵기 어려운 곳 (공무원 시설, 사진관, 야영장). */
+const NOT_HOTEL = /연수원|수련원|휴양소|인생네컷|캠핑|야영/;
 const placed = (p) => Number.isFinite(p.lat) && Number.isFinite(p.lng);
 
 const only = process.argv[3]?.split(',').map((x) => x.normalize('NFC'));

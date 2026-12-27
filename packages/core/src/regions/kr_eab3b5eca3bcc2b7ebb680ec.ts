@@ -192,7 +192,146 @@ export const region: RegionData = {
    "lastEntry": "17:00"
   },
   {
+   "id": "kr-공주·부여-009",
+   "name": "부소산성·관북리유적",
+   "kind": "sight",
+   "area": "부여읍",
+   "lat": 36.2847,
+   "lng": 126.91533,
+   "durationMin": 60,
+   "cost": 2000,
+   "popularity": 3,
+   "emoji": "📸",
+   "hours": "09:00~17:00",
+   "tip": "유네스코 세계유산, 낙화암. 3~10월 18:00까지",
+   "address": "부여군 부여읍 부소로 15",
+   "approximateAddress": true,
+   "phone": "+10418302527",
+   "website": "http://buyeotour.net/02cultural/culture03_view.asp?ug=11uc=1103un=89page=1search_name=search_field=",
+   "indoor": false,
+   "source": "https://allseason.co.kr/buyeo/"
+  },
+  {
+   "id": "kr-공주·부여-010",
+   "name": "궁남지",
+   "kind": "nature",
+   "area": "부여읍",
+   "lat": 36.26979,
+   "lng": 126.91301,
+   "durationMin": 60,
+   "cost": 0,
+   "popularity": 3,
+   "emoji": "🌿",
+   "hours": "종일",
+   "tip": "7월 연꽃",
+   "address": "부여군 부여읍 궁남로 52",
+   "phone": "+82418302512",
+   "indoor": false,
+   "source": "https://allseason.co.kr/buyeo/"
+  },
+  {
+   "id": "kr-공주·부여-011",
+   "name": "국립부여박물관",
+   "kind": "sight",
+   "area": "부여읍",
+   "lat": 36.27826,
+   "lng": 126.91777,
+   "durationMin": 90,
+   "cost": 0,
+   "popularity": 3,
+   "emoji": "📸",
+   "hours": "09:00~18:00",
+   "tip": "09:00~18:00 (입장 마감 17:30) · 금동대향로",
+   "address": "부여군 부여읍 금성로 5",
+   "approximateAddress": true,
+   "phone": "+82418338562",
+   "indoor": true,
+   "closedWeekdays": [
+    1
+   ],
+   "source": "https://allseason.co.kr/buyeo/",
+   "lastEntry": "17:30"
+  },
+  {
+   "id": "kr-공주·부여-012",
+   "name": "정림사지 오층석탑",
+   "kind": "sight",
+   "area": "부여읍",
+   "lat": 36.27932,
+   "lng": 126.91489,
+   "durationMin": 60,
+   "cost": 0,
+   "popularity": 3,
+   "emoji": "📸",
+   "hours": "종일",
+   "tip": "유네스코 세계유산",
+   "address": "부여군 부여읍 정림로 83",
+   "phone": "+10418302532",
+   "website": "http://www.buyeotour.net/02cultural/culture03_view.asp?ug=11&search_name=&page=1&uc=1101&un=69&search_field=",
+   "indoor": false,
+   "source": "https://allseason.co.kr/buyeo/"
+  },
+  {
+   "id": "kr-공주·부여-013",
+   "name": "백제문화단지",
+   "kind": "sight",
+   "area": "규암",
+   "lat": 36.30758,
+   "lng": 126.90712,
+   "durationMin": 60,
+   "cost": 6000,
+   "popularity": 3,
+   "emoji": "📸",
+   "hours": "09:00~17:00",
+   "tip": "3~10월 18:00까지",
+   "address": "부여군 규암면 백제문로 455",
+   "phone": "+82418303400",
+   "indoor": false,
+   "closedWeekdays": [
+    1
+   ],
+   "source": "https://allseason.co.kr/buyeo/"
+  },
+  {
+   "id": "kr-공주·부여-015",
+   "name": "부여 왕릉원",
+   "kind": "sight",
+   "area": "부여읍",
+   "lat": 36.2771,
+   "lng": 126.94347,
+   "durationMin": 60,
+   "cost": 1000,
+   "popularity": 3,
+   "emoji": "📸",
+   "hours": "09:00~17:00",
+   "tip": "유네스코 세계유산",
+   "address": "부여군 부여읍 왕릉로 61",
+   "phone": "+82418302890",
+   "website": "http://tour.buyeo.go.kr/html/tour/info/info_010104.html",
+   "indoor": false,
+   "source": "https://allseason.co.kr/buyeo/"
+  },
+  {
    "id": "kr-공주·부여-m01",
+   "name": "서동한우 본점",
+   "kind": "food",
+   "area": "부여읍",
+   "lat": 36.28312,
+   "lng": 126.91543,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 1,
+   "emoji": "🍽️",
+   "note": "지도에 등록된 식당. 추천 글로 확인한 곳은 아니고 영업시간·가격은 확인 전",
+   "address": "Buyeo-eup, Gwanbuk-ri, 118-2 KR",
+   "approximateAddress": true,
+   "phone": "+82418357585",
+   "website": "http://www.seodong.kr/",
+   "source": "https://overturemaps.org"
+  },
+  {
+   "id": "kr-공주·부여-m02",
    "name": "수정식당",
    "kind": "food",
    "area": "공주 계룡",
@@ -211,7 +350,7 @@ export const region: RegionData = {
    "source": "https://overturemaps.org"
   },
   {
-   "id": "kr-공주·부여-m02",
+   "id": "kr-공주·부여-m03",
    "name": "고마나루돌쌈밥",
    "kind": "food",
    "area": "공주",
@@ -230,7 +369,43 @@ export const region: RegionData = {
    "source": "https://overturemaps.org"
   },
   {
-   "id": "kr-공주·부여-m03",
+   "id": "kr-공주·부여-m04",
+   "name": "장원막국수",
+   "kind": "food",
+   "area": "부여읍",
+   "lat": 36.28932,
+   "lng": 126.90897,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 1,
+   "emoji": "🍽️",
+   "note": "지도에 등록된 식당. 추천 글로 확인한 곳은 아니고 영업시간·가격은 확인 전",
+   "address": "부여읍 구교리 8-1",
+   "approximateAddress": true,
+   "phone": "+82418356561",
+   "source": "https://overturemaps.org"
+  },
+  {
+   "id": "kr-공주·부여-m05",
+   "name": "덤덤덤 쪽갈비 충남 부여점",
+   "kind": "food",
+   "area": "부여읍",
+   "lat": 36.27668,
+   "lng": 126.91245,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 1,
+   "emoji": "🍽️",
+   "note": "지도에 등록된 식당. 추천 글로 확인한 곳은 아니고 영업시간·가격은 확인 전",
+   "address": "7 Seoktap-ro, Buyeo-eup",
+   "approximateAddress": true,
+   "phone": "+821042181481",
+   "source": "https://overturemaps.org"
+  },
+  {
+   "id": "kr-공주·부여-m06",
    "name": "새이학가든",
    "kind": "food",
    "area": "공주",
@@ -248,7 +423,7 @@ export const region: RegionData = {
    "source": "https://overturemaps.org"
   },
   {
-   "id": "kr-공주·부여-m04",
+   "id": "kr-공주·부여-m07",
    "name": "양달가든",
    "kind": "food",
    "area": "공주",
@@ -266,7 +441,7 @@ export const region: RegionData = {
    "source": "https://overturemaps.org"
   },
   {
-   "id": "kr-공주·부여-m05",
+   "id": "kr-공주·부여-m08",
    "name": "대왕산삼농원 동학사점",
    "kind": "food",
    "area": "공주 반포",
@@ -285,7 +460,7 @@ export const region: RegionData = {
    "source": "https://overturemaps.org"
   },
   {
-   "id": "kr-공주·부여-m06",
+   "id": "kr-공주·부여-m09",
    "name": "마곡사귀빈식당",
    "kind": "food",
    "area": "공주 사곡",
@@ -303,7 +478,25 @@ export const region: RegionData = {
    "source": "https://overturemaps.org"
   },
   {
-   "id": "kr-공주·부여-m07",
+   "id": "kr-공주·부여-m10",
+   "name": "백제해장국",
+   "kind": "food",
+   "area": "규암",
+   "lat": 36.30091,
+   "lng": 126.89499,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 1,
+   "emoji": "🍽️",
+   "note": "지도에 등록된 식당. 추천 글로 확인한 곳은 아니고 영업시간·가격은 확인 전",
+   "address": "규암면 신리 719",
+   "approximateAddress": true,
+   "phone": "+82418327224",
+   "source": "https://overturemaps.org"
+  },
+  {
+   "id": "kr-공주·부여-m11",
    "name": "서울식당",
    "kind": "food",
    "area": "공주 계룡",
@@ -321,7 +514,7 @@ export const region: RegionData = {
    "source": "https://overturemaps.org"
   },
   {
-   "id": "kr-공주·부여-m08",
+   "id": "kr-공주·부여-m12",
    "name": "구즉묵보리밥전문점",
    "kind": "food",
    "area": "공주 반포",
@@ -339,13 +532,24 @@ export const region: RegionData = {
    "source": "https://overturemaps.org"
   }
  ],
- "unplaced": [],
+ "unplaced": [
+  {
+   "name": "무량사",
+   "kind": "sight",
+   "emoji": "📸",
+   "area": "외산",
+   "hours": "07:00~19:00",
+   "cost": 0,
+   "source": "https://allseason.co.kr/buyeo/"
+  }
+ ],
  "hotels": [
   {
    "name": "Courtyard by Marriott Sejong",
    "area": "공주",
    "lat": 36.49605,
    "lng": 127.26663,
+   "stars": 3,
    "listedOnly": true,
    "phone": "+82442514000",
    "source": "https://overturemaps.org"
@@ -370,10 +574,20 @@ export const region: RegionData = {
    "source": "https://overturemaps.org"
   },
   {
+   "name": "부여파크아트빌라스",
+   "area": "규암",
+   "lat": 36.31646,
+   "lng": 126.89736,
+   "listedOnly": true,
+   "phone": "+82418353000",
+   "source": "https://overturemaps.org"
+  },
+  {
    "name": "Best Western Plus Hotel",
    "area": "공주",
    "lat": 36.50024,
    "lng": 127.25833,
+   "stars": 3,
    "listedOnly": true,
    "phone": "+82443303300",
    "website": "https://www.hotelsejong.kr",

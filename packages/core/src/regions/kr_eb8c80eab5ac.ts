@@ -500,6 +500,7 @@ export const region: RegionData = {
    "area": "중구",
    "lat": 35.8703,
    "lng": 128.59099,
+   "stars": 3,
    "listedOnly": true,
    "phone": "+82534281045",
    "website": "http://www.toyoko-inn.com/",

@@ -62,6 +62,7 @@ import { SerpClient, registerTravelSearch, serpTransit, type Fail } from './trav
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { AuthError, AuthService } from './auth.js';
 import { DevMailer, type Mailer } from './mailer.js';
+import { RateLimiter } from './rateLimit.js';
 import { MockSocialVerifier, type SocialVerifier } from './social.js';
 import { MemoryStore, StoreConflictError, type ConnectionRecord, type InviteRecord, type PersistedTrip, type Store, type UserSettings } from './store.js';
 
@@ -91,6 +92,8 @@ export interface AppOptions {
   testServer?: boolean;
   /** 비밀번호 재설정 메일 (기본: 개발 모드는 DevMailer, 운영은 없음 = 준비 중). */
   mailer?: Mailer;
+  /** 로그인·가입·재설정 요청 제한: 주소(IP)별 10분에 몇 번 (기본: 운영 모드 30, 개발 모드는 제한 없음). */
+  authRateLimit?: number;
   /** 대중교통 경로 (Google Routes API) 키 (기본: GOOGLE_MAPS_API_KEY). 없으면 /transit은 501로 앱이 예시 경로를 쓴다. */
   googleMapsKey?: string;
   /** 바깥 API 호출 (테스트용으로 바꿀 수 있다). */
@@ -136,6 +139,13 @@ class HttpError extends Error {
 
 const DEFAULT_CONSENTS: ConsentSettings = { notification: true, sms: false, in_app: true, email: true, receipt: true, statement: true, bank_api: false, manual: true };
 
+/** 요청한 쪽의 주소. TRUST_PROXY=1(Render처럼 앞단 프록시가 있는 서버)이면 프록시가 적어 준 주소를 쓴다. */
+function clientIp(req: FastifyRequest): string {
+  if (process.env.TRUST_PROXY !== '1') return req.ip;
+  const h = req.headers['cf-connecting-ip'] ?? req.headers['x-forwarded-for'];
+  return String(Array.isArray(h) ? h[0] : (h ?? req.ip)).split(',')[0].trim();
+}
+
 export function buildApp(opts: AppOptions = {}): FastifyInstance {
   const app = Fastify({ logger: opts.logger ?? false });
   const production = process.env.NODE_ENV === 'production';
@@ -166,7 +176,16 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
   const social = opts.socialVerifier ?? (production && !testServer ? undefined : new MockSocialVerifier());
   if (production && !testServer && social instanceof MockSocialVerifier) throw new Error('운영 모드에서는 테스트용 소셜 로그인을 쓸 수 없습니다');
   const mailer = opts.mailer ?? (production ? undefined : new DevMailer((m) => app.log.info({ to: m.to }, `[개발용 메일] ${m.subject}: ${m.text.split('\n')[0]}`)));
-  const auth = new AuthService(store, { secret, now, social, mailer });
+  // 발송 실패나 걸린 시간으로 가입 여부가 드러나지 않게, 응답은 발송을 기다리지 않고 실패는 로그에만 남긴다 (주소·코드는 적지 않는다)
+  const quietMailer: Mailer | undefined = mailer && {
+    async send(m) {
+      mailer.send(m).then(
+        () => app.log.info('메일 발송 완료'),
+        (e: Error & { status?: number }) => app.log.error({ name: e?.name, status: e?.status }, '메일 발송 실패'),
+      );
+    },
+  };
+  const auth = new AuthService(store, { secret, now, social, mailer: quietMailer });
 
   // ───────── 인증·멱등성 ─────────
   const userOf = (req: FastifyRequest): string => {
@@ -220,11 +239,28 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
   });
 
   /** 로그인·메일 수신 웹훅: 사용자 토큰·멱등성 키 없이 받는다 (웹훅은 별도 비밀값으로 확인). */
+  /** 서버가 살아 있는지 확인하는 주소. 자주 불리므로 DB를 건드리지 않는다 (DB가 쉴 수 있게). */
+  const isHealth = (req: FastifyRequest) => req.url === '/healthz';
+  app.get('/healthz', async () => ({ ok: true }));
+
+  // 로그인·가입·재설정·소셜 로그인만 제한한다 (토큰 갱신은 앱이 저절로 부르므로 뺀다)
+  const LIMITED = new Set(['signup', 'login', 'social', 'password/forgot', 'password/reset'].map((p) => `/api/v1/auth/${p}`));
+  const authMax = opts.authRateLimit ?? (production ? 30 : 0);
+  const authLimiter = authMax > 0 ? new RateLimiter(authMax, 10 * 60_000) : null;
+  app.addHook('onRequest', async (req, reply) => {
+    if (!authLimiter || req.method !== 'POST' || !LIMITED.has(req.url.split('?')[0])) return;
+    const wait = authLimiter.hit(clientIp(req));
+    if (!wait) return;
+    reply.header('Retry-After', String(wait));
+    throw new HttpError(429, 'too_many_requests', '요청이 너무 많아요. 잠시 뒤 다시 시도하세요');
+  });
+
   const isAuthRoute = (req: FastifyRequest) => req.url.startsWith('/api/v1/auth/') || req.url.startsWith('/api/v1/inbound/');
 
   app.addHook('onRequest', async (req, reply) => {
     if (reply.sent) return;
     await ready;
+    if (isHealth(req)) return;
     const r = req as Req;
     r.dirtyTrips = new Set();
     r.dirtyUsers = new Set();
@@ -294,7 +330,7 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
     }
   });
 
-  app.setErrorHandler((err, _req, reply) => {
+  app.setErrorHandler((err, req, reply) => {
     if (err instanceof HttpError) return reply.code(err.status).send({ error: err.code, message: err.message, ...err.extra });
     if (err instanceof AuthError) return reply.code(err.status).send({ error: err.code, message: err.message });
     if (err instanceof VersionConflictError) {
@@ -306,7 +342,12 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
     if (err instanceof InvalidTransitionError) return reply.code(422).send({ error: 'invalid_transition', message: err.message });
     if (err instanceof ApprovalRequiredError) return reply.code(409).send({ error: 'approval_required', message: err.message, items: err.items });
     const status = (err as { statusCode?: number }).statusCode ?? 500;
-    return reply.code(status).send({ error: status === 500 ? 'internal' : 'bad_request', message: (err as Error).message });
+    if (status >= 500) {
+      // 내부 오류 내용(DB 메시지 등)은 로그에만 남긴다
+      req.log.error(err);
+      return reply.code(status).send({ error: 'internal', message: production ? '서버에 문제가 생겼어요. 잠시 뒤 다시 시도하세요' : (err as Error).message });
+    }
+    return reply.code(status).send({ error: 'bad_request', message: (err as Error).message });
   });
 
   // ───────── 도우미 ─────────
@@ -1276,6 +1317,7 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
       kept++;
     }
     await store.deleteUser(u, drop);
+    for (const k of [...idem.keys()]) if (k.startsWith(`${u}:`)) idem.delete(k);
     for (const id of drop) {
       trips.delete(id);
       for (const [txId, tid] of txIndex) if (tid === id) txIndex.delete(txId);

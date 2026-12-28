@@ -97,6 +97,8 @@ export class PostgresStore implements Store {
   }
 
   async load(): Promise<LoadedState> {
+    // 멱등성 기록은 다시 보낸 요청을 알아보는 용도라 7일이면 충분하다
+    await this.db.query("DELETE FROM idempotency_key WHERE created_at < now() - interval '7 days'");
     const trips = await this.db.query<{ id: string; state: unknown; version: number }>('SELECT id, state, version FROM trip ORDER BY id');
     const settings = await this.db.query<{ user_id: string; consents: unknown; raw_retention_days: number }>('SELECT * FROM user_settings');
     const conns = await this.db.query<Record<string, unknown>>('SELECT * FROM service_connection ORDER BY connected_at, connection_id');
@@ -255,6 +257,8 @@ export class PostgresStore implements Store {
         'DELETE FROM app_user WHERE id=$1',
       ])
         await q.query(sql, [userId]);
+      // 멱등성 기록에는 지난 응답 본문이 남아 있다
+      await q.query("DELETE FROM idempotency_key WHERE starts_with(key, $1::text || ':')", [userId]);
       if (tripIds.length) await q.query('DELETE FROM trip WHERE id = ANY($1::text[])', [tripIds]);
     });
   }

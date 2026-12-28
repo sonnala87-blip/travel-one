@@ -332,6 +332,7 @@ export class MemoryStore implements Store {
     this.inbox = this.inbox.filter((i) => i.userId !== userId);
     for (const [k, d] of this.docs) if (d.userId === userId) this.docs.delete(k);
     this.settings.delete(userId);
+    for (const k of [...this.idem.keys()]) if (k.startsWith(`${userId}:`)) this.idem.delete(k);
     for (const id of tripIds) this.trips.delete(id);
   }
 

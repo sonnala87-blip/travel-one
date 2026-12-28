@@ -10,6 +10,7 @@ import { C } from '../ui/theme';
 
 export function CardAlertsScreen() {
   const { ledger: l, ingest, alertCandidatesVersion } = useApp();
+  const [later, setLater] = useState(false);
   const [granted, setGranted] = useState(() => PaymentNotifications.isPermissionGranted());
   const [allowed, setAllowed] = useState<string[]>(() => PaymentNotifications.getAllowedPackages());
   const [candidates, setCandidates] = useState<CandidateApp[]>(() => PaymentNotifications.getCandidates());
@@ -47,11 +48,27 @@ export function CardAlertsScreen() {
               <Text style={s.body}>알림 접근 권한</Text>
               <Chip label={granted ? '켜짐' : '꺼짐'} tone={granted ? 'ok' : 'warn'} />
             </Row>
-            {!granted ? (
-              <View style={{ marginTop: 10 }}>
+            {!granted && !later ? (
+              <View style={{ marginTop: 12, gap: 10 }} testID="listener-guide">
+                <View style={{ backgroundColor: C.soft, borderRadius: 12, padding: 12, gap: 4 }}>
+                  <Text style={[s.body, { fontWeight: '800' }]}>왜 필요한가요?</Text>
+                  <Sub>카드를 쓰면 오는 결제 알림을 보고 지출을 저절로 적으려고요. 직접 입력할 필요가 없어져요.</Sub>
+                  <Text style={[s.body, { fontWeight: '800', marginTop: 6 }]}>읽는 것</Text>
+                  <Sub>✓ 고른 카드사·결제 앱 알림의 금액·가게 이름·시각·카드 끝 4자리</Sub>
+                  <Text style={[s.body, { fontWeight: '800', marginTop: 6 }]}>읽지 않는 것</Text>
+                  <Sub>✕ 메신저·문자 대화, 인증번호, 광고, 전체 카드번호. 결제가 아닌 알림은 읽자마자 버리고, 서버로 보내지 않아요. 언제든 끌 수 있어요.</Sub>
+                </View>
+                <View style={{ gap: 4 }}>
+                  <Text style={[s.body, { fontWeight: '800' }]}>이렇게 켜요</Text>
+                  <Sub>1. 아래 버튼을 누르면 휴대폰 설정의 ‘알림 접근’ 화면이 열려요</Sub>
+                  <Sub>2. 목록에서 ‘Travel One’을 찾아 스위치를 켜요</Sub>
+                  <Sub>3. ‘허용’을 누르고 뒤로 가기로 이 화면에 돌아오면 끝이에요</Sub>
+                </View>
                 <Button title="설정에서 알림 접근 켜기" onPress={() => PaymentNotifications.openPermissionSettings()} testID="open-listener-settings" />
-                <Sub style={{ marginTop: 6 }}>설정 화면에서 ‘Travel One 결제 알림 읽기’를 켜고 돌아오세요.</Sub>
+                <Button kind="ghost" title="나중에 하기 (알림 문구 붙여넣기·명세서로 쓰기)" onPress={() => setLater(true)} testID="listener-later" />
               </View>
+            ) : !granted ? (
+              <Sub style={{ marginTop: 8 }}>알림 접근이 꺼져 있어요. 아래에 알림 문구를 붙여넣거나 ‘명세서 올리기’로도 결제를 넣을 수 있어요.</Sub>
             ) : null}
             {!consentOn ? <Banner text="데이터·권한에서 ‘카드 알림’ 수집이 꺼져 있어 알림이 와도 등록하지 않아요" /> : null}
           </>

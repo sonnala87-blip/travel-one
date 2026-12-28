@@ -63,6 +63,7 @@ jobs:
         with:
           name: travel-one-test-apk
           path: travel-one-test-${{ github.run_number }}.apk
+          retention-days: 5
       - name: Publish release
         if: github.event_name == 'workflow_dispatch'
         uses: softprops/action-gh-release@v2

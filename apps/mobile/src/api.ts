@@ -157,6 +157,15 @@ export class AuthClient {
     if (rt) await post('/auth/logout', { refreshToken: rt }).catch(() => {});
   }
 
+  /** 계정 삭제 (서버의 계정·설정·혼자 쓰던 여행을 지운다). 끝나면 이 휴대폰에서도 로그아웃. */
+  async deleteAccount(): Promise<{ deletedTrips: number; leftSharedTrips: number }> {
+    const r = await this.request<{ deletedTrips: number; leftSharedTrips: number }>('DELETE', '/me', { confirm: 'DELETE' });
+    this.access = null;
+    this.user = null;
+    await secure.clear();
+    return r;
+  }
+
   async logoutEverywhere(): Promise<void> {
     const t = await this.token();
     if (t) await post('/me/logout-all', {}, t).catch(() => {});
@@ -230,4 +239,12 @@ export const tripsApi = {
   peekInvite: (a: AuthClient, code: string) => a.request<InvitePeek>('GET', `/invites/${encodeURIComponent(code)}`),
   acceptInvite: (a: AuthClient, code: string) => a.request<{ tripId: string; joined: boolean }>('POST', `/invites/${encodeURIComponent(code)}/accept`, {}),
   myTrips: (a: AuthClient) => a.request<{ trips: Array<{ tripId: string; name: string; startDate: string; days: number }> }>('GET', '/me'),
+};
+
+// ───────── 여행 돌아보기 · 내 계획 설정 ─────────
+
+export const recapApi = {
+  /** 돌아보기 저장 (사진은 보내지 않는다). anon: 익명 통계에 쓸 값 (동의했을 때만). */
+  put: (a: AuthClient, tripId: string, recap: object) => a.request<unknown>('PUT', `/trips/${encodeURIComponent(tripId)}/recap`, recap),
+  putPlanPrefs: (a: AuthClient, prefs: object) => a.request<unknown>('PUT', '/me/plan-prefs', prefs),
 };

@@ -26,11 +26,14 @@ export function TripsScreen() {
   const [confirm, setConfirm] = useState<string | null>(null);
   const now = new Date().toISOString();
   const hasSample = trips.some((t) => t.sample);
-  const goHome = () => (nav.navigate as unknown as (name: string, params: object) => void)('Tabs', { screen: 'Home' });
+  const goHome = () => nav.navigate('TripHome');
 
   return (
     <Screen>
-      <Button title="새 여행 만들기" onPress={() => nav.navigate('TripSetup', {})} testID="trips-new" />
+      <Button title="✈️ 여행 계획하기" onPress={() => nav.navigate('AutoPlan', {})} testID="trips-auto" />
+      <Sub style={{ marginTop: 6 }}>예산·날짜·도시·인원만 넣으면 항공편 → 호텔 → 코스를 찾아 드려요.</Sub>
+      <View style={{ height: 8 }} />
+      <Button kind="secondary" title="직접 만들기" onPress={() => nav.navigate('TripSetup', {})} testID="trips-new" />
       <View style={{ height: 12 }} />
       {trips.map((t) => {
         const ph = phaseLabel(t, now);
@@ -76,36 +79,6 @@ export function TripsScreen() {
             goHome();
           }}
         /> : null}
-    </Screen>
-  );
-}
-
-/** 여행이 하나도 없을 때 */
-export function WelcomeScreen() {
-  // 동행자에게 초대 코드를 받았으면 바로 참여
-  const { addSampleTrip } = useApp();
-  const nav = useNavigation<Nav>();
-  return (
-    <Screen>
-      <Card>
-        <Text style={[s.big, { fontSize: 28 }]}>Travel One</Text>
-        <Sub style={{ marginTop: 8 }}>여행 경비를 카드 알림·명세서·예약 메일로 모아 남은 예산과 마지막 날까지 쓸 돈을 보여 줘요. 동행자와 나눌 돈도 계산해요.</Sub>
-      </Card>
-      <Card>
-        <H>첫 여행 만들기</H>
-        <Sub>여행지, 날짜, 동행자, 예산만 넣으면 돼요.</Sub>
-        <View style={{ marginTop: 12 }}>
-          <Button title="새 여행 만들기" onPress={() => nav.navigate('TripSetup', {})} testID="welcome-new" />
-        </View>
-      </Card>
-      <Card>
-        <H>먼저 둘러보기</H>
-        <Sub>결제가 몇 건 들어 있는 도쿄 4박 5일 예시 여행으로 화면을 살펴볼 수 있어요.</Sub>
-        <View style={{ marginTop: 12 }}>
-          <Button kind="secondary" title="예시 여행 열기" onPress={addSampleTrip} testID="welcome-sample" />
-        </View>
-      </Card>
-      <JoinCard />
     </Screen>
   );
 }

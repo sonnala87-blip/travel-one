@@ -169,7 +169,23 @@ export interface Store {
   addInboxItem(item: InboxItemRecord, max: number): Promise<void>;
   inboxItems(userId: string): Promise<InboxItemRecord[]>;
   removeInboxItem(userId: string, id: string): Promise<boolean>;
+
+  /** 사용자별 작은 문서 (여행 돌아보기 kind='recap' key=tripId, 내 계획 설정 kind='plan-prefs' key='me'). */
+  userDoc(userId: string, kind: string, key: string): Promise<UserDocRecord | null>;
+  putUserDoc(doc: UserDocRecord): Promise<void>;
+  /** 같은 종류 문서 모두 (집계용). */
+  userDocsOfKind(kind: string): Promise<UserDocRecord[]>;
+  /** 계정 삭제: 사용자와 그 사용자 데이터 전부, 그리고 혼자 쓰던 여행(tripIds)을 지운다. */
+  deleteUser(userId: string, tripIds: string[]): Promise<void>;
   close(): Promise<void>;
+}
+
+export interface UserDocRecord {
+  userId: string;
+  kind: string;
+  key: string;
+  body: unknown;
+  updatedAt: string;
 }
 
 const clone = <T>(v: T): T => (v === undefined ? v : JSON.parse(JSON.stringify(v)));
@@ -185,6 +201,7 @@ export class MemoryStore implements Store {
   private inbox: InboxItemRecord[] = [];
   private identities: IdentityRecord[] = [];
   private resets = new Map<string, PasswordResetRecord>();
+  private docs = new Map<string, UserDocRecord>();
   /** 테스트용: 다음 commit을 실패시킨다. */
   failNextCommit = false;
 
@@ -302,6 +319,27 @@ export class MemoryStore implements Store {
     const n = this.inbox.length;
     this.inbox = this.inbox.filter((x) => !(x.userId === userId && x.id === id));
     return this.inbox.length < n;
+  }
+  async userDoc(userId: string, kind: string, key: string) {
+    return clone(this.docs.get(`${userId}|${kind}|${key}`) ?? null);
+  }
+  async deleteUser(userId: string, tripIds: string[]) {
+    this.users.delete(userId);
+    for (const [k, v] of this.sessions) if (v.userId === userId) this.sessions.delete(k);
+    this.identities = this.identities.filter((i) => i.userId !== userId);
+    this.resets.delete(userId);
+    this.inboxAddrs.delete(userId);
+    this.inbox = this.inbox.filter((i) => i.userId !== userId);
+    for (const [k, d] of this.docs) if (d.userId === userId) this.docs.delete(k);
+    this.settings.delete(userId);
+    for (const id of tripIds) this.trips.delete(id);
+  }
+
+  async putUserDoc(doc: UserDocRecord) {
+    this.docs.set(`${doc.userId}|${doc.kind}|${doc.key}`, clone(doc));
+  }
+  async userDocsOfKind(kind: string) {
+    return [...this.docs.values()].filter((d) => d.kind === kind).map(clone);
   }
   async close() {}
 }

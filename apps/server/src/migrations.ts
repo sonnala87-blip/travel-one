@@ -157,4 +157,21 @@ CREATE TABLE account_recovery (
 );
 `,
   },
+  {
+    version: 4,
+    name: 'user_docs_trip_recap',
+    sql: `
+-- 사용자별 작은 문서: 여행 돌아보기(kind='recap', doc_key=여행 id), 내 다음 여행 계획 설정(kind='plan-prefs', doc_key='me').
+-- 돌아보기의 사진은 휴대폰에만 두고 여기 저장하지 않는다. 익명 통계는 body.shareAnonymous=true인 문서의 anon 값(장소·분류·시간대·결과·이유)만 집계한다.
+CREATE TABLE user_doc (
+  user_id    TEXT NOT NULL,
+  kind       TEXT NOT NULL,
+  doc_key    TEXT NOT NULL,
+  body       JSONB NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL,
+  PRIMARY KEY (user_id, kind, doc_key)
+);
+CREATE INDEX user_doc_kind ON user_doc(kind);
+`,
+  },
 ];

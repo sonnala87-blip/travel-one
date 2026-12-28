@@ -1,0 +1,27 @@
+name: Fetch media
+
+# 홈 화면 배경 영상·배경음 후보를 Wikimedia Commons(자유 라이선스)에서 찾고, 고른 파일을 받아 줄여 저장소에 넣는다.
+# media/request.json의 search → media/candidates.json, fetch → apps/mobile/assets/media/
+on:
+  push:
+    branches: [claude/project-thread-x21o16]
+    paths: ["media/request.json", ".github/workflows/fetch-media.yml"]
+
+permissions:
+  contents: write
+
+jobs:
+  media:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: Search and fetch
+        run: python3 media/fetch.py
+      - name: Commit results
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add media apps/mobile/assets/media || true
+          git diff --cached --quiet || (git commit -m "Media: search results and fetched files" && git push)

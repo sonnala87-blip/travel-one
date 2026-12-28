@@ -6,6 +6,7 @@ import { useApp } from '../store';
 import { PaymentNotifications } from '../../modules/payment-notifications';
 import { SOURCE_LABEL } from '../format';
 import { Button, Card, H, Row, Screen, Segmented, Sub, Toggle, s } from '../ui/kit';
+import { useRecaps } from '../recaps';
 import { C } from '../ui/theme';
 
 const HINT: Partial<Record<PaymentSource, string>> = {
@@ -33,6 +34,7 @@ export function PrivacyScreen() {
   const { ledger: l, refresh, showToast, reset } = useApp();
   const os: 'android' | 'ios' = Platform.OS === 'ios' ? 'ios' : 'android';
   const [wipeStep, setWipeStep] = useState(0);
+  const recaps = useRecaps();
   const consents = l.consentList();
 
   const setConsent = (src: PaymentSource, on: boolean) => {
@@ -67,6 +69,15 @@ export function PrivacyScreen() {
             />
           );
         })}
+      </Card>
+      <Card>
+        <H>경로 추천 개선</H>
+        <Toggle
+          label="여행 돌아보기를 익명으로 경로 개선에 쓰기"
+          hint="새 돌아보기에서 이 스위치가 기본으로 켜져요 (돌아보기마다 따로 끌 수 있어요). 장소·분류·시간대와 바꾼 이유만 이름 없이 모으고, 금액·메모·후기 글·사진은 보내지 않아요."
+          value={recaps.shareDefault}
+          onChange={recaps.setShareDefault}
+        />
       </Card>
       <Card>
         <H>동행자 공유 범위</H>

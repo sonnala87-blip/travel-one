@@ -1,25 +1,106 @@
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
-import { C, R } from './theme';
+import { Dimensions, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
+import { C, cardTone, onThemeChange } from './theme';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { NavigationRouteContext } from '@react-navigation/native';
+import { CoachSpot, useCoach } from './Coach';
 
-export function Screen({ children, scroll = true }: { children: React.ReactNode; scroll?: boolean }) {
+/**
+ * sticky: 첫 덩어리(요약 카드)를 스크롤해도 화면 위에 붙여 둔다.
+ * onScrolled: 조금이라도 내려갔는지 알려 준다 (붙은 카드를 작게 줄일 때).
+ */
+export function Screen({ children, scroll = true, sticky, onScrolled }: { children: React.ReactNode; scroll?: boolean; sticky?: boolean; onScrolled?: (past: boolean) => void }) {
+  const past = React.useRef(false);
+  const coach = useCoach();
+  const route = React.useContext(NavigationRouteContext);
+  const ref = React.useRef<ScrollView>(null);
+  const offset = React.useRef(0);
+  // 사용법이 화면 밖을 가리키면 여기를 스크롤한다
+  React.useEffect(() => {
+    if (!scroll || !coach || !route?.key) return;
+    const key = route.key;
+    coach.scroller(key, { scrollBy: (dy) => ref.current?.scrollTo({ y: Math.max(0, offset.current + dy), animated: false }) });
+    return () => coach.scroller(key, null);
+  }, [coach, route?.key, scroll]);
+  const [locked, setLocked] = React.useState(false);
+  // 키보드가 올라오면: 그 높이만큼 아래 여백을 주고, 누른 입력칸이 키보드에 가려지면 위로 올린다
+  // (edge-to-edge 화면에서는 안드로이드가 화면을 줄여 주지 않는다)
+  const [kb, setKb] = React.useState(0);
+  React.useEffect(() => {
+    if (!scroll || Platform.OS === 'web') return;
+    const show = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', (e) => {
+      const h = e.endCoordinates.height;
+      setKb(h);
+      setTimeout(() => {
+        const input = TextInput.State.currentlyFocusedInput?.() as unknown as View | null;
+        if (!input?.measureInWindow) return;
+        try {
+          input.measureInWindow((_x, y, _w, ih) => {
+            const kbTop = Dimensions.get('window').height - h;
+            const over = y + ih + 24 - kbTop;
+            if (over > 0) ref.current?.scrollTo({ y: offset.current + over, animated: true });
+          });
+        } catch {
+          /* 잴 수 없으면 그대로 */
+        }
+      }, 60);
+    });
+    const hide = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setKb(0));
+    return () => (show.remove(), hide.remove());
+  }, [scroll]);
+  const api = React.useMemo<ScreenScroll>(
+    () => ({
+      scrollIntoView: (target, margin = 12) => {
+        const sv = ref.current as unknown as View | null;
+        if (!sv || !target) return;
+        try {
+          sv.measureInWindow((_x, top) => target.measureInWindow((_tx, ty) => ref.current?.scrollTo({ y: Math.max(0, offset.current + ty - top - margin), animated: true })));
+        } catch {
+          /* 잴 수 없으면 그대로 */
+        }
+      },
+      setLocked,
+      toTop: () => ref.current?.scrollTo({ y: 0, animated: false }),
+    }),
+    [],
+  );
   if (!scroll) return <View style={s.screen}>{children}</View>;
+  // 사용법이 '이 화면'을 가리킬 때 쓰는 첫 덩어리
+  const [first, ...rest] = React.Children.toArray(children);
   return (
-    <ScrollView style={s.screen} contentContainerStyle={s.screenPad} keyboardShouldPersistTaps="handled">
-      {children}
-    </ScrollView>
+    <ScreenScrollCtx.Provider value={api}>
+      <ScrollView ref={ref} style={s.screen} contentContainerStyle={[s.screenPad, kb ? { paddingBottom: 48 + kb } : null]} scrollEnabled={!locked} keyboardShouldPersistTaps="handled" scrollEventThrottle={32} stickyHeaderIndices={sticky ? [0] : undefined} onScroll={(e) => {
+        offset.current = e.nativeEvent.contentOffset.y;
+        const p = offset.current > 40;
+        if (onScrolled && p !== past.current) (past.current = p, onScrolled(p));
+      }}>
+        {first ? <CoachSpot id="content">{sticky ? <View style={{ backgroundColor: C.bg, marginHorizontal: -16, paddingHorizontal: 16, marginTop: -16, paddingTop: 8, paddingBottom: 6 }}>{first}</View> : first}</CoachSpot> : null}
+        {rest}
+      </ScrollView>
+    </ScreenScrollCtx.Provider>
   );
 }
 
-export function Card({ children, style, onPress, testID }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void; testID?: string }) {
+/** 화면 스크롤 다루기: 어떤 View를 화면 위쪽으로 스크롤해 보이게, 끌어서 옮기는 동안 스크롤 막기. */
+export interface ScreenScroll {
+  scrollIntoView: (target: View | null | undefined, margin?: number) => void;
+  setLocked: (on: boolean) => void;
+  toTop: () => void;
+}
+const ScreenScrollCtx = React.createContext<ScreenScroll | null>(null);
+export const useScreenScroll = () => React.useContext(ScreenScrollCtx);
+
+/** tone: 파스텔 채움 카드일 때 카드마다 다른 옅은 색 (0~3). */
+export function Card({ children, style, onPress, testID, tone }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void; testID?: string; tone?: number }) {
+  const t = tone != null && C.cardKind === 'tinted' ? { backgroundColor: cardTone(tone) } : null;
   if (onPress)
     return (
-      <Pressable testID={testID} onPress={onPress} style={({ pressed }) => [s.card, pressed && { opacity: 0.7 }, style]} accessibilityRole="button">
+      <Pressable testID={testID} onPress={onPress} style={({ pressed }) => [s.card, t, pressed && { opacity: 0.7 }, style]} accessibilityRole="button">
         {children}
       </Pressable>
     );
   return (
-    <View testID={testID} style={[s.card, style]}>
+    <View testID={testID} style={[s.card, t, style]}>
       {children}
     </View>
   );
@@ -38,7 +119,7 @@ export function Row({ children, style }: { children: React.ReactNode; style?: St
 }
 
 export function Chip({ label, tone = 'default' }: { label: string; tone?: 'default' | 'ok' | 'warn' | 'review' | 'muted' | 'asset' }) {
-  const bg = { default: '#eef1f5', ok: C.okBg, warn: C.warnBg, review: C.reviewBg, muted: '#f0f1f3', asset: '#eef3ff' }[tone];
+  const bg = { default: C.soft, ok: C.okBg, warn: C.warnBg, review: C.reviewBg, muted: C.soft, asset: C.tint }[tone];
   return (
     <View style={[s.chip, { backgroundColor: bg }]}>
       <Text style={[s.chipText, tone === 'muted' && { textDecorationLine: 'line-through', color: C.mute }]}>{label}</Text>
@@ -48,7 +129,7 @@ export function Chip({ label, tone = 'default' }: { label: string; tone?: 'defau
 
 export function Button({ title, onPress, kind = 'primary', disabled, testID, small }: { title: string; onPress: () => void; kind?: 'primary' | 'secondary' | 'danger' | 'ghost'; disabled?: boolean; testID?: string; small?: boolean }) {
   const box: ViewStyle = { primary: s.btnPri, secondary: s.btnSec, danger: s.btnDanger, ghost: s.btnGhost }[kind];
-  const label = { primary: s.btnPriT, secondary: s.btnSecT, danger: s.btnPriT, ghost: s.btnGhostT }[kind];
+  const label = { primary: s.btnPriT, secondary: s.btnSecT, danger: s.btnDangerT, ghost: s.btnGhostT }[kind];
   return (
     <Pressable
       testID={testID}
@@ -66,7 +147,7 @@ export function Field({ label, ...props }: TextInputProps & { label: string }) {
   return (
     <View style={{ marginBottom: 12 }}>
       <Text style={s.label}>{label}</Text>
-      <TextInput placeholderTextColor="#9aa3ae" style={s.input} {...props} />
+      <TextInput placeholderTextColor={C.placeholder} style={s.input} {...props} />
     </View>
   );
 }
@@ -78,7 +159,7 @@ export function Toggle({ label, value, onChange, disabled, hint }: { label: stri
         <Text style={s.body}>{label}</Text>
         {hint ? <Text style={s.sub}>{hint}</Text> : null}
       </View>
-      <Switch value={value} onValueChange={onChange} disabled={disabled} accessibilityLabel={label} />
+      <Switch value={value} onValueChange={onChange} disabled={disabled} accessibilityLabel={label} trackColor={{ true: C.accent, false: C.reserve }} thumbColor={C.dark ? '#e9edf2' : '#ffffff'} />
     </Row>
   );
 }
@@ -88,7 +169,7 @@ export function Segmented<T extends string>({ options, value, onChange }: { opti
     <View style={s.seg}>
       {options.map((o) => (
         <Pressable key={o.value} onPress={() => onChange(o.value)} style={[s.segItem, value === o.value && s.segOn]} accessibilityRole="button" accessibilityState={{ selected: value === o.value }}>
-          <Text style={[s.segT, value === o.value && { color: '#fff' }]}>{o.label}</Text>
+          <Text style={[s.segT, value === o.value && { color: C.onBtn }]}>{o.label}</Text>
         </Pressable>
       ))}
     </View>
@@ -128,8 +209,8 @@ export function Banner({ text, tone = 'warn', onPress, action }: { text: string;
 
 export function ListItem({ title, subtitle, right, rightSub, onPress, icon, testID }: { title: string; subtitle?: string; right?: string; rightSub?: string; onPress?: () => void; icon?: string; testID?: string }) {
   return (
-    <Pressable testID={testID} onPress={onPress} disabled={!onPress} style={({ pressed }) => [s.item, pressed && { backgroundColor: '#f6f7f9' }]}>
-      {icon ? <Text style={s.icon}>{icon}</Text> : null}
+    <Pressable testID={testID} onPress={onPress} disabled={!onPress} style={({ pressed }) => [s.item, pressed && { backgroundColor: C.soft2 }]}>
+      {icon ? (iconKeyOf(icon) && C.icon !== 'emoji' ? <View style={{ width: 40 }}><Ico name={icon} size={16} /></View> : <Text style={s.icon}>{icon}</Text>) : null}
       <View style={{ flex: 1 }}>
         <Text style={s.body} numberOfLines={1}>
           {title}
@@ -151,41 +232,146 @@ export function ListItem({ title, subtitle, right, rightSub, onPress, icon, test
   );
 }
 
+type IonName = React.ComponentProps<typeof Ionicons>['name'];
+/** 아이콘 이름 → 선 아이콘·이모지. */
+export const ICON_SET: Record<string, { ion: string; emoji: string }> = {
+  train: { ion: 'train', emoji: '🚇' },
+  rail: { ion: 'train', emoji: '🚄' },
+  car: { ion: 'car', emoji: '🚗' },
+  walk: { ion: 'walk', emoji: '🚶' },
+  sun: { ion: 'sunny', emoji: '☀️' },
+  cloud: { ion: 'partly-sunny', emoji: '🌤️' },
+  rain: { ion: 'rainy', emoji: '🌧️' },
+  snow: { ion: 'snow', emoji: '❄️' },
+  coin: { ion: 'wallet', emoji: '👛' },
+  ppl: { ion: 'people', emoji: '👥' },
+  food: { ion: 'restaurant', emoji: '🍜' },
+  bag: { ion: 'bag-handle', emoji: '🛍️' },
+  bus: { ion: 'bus', emoji: '🚌' },
+  bed: { ion: 'bed', emoji: '🏨' },
+  plane: { ion: 'airplane', emoji: '✈️' },
+  ticket: { ion: 'ticket', emoji: '🎟️' },
+  pin: { ion: 'location', emoji: '📍' },
+  card: { ion: 'card', emoji: '💳' },
+  bell: { ion: 'notifications', emoji: '🔔' },
+  map: { ion: 'map', emoji: '🗺️' },
+  receipt: { ion: 'receipt', emoji: '🧾' },
+  camera: { ion: 'camera', emoji: '📷' },
+  cal: { ion: 'calendar', emoji: '📅' },
+  check: { ion: 'checkmark-circle', emoji: '✅' },
+  add: { ion: 'add-circle', emoji: '➕' },
+  gift: { ion: 'gift', emoji: '🎁' },
+  star: { ion: 'star', emoji: '⭐' },
+  home: { ion: 'home', emoji: '🏠' },
+};
+/** 이모지 → 아이콘 이름 (예전 화면이 이모지로 넘기는 아이콘). */
+const FROM_EMOJI: Record<string, string> = Object.fromEntries(Object.entries(ICON_SET).map(([k, v]) => [v.emoji, k]));
+Object.assign(FROM_EMOJI, { '🍽️': 'food', '🍱': 'food', '☕': 'food', '🚕': 'bus', '🚆': 'train', '🚄': 'train', '🛫': 'plane', '🏠': 'home', '🗓️': 'cal', '💰': 'coin', '💵': 'coin', '🎫': 'ticket', '🛒': 'bag', '⛅': 'cloud', '☁️': 'cloud', '🌦️': 'rain' });
+export const iconKeyOf = (emoji: string) => FROM_EMOJI[emoji];
+
+/**
+ * 고른 아이콘 모양으로 그린다: 옅은 네모 칸·선만·색 동그라미·두 가지 색·이모지.
+ * name은 ICON_SET 이름 또는 이모지. 모르는 이모지는 그대로 보인다.
+ */
+export function Ico({ name, size = 19, color }: { name: string; size?: number; color?: string }) {
+  const key = ICON_SET[name] ? name : iconKeyOf(name);
+  const set = key ? ICON_SET[key] : undefined;
+  const box = Math.round(size * 1.9);
+  const mode = C.icon;
+  const emoji = set?.emoji ?? name;
+  if (mode === 'emoji' || !set) {
+    return (
+      <View style={{ width: box, height: box, borderRadius: box / 2, backgroundColor: mode === 'emoji' ? C.soft : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+        <Text style={{ fontSize: size }}>{emoji}</Text>
+      </View>
+    );
+  }
+  const filled = set.ion as IonName;
+  const outline = `${set.ion}-outline` as IonName;
+  if (mode === 'line') return <Ionicons name={outline} size={size + 3} color={color ?? C.accentInk} />;
+  if (mode === 'solid')
+    return (
+      <View style={{ width: box, height: box, borderRadius: box / 2, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' }}>
+        <Ionicons name={outline} size={size} color={C.onAccent} />
+      </View>
+    );
+  if (mode === 'duo')
+    return (
+      <View style={{ width: box, height: box, borderRadius: Math.round(C.radius * 0.6) + 4, backgroundColor: cardMix(C.accent2, 0.2), alignItems: 'center', justifyContent: 'center' }}>
+        <Ionicons name={filled} size={size} color={cardMix(C.accent, 0.35)} style={{ position: 'absolute' }} />
+        <Ionicons name={outline} size={size} color={C.accentInk} />
+      </View>
+    );
+  return (
+    <View style={{ width: box, height: box, borderRadius: Math.round(C.radius * 0.6), backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}>
+      <Ionicons name={outline} size={size} color={color ?? C.accentInk} />
+    </View>
+  );
+}
+const cardMix = (c: string, t: number) => {
+  // 카드 색에 c를 t만큼 섞기
+  const h = (x: string) => parseInt(x.slice(1, 7), 16);
+  const a = h(C.card);
+  const b = h(c);
+  const ch = (n: number, sh: number) => {
+    const x = (a >> sh) & 255;
+    const y = (n >> sh) & 255;
+    return Math.round(x + (y - x) * t);
+  };
+  return `#${[16, 8, 0].map((sh) => ch(b, sh).toString(16).padStart(2, '0')).join('')}`;
+};
+
 export function Empty({ text }: { text: string }) {
   return <Text style={[s.sub, { textAlign: 'center', paddingVertical: 24 }]}>{text}</Text>;
 }
 
-export const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: C.bg },
-  screenPad: { padding: 16, paddingBottom: 48, gap: 12 },
-  card: { backgroundColor: C.card, borderRadius: R, padding: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: C.line },
-  h: { fontSize: 17, fontWeight: '800', color: C.ink, marginBottom: 8 },
-  sub: { fontSize: 13, color: C.mute, lineHeight: 18 },
-  body: { fontSize: 15, color: C.ink, lineHeight: 21 },
-  num: { fontVariant: ['tabular-nums'], fontWeight: '700' },
-  big: { fontSize: 38, fontWeight: '800', color: C.ink, fontVariant: ['tabular-nums'], letterSpacing: -0.5 },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  chip: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10, marginRight: 4, marginTop: 4 },
-  chipText: { fontSize: 12, color: C.ink, fontWeight: '600' },
-  btn: { minHeight: 46, borderRadius: 10, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
-  btnSmall: { minHeight: 36, paddingHorizontal: 12 },
-  btnT: { fontSize: 16, fontWeight: '700' },
-  btnPri: { backgroundColor: C.ink },
-  btnPriT: { color: '#fff' },
-  btnSec: { backgroundColor: '#fff', borderWidth: 1, borderColor: C.line },
-  btnSecT: { color: C.ink },
-  btnDanger: { backgroundColor: C.spent },
-  btnGhost: { backgroundColor: 'transparent' },
-  btnGhostT: { color: C.accent },
-  label: { fontSize: 13, color: C.mute, marginBottom: 4, fontWeight: '600' },
-  input: { minHeight: 46, borderWidth: 1, borderColor: C.line, borderRadius: 10, paddingHorizontal: 12, fontSize: 16, color: C.ink, backgroundColor: '#fff' },
-  seg: { flexDirection: 'row', backgroundColor: '#eef1f5', borderRadius: 10, padding: 3, gap: 3 },
-  segItem: { flex: 1, paddingVertical: 8, borderRadius: 8, alignItems: 'center' },
-  segOn: { backgroundColor: C.ink },
-  segT: { fontSize: 14, fontWeight: '700', color: C.ink },
-  bar: { flexDirection: 'row', overflow: 'hidden', backgroundColor: '#eef1f5' },
-  prog: { height: 6, backgroundColor: '#eef1f5', borderRadius: 3, overflow: 'hidden', marginTop: 4 },
-  banner: { flexDirection: 'row', alignItems: 'center', padding: 12, borderRadius: 10, borderWidth: 1, gap: 8 },
-  item: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.line },
-  icon: { fontSize: 20, width: 32 },
-});
+const f = (n: number) => Math.round(n * C.font);
+
+const make = () =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: C.bg },
+    screenPad: { padding: 16, paddingBottom: 48, gap: C.gap },
+    card: {
+      backgroundColor: C.cardBg,
+      borderRadius: C.radius,
+      padding: C.pad,
+      borderWidth: C.cardBorder === 0.5 ? StyleSheet.hairlineWidth : C.cardBorder,
+      borderColor: C.cardBorderColor,
+      ...(C.cardEdge ? { borderLeftWidth: C.cardEdge, borderLeftColor: C.accent } : null),
+      ...(C.shadow ? { boxShadow: C.shadow } : null),
+    },
+    h: { fontSize: f(17), fontWeight: '800', color: C.ink, marginBottom: 8 },
+    sub: { fontSize: f(13), color: C.mute, lineHeight: f(18) },
+    body: { fontSize: f(15), color: C.ink, lineHeight: f(21) },
+    num: { fontVariant: ['tabular-nums'], fontWeight: '700' },
+    big: { fontSize: f(38), fontWeight: '800', color: C.ink, fontVariant: ['tabular-nums'], letterSpacing: -0.5 },
+    row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    chip: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10, marginRight: 4, marginTop: 4 },
+    chipText: { fontSize: f(12), color: C.ink, fontWeight: '600' },
+    btn: { minHeight: 46, borderRadius: C.radiusSm, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
+    btnSmall: { minHeight: 36, paddingHorizontal: 12 },
+    btnT: { fontSize: f(16), fontWeight: '700' },
+    btnPri: { backgroundColor: C.btn },
+    btnPriT: { color: C.onBtn },
+    btnSec: { backgroundColor: C.card, borderWidth: 1.5, borderColor: C.dark ? C.line : C.accent },
+    btnSecT: { color: C.dark ? C.ink : C.accentInk },
+    btnDanger: { backgroundColor: C.spent },
+    btnDangerT: { color: '#ffffff' },
+    btnGhost: { backgroundColor: 'transparent' },
+    btnGhostT: { color: C.accent },
+    label: { fontSize: f(13), color: C.mute, marginBottom: 4, fontWeight: '600' },
+    input: { minHeight: 46, borderWidth: 1.5, borderColor: C.line, borderRadius: C.radiusSm, paddingHorizontal: 12, fontSize: f(16), color: C.ink, backgroundColor: C.card },
+    seg: { flexDirection: 'row', backgroundColor: C.soft, borderRadius: C.radiusSm, padding: 3, gap: 3 },
+    segItem: { flex: 1, paddingVertical: 8, borderRadius: Math.max(2, C.radiusSm - 2), alignItems: 'center' },
+    segOn: { backgroundColor: C.btn },
+    segT: { fontSize: f(14), fontWeight: '700', color: C.ink },
+    bar: { flexDirection: 'row', overflow: 'hidden', backgroundColor: C.soft },
+    prog: { height: 6, backgroundColor: C.soft, borderRadius: 3, overflow: 'hidden', marginTop: 4 },
+    banner: { flexDirection: 'row', alignItems: 'center', padding: 12, borderRadius: C.radiusSm, borderWidth: 1, gap: 8 },
+    item: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.line },
+    icon: { fontSize: 20, width: 32 },
+  });
+
+/** 공통 모양. 색·모양이 바뀌면 같은 객체의 값을 새로 채운다. */
+export const s = make();
+onThemeChange(() => Object.assign(s, make()));

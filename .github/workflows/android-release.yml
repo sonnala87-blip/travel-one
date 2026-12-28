@@ -5,7 +5,12 @@ name: Android release bundle
 #   ANDROID_UPLOAD_KEYSTORE_BASE64  업로드 키 저장소(.jks)를 base64로 바꾼 값
 #   ANDROID_UPLOAD_KEYSTORE_PASSWORD, ANDROID_UPLOAD_KEY_ALIAS, ANDROID_UPLOAD_KEY_PASSWORD
 # 필요한 저장소 Variables: PROD_API_URL (운영 서버 주소, 예: https://api.example.com/api/v1)
+# 업로드 키 Secret이 없으면 서명 안 된 묶음(-unsigned)만 남긴다. Play에 올리려면 업로드 키로 서명해야 한다.
 on:
+  # 기본 브랜치에 이 파일이 없으면 수동 실행이 안 되므로, 출시 작업 브랜치에서 버전(app.json)을 올리면 빌드한다
+  push:
+    branches: [claude/project-thread-pwh4ay]
+    paths: [".github/workflows/android-release.yml", "apps/mobile/app.json"]
   workflow_dispatch:
     inputs:
       track_note:
@@ -29,11 +34,34 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+      # 긴 빌드 전에 키 저장소·비밀번호·별칭이 맞는지 작은 파일에 서명해 본다 (값은 출력하지 않는다)
       - name: Check signing secrets
         env:
           KS: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
         run: |
-          if [ -z "$KS" ]; then echo "::error::ANDROID_UPLOAD_KEYSTORE_BASE64 secret이 없어요. docs/release-android.md를 보고 넣어 주세요."; exit 1; fi
+          missing=""
+          [ -n "$KS" ] || missing="$missing ANDROID_UPLOAD_KEYSTORE_BASE64"
+          [ -n "$KS_PASS" ] || missing="$missing ANDROID_UPLOAD_KEYSTORE_PASSWORD"
+          [ -n "$KEY_ALIAS" ] || missing="$missing ANDROID_UPLOAD_KEY_ALIAS"
+          [ -n "$KEY_PASS" ] || missing="$missing ANDROID_UPLOAD_KEY_PASSWORD"
+          if [ "$(echo $missing | wc -w)" = 4 ]; then
+            echo "SIGNED=false" >> "$GITHUB_ENV"
+            echo "::warning::업로드 키 secret이 없어 서명하지 않은 묶음을 만들어요. docs/release-android.md를 보고 넣어 주세요."
+            exit 0
+          fi
+          if [ -n "$missing" ]; then echo "::error::빠진 secret:$missing"; exit 1; fi
+          cd "$RUNNER_TEMP"
+          trap 'rm -f check.jks check.jar check.txt' EXIT
+          printf %s "$KS" | base64 -di > check.jks || { echo "::error::ANDROID_UPLOAD_KEYSTORE_BASE64 값이 base64가 아니에요"; exit 1; }
+          keytool -list -keystore check.jks -storepass:env KS_PASS >/dev/null 2>&1 || { echo "::error::키 저장소를 열 수 없어요. KEYSTORE_BASE64 또는 KEYSTORE_PASSWORD 값이 달라요"; exit 1; }
+          keytool -list -keystore check.jks -storepass:env KS_PASS -alias "$KEY_ALIAS" >/dev/null 2>&1 || { echo "::error::KEY_ALIAS 값의 키가 저장소에 없어요"; exit 1; }
+          echo ok > check.txt && jar cf check.jar check.txt
+          jarsigner -keystore check.jks -storepass:env KS_PASS -keypass:env KEY_PASS check.jar "$KEY_ALIAS" >/dev/null 2>&1 || { echo "::error::서명할 수 없어요. KEY_PASSWORD 값이 달라요"; exit 1; }
+          echo "SIGNED=true" >> "$GITHUB_ENV"
+          echo "업로드 키 확인됨"
       - run: npm ci
       - run: npm run build
       - name: Prebuild Android project
@@ -50,23 +78,28 @@ jobs:
         env:
           NODE_ENV: production
           EXPO_PUBLIC_API_URL: ${{ vars.PROD_API_URL }}
+      # prebuild 기본 설정은 디버그 키로 서명하므로, 그 서명을 지운다
+      - name: Remove debug signature
+        run: |
+          AAB=apps/mobile/android/app/build/outputs/bundle/release/app-release.aab
+          zip -d "$AAB" 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/*.EC' 'META-INF/*.DSA' 'META-INF/MANIFEST.MF' || true
+          if [ "$SIGNED" = false ]; then cp "$AAB" travel-one-${{ github.run_number }}-unsigned.aab; fi
       - name: Sign with upload key
+        if: env.SIGNED == 'true'
         env:
           KS: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
           KS_PASS: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
           KEY_PASS: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
         run: |
-          echo "$KS" | base64 -d > upload.jks
+          printf %s "$KS" | base64 -di > upload.jks
+          trap 'rm -f upload.jks' EXIT
           AAB=apps/mobile/android/app/build/outputs/bundle/release/app-release.aab
-          # prebuild 기본 설정은 디버그 키로 서명하므로, 그 서명을 지우고 업로드 키로 다시 서명한다
-          zip -d "$AAB" 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/*.EC' 'META-INF/*.DSA' >/dev/null 2>&1 || true
-          jarsigner -sigalg SHA256withRSA -digestalg SHA-256 -keystore upload.jks -storepass "$KS_PASS" -keypass "$KEY_PASS" "$AAB" "$KEY_ALIAS"
-          jarsigner -verify "$AAB" | tail -1
+          jarsigner -sigalg SHA256withRSA -digestalg SHA-256 -keystore upload.jks -storepass:env KS_PASS -keypass:env KEY_PASS "$AAB" "$KEY_ALIAS"
+          jarsigner -verify "$AAB" | tee verify.txt | tail -5; grep -q "jar verified" verify.txt
           cp "$AAB" travel-one-${{ github.run_number }}.aab
-          rm upload.jks
       - uses: actions/upload-artifact@v4
         with:
           name: travel-one-release-aab
-          path: travel-one-${{ github.run_number }}.aab
+          path: travel-one-*.aab
           retention-days: 5

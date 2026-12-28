@@ -7,6 +7,7 @@
  * 같은 클래스를 기기(오프라인 즉시 계산)와 서버(동행자 동기화의 원본)가 같이 쓴다.
  */
 
+import type { ItinerarySnapshot } from './tripEdit.js';
 import { bookingToLedger, type ParsedBookingEmail } from './bookingEmail.js';
 import { convertToBase, type FxRateProvider } from './money.js';
 import { classifyCategory, type CategoryRule } from './normalize.js';
@@ -105,6 +106,8 @@ export interface LedgerState {
   budget: TripBudget;
   userId: string;
   itinerary: ItineraryItem[];
+  /** 지금까지 쓴 일정 번호 (예전 저장본에는 없다). */
+  itinSeq?: number;
   scheduledPayments: ScheduledPayment[];
   privacy: PrivacySettings;
   categoryRules: CategoryRule[];
@@ -172,6 +175,7 @@ export class TripLedger {
   readonly userId: string;
   fx: FxRateProvider;
   itinerary: ItineraryItem[];
+  private itinSeq = 0;
   scheduledPayments: ScheduledPayment[];
   privacy: PrivacySettings;
   categoryRules: CategoryRule[];
@@ -1225,8 +1229,10 @@ export class TripLedger {
     if (!input.title.trim()) throw new Error('일정 이름을 입력해 주세요');
     if (!Number.isInteger(input.estimatedCost) || input.estimatedCost < 0) throw new Error('예상 비용은 0 이상의 정수여야 합니다');
     checkItineraryTime(input.time);
-    let n = this.itinerary.length + 1;
-    while (this.itinerary.some((x) => x.id === `it${n}`)) n++;
+    // 지운 일정의 번호는 다시 쓰지 않는다: '예약 완료' 표시나 결제 연결이 엉뚱한 새 일정에 붙는다
+    const used = this.itinerary.map((x) => Number(/^it(\d+)$/.exec(x.id)?.[1] ?? 0));
+    const n = Math.max(this.itinSeq, this.itinerary.length, ...used) + 1;
+    this.itinSeq = n;
     const item: ItineraryItem = {
       id: `it${n}`,
       day: Math.max(0, Math.min(this.trip.days - 1, Math.floor(input.day))),
@@ -1272,9 +1278,39 @@ export class TripLedger {
   }
 
   removeItineraryItem(id: string): void {
+    this.itinSeq = Math.max(this.itinSeq, Number(/^it(\d+)$/.exec(id)?.[1] ?? 0));
     this.itinerary = this.itinerary.filter((x) => x.id !== id);
     for (const t of this.txs.values()) if (t.linkedItineraryId === id) t.linkedItineraryId = null;
     for (const sp of this.scheduledPayments) if (sp.linkedItineraryId === id) sp.linkedItineraryId = null;
+    this.emit('budget.changed');
+  }
+
+  /** 일정 고치기 전 상태 (확정한 일정을 다시 수정할 때 되돌리기·견주기용). */
+  itinerarySnapshot(): ItinerarySnapshot {
+    const { name, startDate, days, utcOffsetMinutes, localCurrencies, stops } = this.trip;
+    const txLinks: Record<string, string> = {};
+    for (const t of this.txs.values()) if (t.linkedItineraryId) txLinks[t.transactionId] = t.linkedItineraryId;
+    const scheduledLinks: Record<string, string> = {};
+    for (const p of this.scheduledPayments) if (p.linkedItineraryId) scheduledLinks[p.id] = p.linkedItineraryId;
+    return structuredCopy({ trip: { name, startDate, days, utcOffsetMinutes, localCurrencies, stops }, items: this.itinerary, txLinks, scheduledLinks });
+  }
+
+  /** 담아 둔 일정·여행 날짜로 되돌린다. 결제 기록은 건드리지 않고, 끊어진 일정 연결만 다시 잇는다. */
+  restoreItinerary(snap: ItinerarySnapshot): void {
+    const s = structuredCopy(snap);
+    Object.assign(this.trip, s.trip);
+    this.itinerary = s.items;
+    const ids = new Set(s.items.map((i) => i.id));
+    for (const t of this.txs.values()) {
+      const want = s.txLinks[t.transactionId];
+      if (want && ids.has(want)) t.linkedItineraryId = want;
+      else if (t.linkedItineraryId && !ids.has(t.linkedItineraryId)) t.linkedItineraryId = null;
+    }
+    for (const p of this.scheduledPayments) {
+      const want = s.scheduledLinks[p.id];
+      if (want && ids.has(want)) p.linkedItineraryId = want;
+      else if (p.linkedItineraryId && !ids.has(p.linkedItineraryId)) p.linkedItineraryId = null;
+    }
     this.emit('budget.changed');
   }
 
@@ -1410,6 +1446,7 @@ export class TripLedger {
       budget: this.budget,
       userId: this.userId,
       itinerary: this.itinerary,
+      itinSeq: this.itinSeq,
       scheduledPayments: this.scheduledPayments,
       privacy: this.privacy,
       categoryRules: this.categoryRules,
@@ -1442,6 +1479,7 @@ export class TripLedger {
       idPrefix: s.idPrefix,
     });
     l.privacy = s.privacy;
+    l.itinSeq = s.itinSeq ?? 0;
     l.seq = s.seq;
     l.eventSeq = s.eventSeq;
     l.todayOverride = s.todayOverride;
@@ -1458,6 +1496,8 @@ export class TripLedger {
     return localDate(this.trip, this.dateOf(t));
   }
 }
+
+const structuredCopy = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
 function checkItineraryTime(t: string | undefined): void {
   if (t == null || t === '') return;

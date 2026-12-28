@@ -3,9 +3,11 @@
  * 첫 실행 때는 StylePickScreen으로 기본 스타일 4개 중 하나를 고른다.
  */
 import React, { useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../store';
+import { LAYOUTS } from '../style/layouts';
 import { useStyle } from '../style/StyleProvider';
 import { ALL_WIDGETS, BUILTIN, MODE_LABEL, OPTION_LABEL, WIDGETS, type ModeSetting, type StylePreset, type WidgetId } from '../style/presets';
 import { C, CARDS, FONTS, PALETTES, paletteOf } from '../ui/theme';
@@ -74,12 +76,19 @@ export function StylePickScreen() {
   const st = useStyle();
   const insets = useSafeAreaInsets();
   const [sel, setSel] = useState(st.activeId);
+  const [preview, setPreview] = useState<StylePreset | null>(null);
+  // 칸을 누르면 그 스타일을 바로 입혀 보고, 예시 화면을 팝업으로 보여 준다 (Son 2026-12-17)
+  const open = (p: StylePreset) => {
+    setSel(p.id);
+    if (p.id !== st.activeId) st.select(p.id);
+    setPreview(p);
+  };
   return (
     <ScrollView style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ padding: 20, paddingTop: insets.top + 28, paddingBottom: insets.bottom + 28, gap: 14 }}>
       <Text style={[s.big, { fontSize: 26 }]}>어떤 화면이 편하세요?</Text>
-      <Sub>보기 편한 스타일을 골라 주세요. 나중에 오른쪽 위 내 메뉴 → 화면 스타일 → 직접 꾸미기에서 글씨체·색·카드·탭 등 10가지를 골라 나만의 프리셋을 만들 수 있어요.</Sub>
+      <Sub>칸을 누르면 미리보기가 떠요. 보기 편한 스타일을 골라 주세요. 나중에 오른쪽 위 내 메뉴 → 화면 스타일 → 직접 꾸미기에서 글씨체·색·카드·탭 등 10가지를 골라 나만의 프리셋을 만들 수 있어요.</Sub>
       {BUILTIN.map((p) => (
-        <Pressable key={p.id} onPress={() => setSel(p.id)} accessibilityRole="radio" accessibilityState={{ selected: sel === p.id }} testID={`pick-${p.id}`} style={[s.card, { flexDirection: 'row', gap: 14, alignItems: 'center', borderWidth: 2, borderColor: sel === p.id ? C.accent : C.line }]}>
+        <Pressable key={p.id} onPress={() => open(p)} accessibilityRole="radio" accessibilityState={{ selected: sel === p.id }} testID={`pick-${p.id}`} style={[s.card, { flexDirection: 'row', gap: 14, alignItems: 'center', borderWidth: 2, borderColor: sel === p.id ? C.accent : C.line }]}>
           <Thumb p={p} dark={st.dark} w={104} />
           <View style={{ flex: 1 }}>
             <Text style={[s.body, { fontWeight: '800', fontSize: 18 }]}>{p.name}</Text>
@@ -103,7 +112,116 @@ export function StylePickScreen() {
         }}
         testID="pick-done"
       />
+      <Modal visible={!!preview} transparent animationType="fade" onRequestClose={() => setPreview(null)}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+          <View testID="pick-preview" style={{ width: '100%', maxWidth: 400, maxHeight: '94%', backgroundColor: C.card, borderRadius: 22, padding: 14, gap: 10 }}>
+            <Row style={{ alignItems: 'center', justifyContent: 'space-between' }}>
+              <View style={{ flex: 1 }}>
+                <Text style={[s.body, { fontWeight: '800', fontSize: 18 }]}>{preview?.name} 미리보기</Text>
+                <Sub>실제 앱 첫 화면이 이렇게 보여요 (예시 여행)</Sub>
+              </View>
+              <Pressable onPress={() => setPreview(null)} hitSlop={10} accessibilityRole="button" accessibilityLabel="닫기" testID="pick-preview-close">
+                <Text style={{ fontSize: 22, color: C.mute, fontWeight: '700' }}>✕</Text>
+              </Pressable>
+            </Row>
+            {preview ? <PreviewPhone p={preview} /> : null}
+            <Row style={{ gap: 8 }}>
+              <View style={{ flex: 1 }}>
+                <Button kind="secondary" title="다른 스타일 보기" onPress={() => setPreview(null)} testID="pick-preview-back" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Button
+                  title="이 스타일로 시작"
+                  onPress={() => {
+                    setPreview(null);
+                    st.markPicked();
+                  }}
+                  testID="pick-preview-start"
+                />
+              </View>
+            </Row>
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
+  );
+}
+
+/** 미리보기 속 휴대폰 화면: 지금 입힌 스타일(C)로 그린 예시 첫 화면 + 아래 탭. */
+function PreviewPhone({ p }: { p: StylePreset }) {
+  const solid = p.budget === 'solid' || p.budget === 'gradient';
+  const tabs: Array<[string, string]> = [ ['home', '홈'], ['sunny', '오늘'], ['calendar', '일정'], ['wallet', '지갑'], ['people', '함께'], ['ellipsis-horizontal-circle', '더 보기'] ];
+  const emoji = ['🏠', '☀️', '🗓️', '👛', '👥', '⋯'];
+  const bar = (v: number, color: string) => (
+    <View style={{ height: 8, borderRadius: 4, backgroundColor: solid ? 'rgba(255,255,255,0.3)' : C.soft, overflow: 'hidden', marginTop: 8 }}>
+      <View style={{ width: `${v * 100}%`, height: '100%', borderRadius: 4, backgroundColor: color }} />
+    </View>
+  );
+  return (
+    <View style={{ height: 470, borderRadius: 18, overflow: 'hidden', borderWidth: 1, borderColor: C.line, backgroundColor: C.bg }}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 12, gap: 10 }}>
+        {p.top === 'photo' ? (
+          <View style={{ height: 92, borderRadius: C.radius, backgroundColor: C.accent, padding: 12, justifyContent: 'flex-end' }}>
+            <Text style={{ color: C.onAccent, fontWeight: '900', fontSize: 20 }}>인터라켄 🏔️</Text>
+            <Text style={{ color: C.onAccent, opacity: 0.9 }}>3박 4일 · D-30</Text>
+          </View>
+        ) : p.top === 'band' ? (
+          <View style={{ margin: -12, marginBottom: 0, backgroundColor: C.accent, padding: 14 }}>
+            <Text style={{ color: C.onAccent, fontWeight: '900', fontSize: 20 }}>떠나기 30일 전이에요</Text>
+            <Text style={{ color: C.onAccent, opacity: 0.9 }}>인터라켄 3박 4일</Text>
+          </View>
+        ) : p.top === 'map' ? (
+          <View style={{ height: 92, borderRadius: C.radius, backgroundColor: C.soft, padding: 10, justifyContent: 'space-between' }}>
+            <Text style={{ color: C.mute, fontSize: 12 }}>오늘 동선</Text>
+            <View style={{ height: 3, marginHorizontal: 10, backgroundColor: C.accent, transform: [{ rotate: '-6deg' }] }} />
+            <Text style={[s.body, { fontWeight: '800' }]}>호텔 → 융프라우 → 하더쿨름</Text>
+          </View>
+        ) : (
+          <View style={{ alignItems: p.top === 'center' ? 'center' : 'flex-start' }}>
+            <Text style={{ color: C.mute, fontSize: 13 }}>인터라켄 3박 4일 · D-30</Text>
+            <Text style={[s.big, { fontSize: 22 }]}>떠나기 30일 전이에요</Text>
+          </View>
+        )}
+        <View style={[s.card, { marginBottom: 0 }, solid && { backgroundColor: C.accent, borderColor: C.accent }]}>
+          <Text style={{ color: solid ? C.onAccent : C.mute, fontSize: 13 }}>쓸 수 있는 돈</Text>
+          <Text style={{ color: solid ? C.onAccent : C.ink, fontWeight: '900', fontSize: 24 }}>1,250,000원</Text>
+          {bar(0.38, solid ? C.onAccent : C.accent)}
+          <Text style={{ color: solid ? C.onAccent : C.mute, fontSize: 12, marginTop: 6 }}>예산 2,000,000원 중 750,000원 씀</Text>
+        </View>
+        <View style={{ flexDirection: p.layout === 'bento' ? 'row' : 'column', gap: 10 }}>
+          <Card tone={0} style={{ flex: p.layout === 'bento' ? 1 : undefined, marginBottom: 0 }}>
+            <Text style={{ color: C.accentInk, fontWeight: '800', fontSize: 12 }}>다음 · 09:30</Text>
+            <Text style={[s.body, { fontWeight: '800' }]}>융프라우요흐 열차</Text>
+          </Card>
+          <Card tone={1} style={{ flex: p.layout === 'bento' ? 1 : undefined, marginBottom: 0 }}>
+            <Text style={{ color: C.mute, fontSize: 12 }}>인터라켄 날씨</Text>
+            <Text style={[s.body, { fontWeight: '800' }]}>☁️ 4° 흐림</Text>
+          </Card>
+        </View>
+        <Card tone={2} style={{ marginBottom: 0 }}>
+          <Text style={[s.body, { fontWeight: '800', marginBottom: 6 }]}>오늘 시간표</Text>
+          {['09:30 융프라우요흐', '13:00 점심 · 그린델발트', '16:30 하더쿨름 전망대'].map((t) => (
+            <Text key={t} style={[s.body, { color: C.ink, paddingVertical: 2 }]}>
+              {t}
+            </Text>
+          ))}
+        </Card>
+      </ScrollView>
+      <View style={{ flexDirection: 'row', backgroundColor: C.card, borderTopWidth: p.tab === 'pill' ? 0 : 1, borderColor: C.line, paddingVertical: 6, ...(p.tab === 'pill' ? { margin: 8, marginTop: 0, borderRadius: 24, borderWidth: 1 } : null) }}>
+        {tabs.map(([ic, label], i) => {
+          const on = i === 0;
+          const block = p.tab === 'block' && on;
+          const color = block ? C.onAccent : on ? C.accentInk : C.mute;
+          return (
+            <View key={label} style={[{ flex: 1, alignItems: 'center', paddingVertical: 3, marginHorizontal: 1 }, p.tab === 'top' && { borderTopWidth: 2, borderTopColor: on ? C.accent : 'transparent' }, block && { backgroundColor: C.accent, borderRadius: 8 }, p.tab === 'pill' && on && { backgroundColor: C.tint, borderRadius: 14 }]}>
+              {C.icon === 'emoji' ? <Text style={{ fontSize: 15 }}>{emoji[i]}</Text> : <Ionicons name={(on && C.icon !== 'line' ? ic : `${ic}-outline`) as never} size={17} color={color} />}
+              {p.tabLabels && p.tab !== 'dot' ? <Text style={{ fontSize: 9, fontWeight: on ? '800' : '600', color }}>{label}</Text> : null}
+              {p.tab === 'dot' ? <View style={{ width: 4, height: 4, borderRadius: 2, marginTop: 2, backgroundColor: on ? C.accent : 'transparent' }} /> : null}
+            </View>
+          );
+        })}
+      </View>
+    </View>
   );
 }
 
@@ -163,6 +281,33 @@ export function StyleScreen() {
 
   return (
     <Screen>
+      <Card testID="structure-card">
+        <H>화면 구조</H>
+        <Sub>앱을 열었을 때 무엇이 먼저 보일지, 아래 탭을 어떻게 나눌지 골라요. 색·글씨는 그대로예요.</Sub>
+        <View style={{ gap: 8, marginTop: 8 }}>
+          {LAYOUTS.map((lo) => {
+            const sel = st.structure.id === lo.id;
+            return (
+              <Pressable
+                key={lo.id}
+                onPress={() => st.setStructure(lo.id)}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: sel }}
+                testID={`structure-${lo.id}`}
+                style={{ padding: 12, borderRadius: C.radiusSm, borderWidth: 2, borderColor: sel ? C.accent : C.line, backgroundColor: sel ? C.tint : C.card, minHeight: 44 }}
+              >
+                <Text style={[s.body, { fontWeight: '800' }]}>
+                  {sel ? '● ' : '○ '}
+                  {lo.name}
+                </Text>
+                <Sub>{lo.desc}</Sub>
+                <Sub style={{ color: C.accentInk }}>탭: {lo.tabs.map((t) => t.label).join(' · ')}</Sub>
+              </Pressable>
+            );
+          })}
+        </View>
+      </Card>
+
       <Card>
         <H>화면 모드</H>
         <Sub>스타일·프리셋을 바꿔도 여기서 고른 모드가 그대로 유지돼요.</Sub>
@@ -273,8 +418,8 @@ export function StyleScreen() {
 }
 
 /** 카드 켜고 끄기 + 끌어서(≡) 또는 ▲▼로 순서 바꾸기 (화면 스타일과 '지금 여행' 편집 모드에서 같이 쓴다). */
-export function WidgetEditor({ widgets, onToggle, onMove, onReorder }: { widgets: WidgetId[]; onToggle: (w: WidgetId) => void; onMove: (w: WidgetId, d: -1 | 1) => void; onReorder: (next: WidgetId[]) => void }) {
-  const off = ALL_WIDGETS.filter((w) => !widgets.includes(w));
+export function WidgetEditor({ widgets, onToggle, onMove, onReorder, hide }: { widgets: WidgetId[]; onToggle: (w: WidgetId) => void; onMove: (w: WidgetId, d: -1 | 1) => void; onReorder: (next: WidgetId[]) => void; hide?: WidgetId[] }) {
+  const off = ALL_WIDGETS.filter((w) => !widgets.includes(w) && !hide?.includes(w));
   const row = (w: WidgetId, handle: React.ReactNode | null) => {
     const i = widgets.indexOf(w);
     const shown = i >= 0;

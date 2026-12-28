@@ -1246,6 +1246,46 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
     return { deletedTransactions: before.length };
   });
 
+  // 계정 삭제 (Google Play·App Store 필수). 확인 문구 { confirm: 'DELETE' } 가 있어야 한다.
+  // - 혼자 쓰던 여행(다른 가입자가 없는 여행)은 통째로 지운다.
+  // - 동행자와 같이 쓰던 여행은 내 결제 기록만 지우고, 내 자리는 '탈퇴한 동행자'로 남긴다 (정산 계산이 깨지지 않게).
+  // - 설정·계정 연결·예약 메일·로그인·세션을 모두 지운다.
+  app.delete('/api/v1/me', async (req) => {
+    const u = uid(req);
+    if ((req.body as { confirm?: string } | undefined)?.confirm !== 'DELETE') throw new HttpError(400, 'confirm_required', "확인 문구 confirm: 'DELETE'가 필요합니다");
+    const drop: string[] = [];
+    let kept = 0;
+    for (const [id, s] of trips) {
+      if (!s.ledger.trip.members.some((m) => m.id === u)) continue;
+      // 다른 가입자: 초대로 들어온 사람 + 여행을 올린 사람(첫 멤버)
+      const others = s.ledger.trip.members.filter((m, i) => m.id !== u && (s.joined.has(m.id) || i === 0));
+      if (!others.length) {
+        drop.push(id);
+        continue;
+      }
+      const before = s.ledger.list({ includeDeleted: true }).filter((t) => t.userId === u).map((t) => t.transactionId);
+      s.ledger.wipePaymentData(u);
+      for (const t of before) txIndex.delete(t);
+      s.changes = s.changes.filter((c) => !before.includes(c.transactionId));
+      const state = s.ledger.exportState();
+      state.trip.members = state.trip.members.map((m) => (m.id === u ? { ...m, name: '탈퇴한 동행자' } : m));
+      const next = makeState(id, TripLedger.fromState(state, { fx, now }), persistTrip(s), s.storedVersion);
+      next.storedTxIds = s.storedTxIds;
+      next.joined.delete(u);
+      (req as Req).dirtyTrips.add(id);
+      kept++;
+    }
+    await store.deleteUser(u, drop);
+    for (const id of drop) {
+      trips.delete(id);
+      for (const [txId, tid] of txIndex) if (tid === id) txIndex.delete(txId);
+    }
+    consents.delete(u);
+    retention.delete(u);
+    for (const [id, c] of connections) if (c.userId === u) connections.delete(id);
+    return { deleted: true, deletedTrips: drop.length, leftSharedTrips: kept };
+  });
+
   // ───────── 로그인 ─────────
   // 토큰은 응답 본문으로만 준다. 앱은 리프레시 토큰을 기기 보안 저장소(Keychain/Keystore)에 둔다.
   app.post('/api/v1/auth/signup', async (req, reply) => reply.code(201).send(await auth.signup((req.body ?? {}) as Record<string, string>)));

@@ -39,6 +39,8 @@ export function CoachProvider({ children }: { children: React.ReactNode }) {
   const screens = useRef(new Map<string, string>());
   const focused = useRef<string | null>(null);
   const seen = useRef<Set<string> | null>(null);
+  /** 사용법은 앱을 처음 쓸 때 한 화면에서만 저절로 뜬다. '처음부터 다시 보기'를 누르면 다시 화면마다. */
+  const replay = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [run, setRun] = useState<{ scope: string; key: string; steps: CoachStep[]; i: number } | null>(null);
   const [rect, setRect] = useState<Rect | null>(null);
@@ -70,7 +72,7 @@ export function CoachProvider({ children }: { children: React.ReactNode }) {
         const tryNow = (n: number) => {
           if (focused.current !== scope || screens.current.get(scope) !== key) return;
           if (!seen.current) return n < 10 ? void setTimeout(() => tryNow(n + 1), 200) : undefined;
-          if (!seen.current.has(key)) begin(scope, key);
+          if (!seen.current.has(key) && (replay.current || seen.current.size === 0)) begin(scope, key);
         };
         tryNow(0);
       }, 800);
@@ -103,6 +105,7 @@ export function CoachProvider({ children }: { children: React.ReactNode }) {
     },
     resetSeen: () => {
       seen.current = new Set();
+      replay.current = true;
       AsyncStorage.removeItem(KEY).catch(() => {});
     },
   };

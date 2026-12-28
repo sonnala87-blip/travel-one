@@ -18,7 +18,15 @@ export const TIER_START: TierState = { tier: 'all', key: 'rec', dir: 'asc' };
 /** 정렬 기준 이름 (목록마다 다름). */
 export type SortLabels = Record<SortKey, string>;
 
-export function TierBar<T>({ list, state, onChange, labels, testID }: { list: Array<Tiered<T>>; state: TierState; onChange: (s: TierState) => void; labels: SortLabels; testID: string }) {
+/** ⓘ를 누르면 나오는 등급 기준 (planTiers.ts와 같은 비율). */
+const HELP: Record<'flight' | 'hotel' | 'course', string> = {
+  flight: '가격 70% · 출발 시간대 15% · 직항 10% · 비행시간 5%를 함께 봐요. 이 목록 안에서 비교해 싼 쪽 ⅓은 저가형, 가운데는 균형형, 편하고 비싼 쪽은 고급형이에요.',
+  hotel: '가격 60% · 성급 15% · 시내 중심까지 거리 15% · 평점 10%를 함께 봐요. 이 목록 안에서 비교해 ⅓씩 저가형·균형형·고급형으로 나눠요.',
+  course: '1인 현지 경비 60% · 택시 이동 비율 20% · 하루 장소 수(여유) 20%를 함께 봐요. 균형형은 돈과 편함을 고르게 맞춘 코스예요.',
+};
+
+export function TierBar<T>({ list, state, onChange, labels, testID, kind }: { list: Array<Tiered<T>>; state: TierState; onChange: (s: TierState) => void; labels: SortLabels; testID: string; kind?: 'flight' | 'hotel' | 'course' }) {
+  const [help, setHelp] = React.useState(false);
   const count = (t: PlanTier) => list.filter((x) => x.tier === t).length;
   const keys: SortKey[] = ['rec', 'price', 'time', 'extra'];
   const dirWord = state.key === 'rec' ? (state.dir === 'asc' ? '추천 높은 순' : '추천 낮은 순') : state.dir === 'asc' ? '오름차순 ↑' : '내림차순 ↓';
@@ -29,7 +37,13 @@ export function TierBar<T>({ list, state, onChange, labels, testID }: { list: Ar
         {TIERS.map((t) => (
           <Seg key={t} label={`${TIER_EMOJI[t]} ${TIER_LABEL[t]} ${count(t)}`} on={state.tier === t} disabled={!count(t)} onPress={() => onChange({ ...state, tier: t })} testID={`${testID}-${t}`} />
         ))}
+        {kind ? (
+          <Pressable onPress={() => setHelp((v) => !v)} accessibilityRole="button" accessibilityLabel="등급 기준 보기" hitSlop={8} testID={`${testID}-help`} style={{ width: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 12, borderWidth: 1, borderColor: help ? C.accent : C.line }}>
+            <Text style={{ fontWeight: '800', color: help ? C.accent : C.mute }}>ⓘ</Text>
+          </Pressable>
+        ) : null}
       </View>
+      {kind && help ? <Text style={[s.sub, { backgroundColor: C.soft, padding: 10, borderRadius: 10 }]}>{HELP[kind]}</Text> : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }} style={{ flex: 1 }}>
           {keys.map((k) => (

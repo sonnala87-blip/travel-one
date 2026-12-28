@@ -104,7 +104,7 @@ export function classifyHotels(list: HotelOffer[]): Array<Tiered<HotelOffer>> {
   return assign(
     list,
     list.map((h) => price(h.nightlyRate) * 0.6 + stars(h.stars) * 0.15 + (1 - dist(h.distanceKm)) * 0.15 + rating(h.rating) * 0.1),
-    list.map((h) => [h.nightlyRate === minP ? '최저가' : '', `${h.stars}성급`, h.distanceKm <= 1.5 ? '중심가' : `중심까지 ${h.distanceKm}km`, `평점 ${h.rating.toFixed(1)}`].filter(Boolean)),
+    list.map((h) => [h.nightlyRate === minP && !h.priceEstimated ? '최저가' : '', h.stars ? `${h.stars}성급` : '', h.distanceKm <= 1.5 ? '중심가' : `중심까지 ${h.distanceKm}km`, h.rating ? `평점 ${h.rating.toFixed(1)}` : ''].filter(Boolean)),
   );
 }
 
@@ -121,9 +121,12 @@ export function classifyCourses(list: Course[]): Array<Tiered<Course>> {
   });
   const taxi = norm(taxiShare);
   const pace = norm(busy);
+  // 쓰는 수준(style)이 정해진 코스면 그 등급을 따른다 (같은 수준 안에서만 비용으로 순서)
+  const STYLE_LEVEL = { budget: 0, balanced: 1, premium: 2 } as const;
+  const styled = list.every((c) => c.style);
   return assign(
     list,
-    list.map((c, i) => cost(c.perPersonCost) * 0.6 + taxi(taxiShare[i]) * 0.2 + (1 - pace(busy[i])) * 0.2),
+    list.map((c, i) => (styled ? STYLE_LEVEL[c.style!] * 10 : 0) + cost(c.perPersonCost) * 0.6 + taxi(taxiShare[i]) * 0.2 + (1 - pace(busy[i])) * 0.2),
     list.map((c, i) => [`하루 ${Math.round(busy[i] * 10) / 10}곳`, taxiShare[i] > 0 ? `택시 ${Math.round(taxiShare[i] * 100)}%` : '대중교통·도보', `이동 ${c.totalDistanceKm}km`]),
   );
 }

@@ -18,6 +18,9 @@ export function LookBuilder() {
   const { showToast } = useApp();
   const p = st.preset;
   const [open, setOpen] = useState<LookKey | null>(null);
+  /** 처음엔 자주 바꾸는 3개만 (색·글씨체·간격·크기). */
+  const [all, setAll] = useState(false);
+  const easy = p.density === 'xl' && p.tab === 'bar' && p.tabLabels;
   const set = (patch: Partial<StylePreset>) => st.update(patch);
   const starts = [...BUILTIN, ...st.custom.filter((c) => c.id !== p.id)];
 
@@ -53,8 +56,28 @@ export function LookBuilder() {
         ))}
       </View>
 
+      <Pressable
+        onPress={() => {
+          if (easy) set({ density: 'normal' });
+          else {
+            set({ density: 'xl', tab: 'bar', tabLabels: true, shadow: 'none', card: 'outline' });
+            st.setStructure('today');
+          }
+        }}
+        accessibilityRole="switch"
+        accessibilityState={{ checked: easy }}
+        testID="look-easy"
+        style={{ marginTop: 14, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: C.radiusSm, borderWidth: 2, borderColor: easy ? C.accent : C.line, backgroundColor: easy ? C.tint : C.card }}
+      >
+        <Text style={{ fontSize: 22 }}>🔎</Text>
+        <View style={{ flex: 1 }}>
+          <Text style={[s.body, { fontWeight: '800' }]}>쉬운 모드 {easy ? '켜짐' : '켜기'}</Text>
+          <Sub>아주 큰 글씨 · 이름이 보이는 단순한 탭 · 오늘 중심 화면을 한 번에</Sub>
+        </View>
+      </Pressable>
+
       <View style={{ marginTop: 10 }}>
-        {LOOK_ITEMS.map((it) => {
+        {LOOK_ITEMS.filter((it) => all || it.key === 'palette' || it.key === 'font' || it.key === 'density').map((it) => {
           const v = String(p[it.key]);
           const isOpen = open === it.key;
           return (
@@ -83,6 +106,9 @@ export function LookBuilder() {
             </View>
           );
         })}
+        <Pressable onPress={() => setAll((v) => !v)} accessibilityRole="button" testID="look-all" style={{ borderTopWidth: 1, borderTopColor: C.line, paddingVertical: 12, alignItems: 'center' }}>
+          <Text style={[s.body, { color: C.accentInk, fontWeight: '800' }]}>{all ? '자주 바꾸는 3개만 보기 ▲' : `나머지 ${LOOK_ITEMS.length - 3}개 항목도 보기 ▼`}</Text>
+        </Pressable>
       </View>
     </Card>
   );

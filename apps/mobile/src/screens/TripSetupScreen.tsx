@@ -150,7 +150,7 @@ function TripCreate() {
 
       {error ? <Sub style={{ color: C.spent, marginBottom: 8 }}>{error}</Sub> : null}
       <Button title={preview ? `${preview.trip.name} 만들기` : '여행 만들기'} onPress={save} disabled={!stops.length || days < 1 || !!previewError} testID="trip-create" />
-      <Sub style={{ marginTop: 8 }}>환율은 실제 환율 연동 전까지 예시 값을 써요. 명세서의 확정 금액이 들어오면 그 값으로 바뀌어요.</Sub>
+      <Sub style={{ marginTop: 8 }}>환율은 유럽중앙은행 기준 실시간 환율을 써요 (인터넷이 없거나 목록에 없는 통화는 예시 값). 카드사 확정 금액이 들어오면 그 값으로 바뀌어요.</Sub>
     </Screen>
   );
 }

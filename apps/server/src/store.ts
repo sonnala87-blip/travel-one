@@ -175,6 +175,8 @@ export interface Store {
   putUserDoc(doc: UserDocRecord): Promise<void>;
   /** 같은 종류 문서 모두 (집계용). */
   userDocsOfKind(kind: string): Promise<UserDocRecord[]>;
+  /** 계정 삭제: 사용자와 그 사용자 데이터 전부, 그리고 혼자 쓰던 여행(tripIds)을 지운다. */
+  deleteUser(userId: string, tripIds: string[]): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -321,6 +323,18 @@ export class MemoryStore implements Store {
   async userDoc(userId: string, kind: string, key: string) {
     return clone(this.docs.get(`${userId}|${kind}|${key}`) ?? null);
   }
+  async deleteUser(userId: string, tripIds: string[]) {
+    this.users.delete(userId);
+    for (const [k, v] of this.sessions) if (v.userId === userId) this.sessions.delete(k);
+    this.identities = this.identities.filter((i) => i.userId !== userId);
+    this.resets.delete(userId);
+    this.inboxAddrs.delete(userId);
+    this.inbox = this.inbox.filter((i) => i.userId !== userId);
+    for (const [k, d] of this.docs) if (d.userId === userId) this.docs.delete(k);
+    this.settings.delete(userId);
+    for (const id of tripIds) this.trips.delete(id);
+  }
+
   async putUserDoc(doc: UserDocRecord) {
     this.docs.set(`${doc.userId}|${doc.kind}|${doc.key}`, clone(doc));
   }

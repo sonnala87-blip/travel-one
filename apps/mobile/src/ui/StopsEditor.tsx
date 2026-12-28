@@ -14,7 +14,7 @@ export interface StopDraft {
 
 export function ChoiceChip({ label, on, onPress, testID }: { label: string; on: boolean; onPress: () => void; testID?: string }) {
   return (
-    <Pressable testID={testID} onPress={onPress} style={[s.chip, { paddingVertical: 7, paddingHorizontal: 12, backgroundColor: on ? C.btn : C.soft }]} accessibilityRole="button" accessibilityState={{ selected: on }}>
+    <Pressable testID={testID} onPress={onPress} style={[s.chip, { paddingVertical: 7, paddingHorizontal: 12, backgroundColor: on ? C.btn : C.card, borderWidth: 1.5, borderColor: on ? C.btn : C.line }]} accessibilityRole="button" accessibilityState={{ selected: on }}>
       <Text style={[s.chipText, on && { color: C.onBtn }]}>{label}</Text>
     </Pressable>
   );

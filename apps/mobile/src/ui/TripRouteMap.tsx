@@ -57,8 +57,9 @@ export function TripRouteMap({ items, days, place, day, onDay, sel, onPin, onDet
         onPress={(i) => i > 0 && onPin(day, ks[i - 1])}
         badge={
           <>
-            <MapTag text={`${day + 1}일차 · ${ks.length}곳${ks.length ? ` · ${km}km · 이동 약 ${minutes}분` : ''}`} />
+            <MapTag text={`${day + 1}일차 · ${ks.length}곳${!ks.length ? '' : km > 0 || minutes > 0 ? ` · ${km}km · 이동 약 ${minutes}분` : ' · 이동 거리 계산 전'}`} />
             {!exact ? <MapTag text="대략적인 위치" /> : null}
+            <MapTag text="기기에 저장됨 · 데이터 없이도 보여요" />
           </>
         }
       />

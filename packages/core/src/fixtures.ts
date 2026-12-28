@@ -90,3 +90,76 @@ export function createTokyoLedger(opts: TokyoOptions = {}): TripLedger {
   if (opts.seed) for (const s of TOKYO_SEED) ledger.ingest(s);
   return ledger;
 }
+
+/**
+ * 다녀온 가상 여행: 부산 2박 3일 (2026-11-06 ~ 11-08), 2인, KTX 왕복. 웹 테스트판에서 '사용 내역'이
+ * 어떻게 보이는지 확인용 (Son 2026-12-17). 실제 결제 데이터가 아니다.
+ */
+export const BUSAN_PAST_TRIP: Trip = {
+  tripId: 'trip-busan-past',
+  name: '부산 2박 3일 (다녀온 여행 예시)',
+  baseCurrency: 'KRW',
+  startDate: '2026-11-06',
+  days: 3,
+  utcOffsetMinutes: 540,
+  localCurrencies: ['KRW'],
+  members: [
+    { id: 'me', name: '나' },
+    { id: 'jisu', name: '지수' },
+  ],
+  foreignFeeRates: { default: 0 },
+  stops: [{ id: 'b1', country: 'KR', city: '부산', startDay: 0, nights: 2, utcOffsetMinutes: 540 }],
+};
+
+const KST = JST;
+const it = (id: string, day: number, time: string, title: string, category: string, cost: number, place: string, transport: string): ItineraryItem => ({ id, day, time, title, category, estimatedCost: cost, place, transport, isPaid: true, isUserLocked: false });
+
+export function busanPastItinerary(): ItineraryItem[] {
+  return [
+    it('b-go', 0, '08:00', 'KTX 서울 → 부산', '교통', 119_600, '서울역 → 부산역', 'KTX'),
+    it('b-h', 0, '11:30', '해운대 오션 호텔 체크인 (짐 맡기기)', '숙박', 260_000, '해운대', '지하철'),
+    it('b-1', 0, '12:30', '돼지국밥 점심', '식비', 24_000, '서면', '지하철'),
+    it('b-2', 0, '14:30', '감천문화마을', '관광', 6_000, '사하구', '택시'),
+    it('b-3', 0, '19:00', '해운대 포장마차 저녁', '식비', 58_000, '해운대', '도보'),
+    it('b-4', 1, '10:00', '해동용궁사', '관광', 0, '기장', '버스'),
+    it('b-5', 1, '13:00', '기장 대게 점심', '식비', 96_000, '기장', '택시'),
+    it('b-6', 1, '16:00', '해변열차·스카이캡슐', '관광', 70_000, '청사포', '버스'),
+    it('b-7', 1, '20:00', '광안리 야경 카페', '식비', 21_000, '광안리', '지하철'),
+    it('b-8', 2, '10:00', '자갈치시장 회 백반', '식비', 50_000, '남포동', '지하철'),
+    it('b-9', 2, '13:00', '국제시장·BIFF 광장 간식', '식비', 15_000, '남포동', '도보'),
+    it('b-back', 2, '17:00', 'KTX 부산 → 서울', '교통', 119_600, '부산역 → 서울역', 'KTX'),
+  ];
+}
+
+/** 카드·영수증(메뉴별 금액)·현금이 섞인 사용 내역. */
+export const BUSAN_PAST_SEED: PaymentSignal[] = [
+  { source: 'in_app', kind: 'purchase', externalTransactionId: 'BS-KTX', merchantName: '코레일 KTX 왕복 2인', amount: 239_200, currency: 'KRW', occurredAt: KST('2026-10-20T21:10'), linkedItineraryId: 'b-go', category: '교통', shared: true, paymentMethod: 'card', maskedCard: '1234' },
+  { source: 'in_app', kind: 'purchase', externalTransactionId: 'BS-HTL', merchantName: '해운대 오션 호텔 2박', amount: 260_000, currency: 'KRW', occurredAt: KST('2026-10-21T09:30'), linkedItineraryId: 'b-h', category: '숙박', shared: true, paymentMethod: 'card', maskedCard: '1234' },
+  { source: 'receipt', kind: 'purchase', merchantName: '서면 돼지국밥', amount: 25_000, currency: 'KRW', occurredAt: KST('2026-11-06T12:40'), category: '식비', shared: true, paymentMethod: 'card', lineItems: ['돼지국밥 2 18,000', '수육 소 7,000'] },
+  { source: 'manual', kind: 'cash_spend', merchantName: '택시 (감천문화마을)', amount: 9_800, currency: 'KRW', occurredAt: KST('2026-11-06T14:10'), category: '교통', shared: true, paymentMethod: 'cash' },
+  { source: 'manual', kind: 'purchase', paymentMethod: 'card', externalTransactionId: 'BS-A1', merchantName: '감천문화마을 기념품', amount: 12_000, currency: 'KRW', maskedCard: '1234', occurredAt: KST('2026-11-06T15:20'), category: '쇼핑' },
+  { source: 'receipt', kind: 'purchase', merchantName: '해운대 포장마차 3호', amount: 61_000, currency: 'KRW', occurredAt: KST('2026-11-06T20:30'), category: '식비', shared: true, paymentMethod: 'card', lineItems: ['조개구이 대 45,000', '어묵탕 9,000', '소주 2 7,000'] },
+  { source: 'manual', kind: 'purchase', paymentMethod: 'card', externalTransactionId: 'BS-A2', merchantName: 'GS25 해운대점', amount: 7_400, currency: 'KRW', maskedCard: '1234', occurredAt: KST('2026-11-06T22:05'), category: '식비' },
+  { source: 'manual', kind: 'cash_spend', merchantName: '버스 (해동용궁사)', amount: 3_000, currency: 'KRW', occurredAt: KST('2026-11-07T09:30'), category: '교통', paymentMethod: 'cash' },
+  { source: 'receipt', kind: 'purchase', merchantName: '기장 대게 직판장', amount: 112_000, currency: 'KRW', occurredAt: KST('2026-11-07T13:30'), category: '식비', shared: true, paymentMethod: 'card', lineItems: ['대게 1.2kg 88,000', '게딱지 볶음밥 2 10,000', '상차림 2 14,000'] },
+  { source: 'in_app', kind: 'purchase', externalTransactionId: 'BS-SKY', merchantName: '해운대 블루라인파크 스카이캡슐', amount: 70_000, currency: 'KRW', occurredAt: KST('2026-11-07T15:50'), linkedItineraryId: 'b-6', category: '관광', shared: true, paymentMethod: 'card', maskedCard: '1234' },
+  { source: 'receipt', kind: 'purchase', merchantName: '광안리 오션뷰 카페', amount: 19_500, currency: 'KRW', occurredAt: KST('2026-11-07T20:10'), category: '식비', paymentMethod: 'card', lineItems: ['아메리카노 5,500', '바닐라라떼 6,500', '크로플 7,500'] },
+  { source: 'receipt', kind: 'purchase', merchantName: '자갈치 회센터 12호', amount: 54_000, currency: 'KRW', occurredAt: KST('2026-11-08T10:40'), category: '식비', shared: true, paymentMethod: 'card', lineItems: ['모둠회 소 40,000', '매운탕 8,000', '공깃밥 2 2,000', '음료 4,000'] },
+  { source: 'manual', kind: 'cash_spend', merchantName: '국제시장 씨앗호떡', amount: 4_000, currency: 'KRW', occurredAt: KST('2026-11-08T13:20'), category: '식비', paymentMethod: 'cash' },
+  { source: 'manual', kind: 'purchase', paymentMethod: 'card', externalTransactionId: 'BS-A3', merchantName: '부산역 어묵 선물세트', amount: 28_000, currency: 'KRW', maskedCard: '1234', occurredAt: KST('2026-11-08T16:20'), category: '쇼핑' },
+];
+
+export function createBusanPastLedger(opts: { userId?: string; now?: () => string } = {}): TripLedger {
+  const ledger = new TripLedger({
+    trip: structuredClone(BUSAN_PAST_TRIP),
+    budget: { total: 900_000, reserve: 50_000, categories: { 식비: 300_000, 교통: 260_000, 숙박: 260_000, 관광: 80_000, 쇼핑: 50_000 }, daily: {}, defaultDaily: 100_000, plannedDailyDiscretionary: 60_000 },
+    userId: opts.userId ?? 'me',
+    fx: new StaticFxRates({}),
+    itinerary: busanPastItinerary(),
+    now: opts.now ?? (() => new Date().toISOString()),
+  });
+  // 현금 지갑: 여행 전 ATM에서 뽑은 돈
+  ledger.ingest({ source: 'manual', kind: 'exchange', merchantName: '현금 인출', amount: 50_000, currency: 'KRW', baseAmountPaid: 50_000, occurredAt: KST('2026-11-06T07:30') });
+  for (const s of BUSAN_PAST_SEED) ledger.ingest(s);
+  return ledger;
+}

@@ -2,7 +2,7 @@
  * 여행 일정 항목 → 상세 보기용 장소(좌표·주소·메뉴·오는 길).
  * 여행 계획하기로 만든 여행은 그때 코스의 장소를 쓰고, 아니면 이 도시 예시 장소에서 이름으로 찾고, 그래도 없으면 도시 중심으로 둔다.
  */
-import { cityInfoFor, placeNameOf, placesFor, type CourseStop, type Place } from '@travel-one/core';
+import { HOURS_UNKNOWN, cityInfoFor, placeNameOf, placesFor, type CourseStop, type Place } from '@travel-one/core';
 import type { TripPlaces } from './memories';
 import type { PlaceDetailTarget } from './ui/PlaceDetail';
 
@@ -30,7 +30,7 @@ function fromPlace(p: Place, item: PlanItem): CourseStop {
     cost: item.estimatedCost,
     ...(p.note ? { note: p.note } : {}),
     ...(p.tip ? { tip: p.tip } : {}),
-    ...(p.hours ? { hours: p.hours } : {}),
+    ...(p.hours ? { hours: p.hours } : p.hoursGuess ? { hours: HOURS_UNKNOWN } : {}),
     ...(p.rating != null ? { rating: p.rating } : {}),
     lat: p.lat,
     lng: p.lng,

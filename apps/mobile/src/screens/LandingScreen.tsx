@@ -3,7 +3,7 @@
  * 1. 여행 계획하기 (앱이 항공 → 호텔 → 코스를 짜 줌)  2. 내 일정 관리  3. 내 갤러리
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { Image, Platform, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, Image, Platform, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -20,6 +20,8 @@ const VIDEO = require('../../assets/media/sapporo-snow.mp4');
 const POSTER = require('../../assets/media/sapporo-poster.jpg');
 const MUSIC = require('../../assets/media/warm-piano.mp3');
 const SOUND_KEY = 'travel-one/home-sound/v1';
+/** 영상 멈춤 기억 ('off'면 멈춘 화면). 휴대폰의 '동작 줄이기'가 켜져 있어도 멈춘다. */
+const MOTION_KEY = 'travel-one/home-motion/v1';
 
 type Go = (name: string, params?: object) => void;
 
@@ -63,7 +65,9 @@ export function LandingScreen() {
   const focused = useIsFocused();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
-  const [sound, setSound] = useState(true);
+  // 배경음은 기본으로 꺼 둔다 (켜면 기억)
+  const [sound, setSound] = useState(false);
+  const [motion, setMotion] = useState(true);
   const [ready, setReady] = useState(false);
   const unlocked = useRef(Platform.OS !== 'web');
 
@@ -76,7 +80,13 @@ export function LandingScreen() {
 
   useEffect(() => {
     AsyncStorage.getItem(SOUND_KEY)
-      .then((v) => v === 'off' && setSound(false))
+      .then((v) => v === 'on' && setSound(true))
+      .catch(() => {});
+    AsyncStorage.getItem(MOTION_KEY)
+      .then((v) => v === 'off' && setMotion(false))
+      .catch(() => {});
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then((r) => r && setMotion(false))
       .catch(() => {});
     setAudioModeAsync({ playsInSilentMode: false, shouldPlayInBackground: false, interruptionMode: 'mixWithOthers' }).catch(() => {});
   }, []);
@@ -92,7 +102,8 @@ export function LandingScreen() {
       music.loop = true;
       music.volume = 0.55;
       if (focused) {
-        player.play();
+        if (motion) player.play();
+        else player.pause();
         if (sound && unlocked.current) music.play();
         else music.pause();
       } else {
@@ -102,7 +113,7 @@ export function LandingScreen() {
     } catch {
       /* 재생할 수 없는 기기면 조용히 */
     }
-  }, [focused, sound, player, music]);
+  }, [focused, sound, motion, player, music]);
 
   // 웹은 처음 누를 때까지 소리를 막는다: 처음 누르면 배경음 시작
   useEffect(() => {
@@ -121,6 +132,12 @@ export function LandingScreen() {
     document.addEventListener('pointerdown', on, { once: true });
     return () => document.removeEventListener('pointerdown', on);
   }, [music, sound, focused]);
+
+  const toggleMotion = () => {
+    const v = !motion;
+    setMotion(v);
+    AsyncStorage.setItem(MOTION_KEY, v ? 'on' : 'off').catch(() => {});
+  };
 
   const toggleSound = () => {
     const v = !sound;
@@ -161,6 +178,9 @@ export function LandingScreen() {
               <Text style={{ color: '#fff', fontWeight: '700', fontSize: 13 }}>{sound ? '🔊 배경음' : '🔇 배경음'}</Text>
             </Pressable>
           </CoachSpot>
+          <Pressable onPress={toggleMotion} hitSlop={10} accessibilityRole="button" accessibilityLabel={motion ? '영상 멈추기' : '영상 재생'} testID="home-motion" style={{ height: 30, marginLeft: 6, paddingHorizontal: 12, borderRadius: 15, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.8)', backgroundColor: 'rgba(0,0,0,0.25)', alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ color: '#fff', fontWeight: '700', fontSize: 13 }}>{motion ? '⏸ 영상' : '▶ 영상'}</Text>
+          </Pressable>
           <HelpButton light />
           {hasTrips ? <MenuButton light /> : null}
         </View>

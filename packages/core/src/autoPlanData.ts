@@ -24,6 +24,8 @@ export interface Place {
   emoji: string;
   /** 영업·운영 시간 메모. */
   hours?: string;
+  /** 운영 시간을 확인하지 못한 곳을 배치할 때만 쓰는 추정 시간대. 화면에는 운영 시간으로 보여 주지 않는다. */
+  hoursGuess?: string;
   /** 짧은 설명 (맛집은 대표 메뉴). */
   note?: string;
   /** 알아 두면 좋은 정보. */
@@ -41,6 +43,35 @@ export interface Place {
   photoUrl?: string;
   /** 대표 메뉴 (맛집·카페). */
   menu?: MenuItem[];
+  /** 요금을 확인하지 못했음 (cost는 0으로 둔다. '무료'가 아니다). */
+  costUnknown?: boolean;
+  /** 실내인지 (비·더위·추위 때 먼저 고른다). */
+  indoor?: boolean;
+  /** 정기 휴무 요일 (0=일 … 6=토). */
+  closedWeekdays?: number[];
+  /** n째 요일 휴무 [n, 요일, 그 달들(없으면 매월)]. n이 0이면 매주, -1이면 마지막 주. */
+  closedNth?: Array<[number, number, number[]?]>;
+  /** 해마다 쉬는 날 ['MM-DD', 'MM-DD'] (연말을 넘길 수 있다). */
+  closedDates?: Array<[string, string]>;
+  /** 가기 좋은 달 (1~12). 없으면 아무 때나. */
+  months?: number[];
+  /** 철을 타는 볼거리: 볼 수 있는 달과 그 밖의 달에 어떤지. */
+  seasonal?: Seasonal;
+  /** 매표·입장·주문 마감 'HH:MM'. */
+  lastEntry?: string;
+  /** 쉬는 시간 'HH:MM~HH:MM' (식당). */
+  breakTime?: string;
+  /** 확인한 출처 주소. */
+  source?: string;
+}
+
+export interface Seasonal {
+  /** 볼 수 있는 달 (1~12). */
+  months: number[];
+  /** 무엇이 제철인지 (예: '벚꽃'). 문을 닫는 곳은 비어 있을 수 있다. */
+  what: string;
+  /** 그 밖의 달: closed 문 닫음, gone 볼거리가 없음, less 갈 수는 있지만 그 볼거리는 없음. */
+  off: 'closed' | 'gone' | 'less';
 }
 
 export interface MenuItem {
@@ -87,6 +118,30 @@ export interface CityInfo {
 const P = (id: string, name: string, kind: PlaceKind, area: string, lat: number, lng: number, durationMin: number, cost: number, popularity: number, emoji: string, extra: Partial<Place> = {}): Place => ({ id, name, kind, area, lat, lng, durationMin, cost, popularity, emoji, ...extra });
 
 export const CITY_INFO: Record<string, CityInfo> = {
+  제주: {
+    addressPrefix: '제주특별자치도',
+    airport: 'CJU',
+    airportName: '제주국제공항',
+    flightMin: 70,
+    airportTransfer: '공항에서 제주 시내까지 버스·택시로 약 15~20분',
+    airportTransferMin: 30,
+    center: { lat: 33.4996, lng: 126.5312 },
+    transitFare: 1500,
+    transitTip: '볼거리가 섬 전체에 흩어져 있어 렌터카가 편해요. 버스로 다니면 하루에 한쪽(동·서·남)만 도는 게 좋아요.',
+    tipping: '팁 문화가 없어요.',
+    plug: '220V, 집에서 쓰는 충전기를 그대로 써요.',
+    emergency: '경찰 112 · 구급·소방 119 · 관광 통역 안내 1330',
+    weather: '바람이 강한 날이 많아요. 겉옷을 챙기세요.',
+    phrases: [],
+    hotelAreas: [
+      { name: '제주시', lat: 33.4996, lng: 126.5312, note: '공항에서 가까움' },
+      { name: '중문', lat: 33.2541, lng: 126.4125, note: '남쪽 관광단지' },
+      { name: '서귀포', lat: 33.2496, lng: 126.5641, note: '올레시장·폭포' },
+    ],
+    airlines: ['대한항공', '아시아나항공', '제주항공', '진에어', '티웨이항공', '에어부산'],
+    baseFare: 120_000,
+    baseRoom: 110_000,
+  },
   오사카: {
     addressPrefix: '일본 오사카부 오사카시',
     airport: 'KIX',

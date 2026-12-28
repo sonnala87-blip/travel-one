@@ -7,10 +7,6 @@ name: Android release bundle
 # 필요한 저장소 Variables: PROD_API_URL (운영 서버 주소, 예: https://api.example.com/api/v1)
 # 업로드 키 Secret이 없으면 서명 안 된 묶음(-unsigned)만 남긴다. Play에 올리려면 업로드 키로 서명해야 한다.
 on:
-  # 기본 브랜치에 이 파일이 없으면 수동 실행이 안 되므로, 출시 작업 브랜치에서 버전(app.json)을 올리면 빌드한다
-  push:
-    branches: [claude/project-thread-pwh4ay]
-    paths: [".github/workflows/android-release.yml", "apps/mobile/app.json"]
   workflow_dispatch:
     inputs:
       track_note:
@@ -78,6 +74,14 @@ jobs:
         env:
           NODE_ENV: production
           EXPO_PUBLIC_API_URL: ${{ vars.PROD_API_URL }}
+      # 쓰지 않는 백그라운드 재생 권한·서비스가 라이브러리에서 다시 들어오면 멈춘다 (Play에 사유를 신고해야 하는 권한)
+      - name: Check merged manifest
+        working-directory: apps/mobile/android/app/build/intermediates/merged_manifests/release
+        run: |
+          M=$(find . -name AndroidManifest.xml | head -1)
+          test -n "$M"
+          grep -n "uses-permission\|foregroundServiceType" "$M"
+          if grep -n "FOREGROUND_SERVICE_\|mediaPlayback\|RECORD_AUDIO" "$M"; then echo "::error::쓰지 않는 권한이 들어 있어요"; exit 1; fi
       # prebuild 기본 설정은 디버그 키로 서명하므로, 그 서명을 지운다
       - name: Remove debug signature
         run: |

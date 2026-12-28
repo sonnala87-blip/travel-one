@@ -177,7 +177,27 @@ export interface Store {
   userDocsOfKind(kind: string): Promise<UserDocRecord[]>;
   /** 계정 삭제: 사용자와 그 사용자 데이터 전부, 그리고 혼자 쓰던 여행(tripIds)을 지운다. */
   deleteUser(userId: string, tripIds: string[]): Promise<void>;
+  /** 일부 삭제: 여행만 / 예약 메일 주소와 받은 예약 / 돌아보기·계획 설정. 반환: 지운 건수. */
+  deleteTrips(tripIds: string[]): Promise<number>;
+  deleteInbox(userId: string): Promise<number>;
+  deleteUserDocs(userId: string): Promise<number>;
+  countUserDocs(userId: string): Promise<number>;
+
+  /** 운영자 삭제 기록 (같은 id면 덮어쓴다). 개인정보는 넣지 않는다. */
+  putAdminAction(a: AdminActionRecord): Promise<void>;
+  /** 최근 100건. */
+  adminActions(): Promise<AdminActionRecord[]>;
   close(): Promise<void>;
+}
+
+export interface AdminActionRecord {
+  id: string;
+  /** 'account' 또는 일부 삭제 항목 이름들. */
+  scope: string[];
+  /** started로 남아 있으면 지우다가 실패한 것이니 다시 실행한다. */
+  status: 'started' | 'done';
+  counts: Record<string, number> | null;
+  createdAt: string;
 }
 
 export interface UserDocRecord {
@@ -202,6 +222,7 @@ export class MemoryStore implements Store {
   private identities: IdentityRecord[] = [];
   private resets = new Map<string, PasswordResetRecord>();
   private docs = new Map<string, UserDocRecord>();
+  private actions = new Map<string, AdminActionRecord>();
   /** 테스트용: 다음 commit을 실패시킨다. */
   failNextCommit = false;
 
@@ -334,6 +355,30 @@ export class MemoryStore implements Store {
     this.settings.delete(userId);
     for (const k of [...this.idem.keys()]) if (k.startsWith(`${userId}:`)) this.idem.delete(k);
     for (const id of tripIds) this.trips.delete(id);
+  }
+
+  async deleteTrips(tripIds: string[]) {
+    return tripIds.filter((id) => this.trips.delete(id)).length;
+  }
+  async deleteInbox(userId: string) {
+    const n = this.inbox.length;
+    this.inbox = this.inbox.filter((i) => i.userId !== userId);
+    this.inboxAddrs.delete(userId);
+    return n - this.inbox.length;
+  }
+  async deleteUserDocs(userId: string) {
+    const mine = [...this.docs].filter(([, d]) => d.userId === userId);
+    for (const [k] of mine) this.docs.delete(k);
+    return mine.length;
+  }
+  async countUserDocs(userId: string) {
+    return [...this.docs.values()].filter((d) => d.userId === userId).length;
+  }
+  async putAdminAction(a: AdminActionRecord) {
+    this.actions.set(a.id, clone(a));
+  }
+  async adminActions() {
+    return [...this.actions.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 100).map(clone);
   }
 
   async putUserDoc(doc: UserDocRecord) {

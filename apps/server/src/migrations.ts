@@ -174,4 +174,18 @@ CREATE TABLE user_doc (
 CREATE INDEX user_doc_kind ON user_doc(kind);
 `,
   },
+  {
+    version: 5,
+    name: 'admin_action',
+    sql: `
+-- 운영자가 이메일 요청으로 지운 기록. 개인정보(이메일·이름·사용자 id)는 적지 않고 무엇을 몇 건 지웠는지만 남긴다.
+CREATE TABLE admin_action (
+  id         TEXT PRIMARY KEY,
+  scope      JSONB NOT NULL,
+  status     TEXT NOT NULL,
+  counts     JSONB,
+  created_at TIMESTAMPTZ NOT NULL
+);
+`,
+  },
 ];

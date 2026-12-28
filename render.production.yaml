@@ -34,6 +34,9 @@ services:
         value: "5"
       - key: AUTH_SECRET
         generateValue: true
+      # 이메일 삭제 요청을 처리하는 운영자용 기능의 키 (docs/admin-account-delete.md)
+      - key: ADMIN_KEY
+        generateValue: true
       - key: DATABASE_URL
         sync: false
       - key: BREVO_API_KEY

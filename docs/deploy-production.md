@@ -12,4 +12,5 @@
 알아 둘 점
 - 무료 서버는 15분 쉬면 잠들고 깨는 데 1분쯤 걸린다. 지도·항공권·호텔 API 연결이 끝나면 유료로 바꾸기로 했다.
 - `AUTH_SECRET`은 Render가 만든다. 바꾸면 액세스 토큰만 무효가 되고 앱이 다시 받는다.
+- `ADMIN_KEY`도 Render가 만든다. 이메일로 온 계정 삭제 요청을 처리할 때만 쓴다: [admin-account-delete.md](admin-account-delete.md)
 - Neon 무료는 되돌리기가 6시간 전까지다.

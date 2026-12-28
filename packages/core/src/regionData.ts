@@ -154,6 +154,9 @@ export function offSeason(p: Pick<Place, 'seasonal'>, iso: string): OffSeason | 
   const m = monthOf(iso);
   if (!x || x.months.includes(m)) return undefined;
   const when = monthRange(x.months);
+  // 닫는 달이 짧으면 '10~7월에 열어요'보다 닫는 달을 말하는 편이 알아듣기 쉽다
+  const shut = Array.from({ length: 12 }, (_, i) => i + 1).filter((n) => !x.months.includes(n));
+  if (x.off === 'closed' && shut.length <= 3) return { skip: true, text: `${monthRange(shut)}에는 쉬어요` };
   if (x.off === 'closed') return { skip: true, text: `${m}월에는 쉬어요. ${when}에 열어요` };
   return { skip: x.off === 'gone', text: `${x.what} 시기는 ${when}이에요` };
 }

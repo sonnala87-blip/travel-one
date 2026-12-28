@@ -347,7 +347,7 @@ export const region: RegionData = {
    "costUnknown": true,
    "popularity": 3,
    "emoji": "🛒",
-   "hoursGuess": "10:00~20:00",
+   "hoursGuess": "08:00~12:00",
    "tip": "새벽 경매, 오전 방문",
    "address": "6 Chome-6-1 Toyosu",
    "phone": "+81335208205",

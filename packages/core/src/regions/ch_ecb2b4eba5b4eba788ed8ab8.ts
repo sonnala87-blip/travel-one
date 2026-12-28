@@ -341,6 +341,23 @@ export const region: RegionData = {
    "phone": "+41279671482",
    "website": "http://www.ritti.ch/",
    "source": "https://overturemaps.org"
+  },
+  {
+   "id": "ch-체르마트-y01",
+   "name": "로텐보덴",
+   "kind": "nature",
+   "area": "리펠",
+   "lat": 45.98451,
+   "lng": 7.76488,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 3,
+   "emoji": "🌿",
+   "hoursGuess": "08:00~18:00",
+   "tip": "리펠 호수로 걸어 내려가는 역",
+   "approximateAddress": true,
+   "source": "https://www.youtube.com/watch?v=ykY6HorHFaA"
   }
  ],
  "unplaced": [],

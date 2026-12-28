@@ -303,6 +303,23 @@ export const region: RegionData = {
    "approximateAddress": true,
    "phone": "+6262037083231",
    "source": "https://overturemaps.org"
+  },
+  {
+   "id": "id-롬복-y01",
+   "name": "길리 메노",
+   "kind": "nature",
+   "area": "길리 근교",
+   "lat": -8.35057,
+   "lng": 116.05674,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 3,
+   "emoji": "🌿",
+   "hoursGuess": "08:00~18:00",
+   "tip": "거북과 바닷속 조각상",
+   "approximateAddress": true,
+   "source": "https://www.youtube.com/watch?v=jnO0UGqfmPM"
   }
  ],
  "unplaced": [

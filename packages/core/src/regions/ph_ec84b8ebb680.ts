@@ -230,25 +230,6 @@ export const region: RegionData = {
    "source": "https://overturemaps.org"
   },
   {
-   "id": "ph-세부-m03",
-   "name": "Choobi Choobi",
-   "kind": "food",
-   "area": "SRP",
-   "lat": 10.28144,
-   "lng": 123.88268,
-   "durationMin": 60,
-   "cost": 0,
-   "costUnknown": true,
-   "popularity": 1,
-   "emoji": "🍽️",
-   "note": "지도에 등록된 식당. 추천 글로 확인한 곳은 아니고 영업시간·가격은 확인 전",
-   "address": "Properties (SRP, SM Seaside, Cor Mambaling, Cor Cebu South Coastal Rd",
-   "approximateAddress": true,
-   "phone": "+639171603000",
-   "website": "http://www.choobichoobi.com/",
-   "source": "https://overturemaps.org"
-  },
-  {
    "id": "ph-세부-m04",
    "name": "Choobi Choobi",
    "kind": "food",

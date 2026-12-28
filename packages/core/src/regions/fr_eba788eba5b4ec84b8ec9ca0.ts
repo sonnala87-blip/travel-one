@@ -407,6 +407,25 @@ export const region: RegionData = {
    "phone": "+33491496234",
    "website": "http://www.chez-vincent.com/",
    "source": "https://overturemaps.org"
+  },
+  {
+   "id": "fr-마르세유-y01",
+   "name": "파로 궁전",
+   "kind": "sight",
+   "area": "뮤셈",
+   "lat": 43.29435,
+   "lng": 5.35825,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 3,
+   "emoji": "📸",
+   "hoursGuess": "10:00~17:00",
+   "tip": "항구 전망",
+   "address": "58 Bd Charles Livon",
+   "phone": "+33491146494",
+   "website": "http://www.le-chalet-du-pharo.com",
+   "source": "https://www.youtube.com/watch?v=hkOl242Gatc"
   }
  ],
  "unplaced": [],

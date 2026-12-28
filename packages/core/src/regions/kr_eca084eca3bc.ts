@@ -448,6 +448,7 @@ export const region: RegionData = {
    "emoji": "🍽️",
    "note": "물갈비 · 위치는 대략",
    "address": "완산구 기린대로 121",
+   "approximateAddress": true,
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=g8gf1jJAJ5c"
   },

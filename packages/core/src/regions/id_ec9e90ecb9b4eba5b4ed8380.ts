@@ -424,6 +424,25 @@ export const region: RegionData = {
    "phone": "+622129627771",
    "website": "http://PlataranMenteng.com/",
    "source": "https://overturemaps.org"
+  },
+  {
+   "id": "id-자카르타-y01",
+   "name": "바타비아 카페",
+   "kind": "cafe",
+   "area": "코타투아",
+   "lat": -6.13442,
+   "lng": 106.81274,
+   "durationMin": 45,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 3,
+   "emoji": "☕",
+   "note": "코타투아 옛 건물 카페",
+   "address": "Jalan Pintu Besar Utara 14",
+   "phone": "+62216915534",
+   "website": "http://www.cafebatavia.com/",
+   "indoor": true,
+   "source": "https://www.youtube.com/watch?v=5ihkA35iAFQ"
   }
  ],
  "unplaced": [],

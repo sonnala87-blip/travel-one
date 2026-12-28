@@ -218,25 +218,6 @@ export const region: RegionData = {
    "source": "https://overturemaps.org"
   },
   {
-   "id": "de-하이델베르크-m02",
-   "name": "Weinstube Schnitzelbank",
-   "kind": "food",
-   "area": "구시가",
-   "lat": 49.41143,
-   "lng": 8.70232,
-   "durationMin": 60,
-   "cost": 0,
-   "costUnknown": true,
-   "popularity": 1,
-   "emoji": "🍽️",
-   "note": "지도에 등록된 식당. 추천 글로 확인한 곳은 아니고 영업시간·가격은 확인 전",
-   "address": "Bauamtsgasse 7",
-   "approximateAddress": true,
-   "phone": "+49622121189",
-   "website": "http://www.schnitzelbank-heidelberg.de",
-   "source": "https://overturemaps.org"
-  },
-  {
    "id": "de-하이델베르크-m03",
    "name": "Wirtshaus am Markt Heidelberg",
    "kind": "food",
@@ -292,6 +273,25 @@ export const region: RegionData = {
    "phone": "+4962218727010",
    "website": "http://www.heidelberger-schloss-gastronomie.de/backhaus",
    "source": "https://overturemaps.org"
+  },
+  {
+   "id": "de-하이델베르크-y01",
+   "name": "바인슈투베 슈니첼방크",
+   "kind": "food",
+   "area": "구시가",
+   "lat": 49.41143,
+   "lng": 8.70232,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 3,
+   "emoji": "🍽️",
+   "note": "슈니첼",
+   "address": "Bauamtsgasse 7",
+   "phone": "+49622121189",
+   "website": "http://www.schnitzelbank-heidelberg.de",
+   "indoor": true,
+   "source": "https://www.youtube.com/watch?v=l9PvCp6FRqc"
   }
  ],
  "unplaced": [],

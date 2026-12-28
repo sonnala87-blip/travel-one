@@ -419,6 +419,23 @@ export const region: RegionData = {
    "phone": "+33388520303",
    "website": "http://www.floderer-strasbourg.com/",
    "source": "https://overturemaps.org"
+  },
+  {
+   "id": "fr-스트라스부르-y01",
+   "name": "콜마르 작은 베네치아",
+   "kind": "sight",
+   "area": "콜마르",
+   "lat": 48.0746,
+   "lng": 7.3603,
+   "durationMin": 120,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 5,
+   "emoji": "📸",
+   "hoursGuess": "10:00~17:00",
+   "tip": "기차로 30분 남짓",
+   "approximateAddress": true,
+   "source": "https://www.youtube.com/watch?v=4M2mO8-pOYU"
   }
  ],
  "unplaced": [],

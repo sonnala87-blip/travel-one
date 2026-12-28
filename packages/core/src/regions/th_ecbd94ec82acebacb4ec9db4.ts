@@ -376,6 +376,63 @@ export const region: RegionData = {
    "approximateAddress": true,
    "phone": "+66814314440",
    "source": "https://overturemaps.org"
+  },
+  {
+   "id": "th-코사무이-y01",
+   "name": "낭유안섬·꼬따오",
+   "kind": "nature",
+   "area": "낭유안섬",
+   "lat": 10.1173,
+   "lng": 99.8148,
+   "durationMin": 240,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 4,
+   "emoji": "🌿",
+   "hoursGuess": "08:00~18:00",
+   "tip": "배로 가는 스노클링 섬",
+   "approximateAddress": true,
+   "source": "https://www.youtube.com/watch?v=ZIsYYBeltWs"
+  },
+  {
+   "id": "th-코사무이-y02",
+   "name": "앙통 해양국립공원",
+   "kind": "nature",
+   "area": "앙통",
+   "lat": 9.6167,
+   "lng": 99.6667,
+   "durationMin": 300,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 3,
+   "emoji": "🌿",
+   "hoursGuess": "08:00~18:00",
+   "tip": "배 투어. 우기 휴장 확인",
+   "approximateAddress": true,
+   "seasonal": {
+    "months": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     12
+    ],
+    "what": "",
+    "off": "closed"
+   },
+   "source": "https://www.youtube.com/watch?v=B1ms9Bd5D2Q",
+   "closedDates": [
+    [
+     "12-01",
+     "12-15"
+    ]
+   ]
   }
  ],
  "unplaced": [],

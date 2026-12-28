@@ -167,7 +167,7 @@ export const region: RegionData = {
    "durationMin": 60,
    "cost": 0,
    "costUnknown": true,
-   "popularity": 3,
+   "popularity": 4,
    "emoji": "📸",
    "hours": "종일",
    "address": "nám. Svobody",

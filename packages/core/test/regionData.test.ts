@@ -177,6 +177,10 @@ describe('철이 안 맞는 볼거리', () => {
     const ueno = placesFor('JP', '도쿄').find((p) => p.name === '우에노 공원')!;
     expect(offSeason(ueno, '2026-12-28')).toEqual({ skip: false, text: '벚꽃 시기는 3~4월이에요' });
     expect(offSeason(ueno, '2027-04-01')).toBeUndefined();
+    const maya = placesFor('TH', '끄라비').find((p) => p.name === '피피섬 마야베이')!;
+    expect(offSeason(maya, '2027-08-10')).toEqual({ skip: true, text: '8~9월에는 쉬어요' });
+    const falls = placesFor('CH', '인터라켄').find((p) => p.name === '트뤼멜바흐 폭포')!;
+    expect(offSeason(falls, '2026-12-28')?.text).toBe('12월에는 쉬어요. 4~10월에 열어요');
   });
 
   it('이미 짠 일정도 알려 주고, 일정에 있는 곳은 대안으로 다시 권하지 않는다', () => {

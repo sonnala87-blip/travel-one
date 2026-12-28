@@ -375,6 +375,43 @@ export const region: RegionData = {
    "approximateAddress": true,
    "phone": "+6285643166036",
    "source": "https://overturemaps.org"
+  },
+  {
+   "id": "id-족자카르타-y01",
+   "name": "템포 젤라토",
+   "kind": "cafe",
+   "area": "끄라톤",
+   "lat": -7.81955,
+   "lng": 110.3725,
+   "durationMin": 45,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 4,
+   "emoji": "☕",
+   "note": "젤라토 · 같은 이름의 지점이 더 있음",
+   "address": "Jl. Prawirotaman No.38B",
+   "phone": "+622744291031",
+   "website": "http://www.tempogelato.com/",
+   "indoor": true,
+   "source": "https://www.youtube.com/watch?v=TuzA33prmhs"
+  },
+  {
+   "id": "id-족자카르타-y02",
+   "name": "구득 유 줌",
+   "kind": "food",
+   "area": "말리오보로",
+   "lat": -7.7939,
+   "lng": 110.36507,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 4,
+   "emoji": "🍽️",
+   "note": "구득 · 같은 이름의 지점이 더 있음",
+   "address": "Jalan Dagen 2",
+   "phone": "+622748564848",
+   "indoor": true,
+   "source": "https://www.youtube.com/watch?v=TuzA33prmhs"
   }
  ],
  "unplaced": [

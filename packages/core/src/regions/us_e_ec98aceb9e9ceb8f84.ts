@@ -185,7 +185,7 @@ export const region: RegionData = {
    "durationMin": 540,
    "cost": 0,
    "costUnknown": true,
-   "popularity": 3,
+   "popularity": 4,
    "emoji": "🛍️",
    "hoursGuess": "11:00~21:00",
    "address": "1486 Buena Vista Dr",

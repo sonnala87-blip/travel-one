@@ -372,25 +372,6 @@ export const region: RegionData = {
    "source": "https://overturemaps.org"
   },
   {
-   "id": "gu-괌-m07",
-   "name": "Crab Daddy Guam",
-   "kind": "food",
-   "area": "하갓냐",
-   "lat": 13.47734,
-   "lng": 144.75504,
-   "durationMin": 60,
-   "cost": 0,
-   "costUnknown": true,
-   "popularity": 1,
-   "emoji": "🍽️",
-   "note": "지도에 등록된 식당. 추천 글로 확인한 곳은 아니고 영업시간·가격은 확인 전",
-   "address": "Marine Corps Dr 117",
-   "approximateAddress": true,
-   "phone": "+16714772722",
-   "website": "http://www.crabdaddyguam.com/",
-   "source": "https://overturemaps.org"
-  },
-  {
    "id": "gu-괌-y01",
    "name": "도스버거",
    "kind": "food",

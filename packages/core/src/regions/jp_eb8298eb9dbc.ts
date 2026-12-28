@@ -392,6 +392,25 @@ export const region: RegionData = {
    "phone": "+81745751110",
    "website": "http://kakinoha.co.jp",
    "source": "https://overturemaps.org"
+  },
+  {
+   "id": "jp-나라-y01",
+   "name": "나카타니도",
+   "kind": "cafe",
+   "area": "나라역",
+   "lat": 34.68204,
+   "lng": 135.82896,
+   "durationMin": 45,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 3,
+   "emoji": "☕",
+   "note": "쑥 찹쌀떡",
+   "address": "奈良県奈良市橋本町２９",
+   "phone": "+81742230141",
+   "website": "http://www.nakatanidou.jp",
+   "indoor": true,
+   "source": "https://www.youtube.com/watch?v=bqSKlwGMuOI"
   }
  ],
  "unplaced": [],

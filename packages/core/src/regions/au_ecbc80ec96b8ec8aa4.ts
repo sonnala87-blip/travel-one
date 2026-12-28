@@ -384,6 +384,23 @@ export const region: RegionData = {
    "phone": "+61740323117",
    "website": "http://www.noaeat.com.au/",
    "source": "https://overturemaps.org"
+  },
+  {
+   "id": "au-케언스-y01",
+   "name": "데인트리 열대우림",
+   "kind": "nature",
+   "area": "데인트리",
+   "lat": -16.4717,
+   "lng": 145.331,
+   "durationMin": 180,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 3,
+   "emoji": "🌿",
+   "hoursGuess": "08:00~18:00",
+   "tip": "투어로 다녀오는 하루 일정",
+   "approximateAddress": true,
+   "source": "https://www.youtube.com/watch?v=5OnocI-gVCw"
   }
  ],
  "unplaced": [],

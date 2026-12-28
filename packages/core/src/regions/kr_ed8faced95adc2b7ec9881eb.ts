@@ -587,6 +587,7 @@ export const region: RegionData = {
    "emoji": "🍽️",
    "note": "소머리곰탕 · 위치는 대략",
    "address": "북구 죽도시장3길 9-10",
+   "approximateAddress": true,
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=yAmKDxNTomA"
   },

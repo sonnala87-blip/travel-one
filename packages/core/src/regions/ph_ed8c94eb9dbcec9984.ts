@@ -169,6 +169,23 @@ export const region: RegionData = {
    "phone": "+639224029369",
    "website": "http://giligansrestaurant.com/",
    "source": "https://overturemaps.org"
+  },
+  {
+   "id": "ph-팔라완-y01",
+   "name": "엘니도",
+   "kind": "nature",
+   "area": "엘니도",
+   "lat": 11.1817,
+   "lng": 119.3869,
+   "durationMin": 300,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 5,
+   "emoji": "🌿",
+   "hoursGuess": "08:00~18:00",
+   "tip": "섬 투어 거점. 차로 5시간 남짓이라 숙박 권장",
+   "approximateAddress": true,
+   "source": "https://www.youtube.com/watch?v=e9peLhoWz74"
   }
  ],
  "unplaced": [

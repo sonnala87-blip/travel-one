@@ -177,25 +177,6 @@ export const region: RegionData = {
    "source": "https://overturemaps.org"
   },
   {
-   "id": "ph-보라카이-m02",
-   "name": "Gerry's Grill",
-   "kind": "food",
-   "area": "디몰",
-   "lat": 11.96342,
-   "lng": 121.92338,
-   "durationMin": 60,
-   "cost": 0,
-   "costUnknown": true,
-   "popularity": 1,
-   "emoji": "🍽️",
-   "note": "지도에 등록된 식당. 추천 글로 확인한 곳은 아니고 영업시간·가격은 확인 전",
-   "address": "Station 1 Balabag Boracay",
-   "approximateAddress": true,
-   "phone": "+639988467596",
-   "website": "http://www.gerrysgrill.com/",
-   "source": "https://overturemaps.org"
-  },
-  {
    "id": "ph-보라카이-m03",
    "name": "Smoke resto",
    "kind": "food",

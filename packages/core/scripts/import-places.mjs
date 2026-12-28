@@ -8,7 +8,7 @@
  * JSON은 지역마다 하나 (예: KR-제주.json). 앱에 필요한 필드만 옮기고, 글로 적힌 휴무·매표 마감·쉬는 시간을 숫자로 바꾼다.
  * 좌표를 확인하지 못한 장소는 unplaced로 따로 둔다 (코스에는 넣지 않고 목록에만 보여 준다).
  */
-import { looksSeasonal, missingSeasonal, seasonalOf } from './seasonal.mjs';
+import { fixOf, looksSeasonal, missingSeasonal, needsOvernight, seasonalOf } from './seasonal.mjs';
 import { readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -64,10 +64,10 @@ function place(p, country, city) {
     id: p.id, name: p.name, kind: p.kind, area: p.area ?? '', lat: p.lat, lng: p.lng,
     durationMin: p.durationMin, cost: p.cost ?? 0, costUnknown: p.cost == null || undefined,
     popularity: p.popularity, emoji: p.emoji, hours: p.hours, hoursGuess: p.hours ? undefined : p.suggestedWindow, note: p.note, tip: p.tip,
-    address: p.address, approximateAddress: p.approximateAddress || (!p.address && p.lat != null) || undefined,
+    address: p.address, approximateAddress: p.approximateAddress || p.positionSource?.includes('대략') || (!p.address && p.lat != null) || undefined,
     phone: p.phone, website: https(p.website), indoor: p.indoor,
     closedWeekdays: p.closedWeekdays?.length ? p.closedWeekdays : undefined,
-    months: p.months?.length ? p.months : undefined, seasonal, source: https(p.source), ...rules(p.tip), ...(p.lastEntry ? { lastEntry: p.lastEntry } : {}),
+    months: p.months?.length ? p.months : undefined, seasonal, source: https(p.source), ...rules(p.tip), ...(p.lastEntry ? { lastEntry: p.lastEntry } : {}), ...fixOf(city, p),
   });
 }
 const clean = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== ''));
@@ -88,7 +88,7 @@ for (const f of files) {
     city: d.city,
     checkedAt: d.checkedAt,
     center: d.center,
-    places: d.places.filter(placed).map((p) => place(p, d.country, d.city)),
+    places: d.places.filter((p) => placed(p) && !needsOvernight(p)).map((p) => place(p, d.country, d.city)),
     unplaced: d.places.filter((p) => !placed(p)).map((p) => clean({ name: p.name, kind: p.kind, emoji: p.emoji, area: p.area, hours: p.hours, cost: p.cost, note: p.note, tip: p.tip, source: https(p.source) })),
     hotels: (d.hotels ?? []).filter((h) => placed(h) && !NOT_HOTEL.test(h.name)).map((h) => clean({ name: h.name, area: h.area ?? '', lat: h.lat, lng: h.lng, stars: h.stars, priceFrom: h.priceFrom, priceBasis: h.priceBasis, listedOnly: h.listing === 'map' || undefined, phone: h.phone, website: https(h.website), source: https(h.source) })),
     gifts: (d.gifts ?? []).map((g) => clean({ name: g.name, area: g.area, where: g.where, price: g.price, hours: g.hours, note: g.note, address: g.address, source: https(g.source) })),

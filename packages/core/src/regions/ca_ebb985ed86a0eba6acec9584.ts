@@ -353,6 +353,25 @@ export const region: RegionData = {
    "phone": "+12503838300",
    "website": "https://gvha.ca/marinas-facilities/fishermans-wharf/",
    "source": "https://overturemaps.org"
+  },
+  {
+   "id": "ca-빅토리아-y01",
+   "name": "레드 피시 블루 피시",
+   "kind": "food",
+   "area": "차이나타운",
+   "lat": 48.42444,
+   "lng": -123.37037,
+   "durationMin": 60,
+   "cost": 0,
+   "costUnknown": true,
+   "popularity": 4,
+   "emoji": "🍽️",
+   "note": "피시 앤 칩스",
+   "address": "1006 Wharf St",
+   "phone": "+12502986877",
+   "website": "http://www.redfish-bluefish.com",
+   "indoor": true,
+   "source": "https://www.youtube.com/watch?v=v0vRnJ84Xts"
   }
  ],
  "unplaced": [],

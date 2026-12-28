@@ -274,25 +274,6 @@ export const region: RegionData = {
    "source": "https://overturemaps.org"
   },
   {
-   "id": "my-코타키나발루-m03",
-   "name": "Welcome Seafood Restaurant",
-   "kind": "food",
-   "area": "시내",
-   "lat": 5.97497,
-   "lng": 116.07265,
-   "durationMin": 60,
-   "cost": 0,
-   "costUnknown": true,
-   "popularity": 1,
-   "emoji": "🍽️",
-   "note": "지도에 등록된 식당. 추천 글로 확인한 곳은 아니고 영업시간·가격은 확인 전",
-   "address": "Lot G 18, Ground Floor, Kompleks, Jalan Asia City",
-   "approximateAddress": true,
-   "phone": "+6088447866",
-   "website": "http://www.wsr.com.my/",
-   "source": "https://overturemaps.org"
-  },
-  {
    "id": "my-코타키나발루-m04",
    "name": "SugarBun Plaza Shell, KK",
    "kind": "food",
@@ -328,25 +309,6 @@ export const region: RegionData = {
    "approximateAddress": true,
    "phone": "+60128035757",
    "website": "https://letsumai.com/widget/fish-market",
-   "source": "https://overturemaps.org"
-  },
-  {
-   "id": "my-코타키나발루-m06",
-   "name": "Suang Tain Seafood Restaurant",
-   "kind": "food",
-   "area": "시그널힐",
-   "lat": 5.97728,
-   "lng": 116.07377,
-   "durationMin": 60,
-   "cost": 0,
-   "costUnknown": true,
-   "popularity": 1,
-   "emoji": "🍽️",
-   "note": "지도에 등록된 식당. 추천 글로 확인한 곳은 아니고 영업시간·가격은 확인 전",
-   "address": "No. 16, Block D, Ground Floor, Sedco Complex",
-   "approximateAddress": true,
-   "phone": "+601126155796",
-   "website": "https://www.rednote.com/user/profile/626a80e80000000021026045?xsec_token=AB7ODjdilrojmLmL4auFrdqgHrFf-cWgnE8T9ECW0QGII%3D&xsec_source=pc_user",
    "source": "https://overturemaps.org"
   },
   {

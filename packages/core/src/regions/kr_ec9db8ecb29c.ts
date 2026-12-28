@@ -760,6 +760,7 @@ export const region: RegionData = {
    "emoji": "🍽️",
    "note": "면 요리 · 위치는 대략",
    "address": "중구 제물량로 262-13",
+   "approximateAddress": true,
    "indoor": true,
    "source": "https://www.youtube.com/watch?v=2KvJapNVRa8"
   }

@@ -30,3 +30,5 @@ export * from './weather.js';
 export * from './receiptOcr.js';
 export * from './merchantNames.js';
 export * from './dayRetime.js';
+export * from './tripEdit.js';
+export * from './regionData.js';

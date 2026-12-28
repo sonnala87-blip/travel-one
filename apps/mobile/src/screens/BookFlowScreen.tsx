@@ -6,7 +6,6 @@
 import { GROUND, transportKind } from '../tripTransport';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation } from '@react-navigation/native';
 import { stopForDay, transferOnDay, type ItineraryItem } from '@travel-one/core';
 import { useApp } from '../store';
@@ -14,6 +13,7 @@ import { won } from '../format';
 import { Banner, Button, Card, H, Row, Screen, Sub, s } from '../ui/kit';
 import { C } from '../ui/theme';
 import type { Nav } from '../navigation';
+import { useBooking } from '../bookingState';
 
 type StepId = 'flight' | 'hotel' | 'spot' | 'move';
 /** 국내 이동 수단 (여행 계획하기에서 항공편 대신 고른 것). */
@@ -32,17 +32,17 @@ interface Booking {
   links: Array<{ label: string; url: string }>;
 }
 
-const KEY = (tripId: string) => `travel-one/booking-flow/v1/${tripId}`;
 const q = encodeURIComponent;
 const MOVE_RE = /기차|열차|신칸센|KTX|철도|버스|리무진|페리|배|렌터카|공항철도/;
 
 export function BookFlowScreen() {
   const { ledger: l, showToast } = useApp();
   const nav = useNavigation<Nav>();
-  const [done, setDone] = useState<Set<string>>(new Set());
-  const [confirmedAt, setConfirmedAt] = useState<string | null>(null);
   const [step, setStep] = useState(0);
   const tripId = l.trip.tripId;
+  const [booking, patchBooking] = useBooking(tripId);
+  const done = useMemo(() => new Set(booking?.done ?? []), [booking]);
+  const confirmedAt = booking?.confirmedAt ?? null;
   // 국내 여행에서 기차·버스·자차를 골랐으면 첫 단계는 '교통편'
   // 도보·필요 없음을 골랐으면 교통편 단계 없이 숙소부터
   const tk = transportKind(l.trip, l.itinerary);
@@ -63,7 +63,9 @@ export function BookFlowScreen() {
             ? [{ label: '코레일 예매', url: 'https://www.letskorail.com/' }]
             : /고속버스/.test(tr)
               ? [{ label: '고속버스 예매', url: 'https://www.kobus.co.kr/' }]
-              : [{ label: '길찾기', url: `https://map.naver.com/p/search/${q(city(it.day))}` }];
+              : tr === '배'
+                ? [{ label: '여객선 예매', url: 'https://island.theksa.co.kr/' }]
+                : [{ label: '길찾기', url: `https://map.naver.com/p/search/${q(city(it.day))}` }];
         out.flight.push(item(it, `${date(it.day).slice(5).replace('-', '/')} ${it.time ?? ''} · ${tr}`, links));
       } else if (it.transport === '항공') {
         const m = /([A-Z]{3})\s*→\s*([A-Z]{3})/.exec(it.title);
@@ -101,34 +103,16 @@ export function BookFlowScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [l]);
 
+  // 처음 들어오면 확정한다. 이미 확정했으면 남은 단계부터 보여 준다
+  const ready = !!booking;
   useEffect(() => {
-    let alive = true;
-    AsyncStorage.getItem(KEY(tripId))
-      .then((v) => {
-        if (!alive) return;
-        const saved = v ? (JSON.parse(v) as { confirmedAt?: string; done?: string[] }) : {};
-        const at = saved.confirmedAt ?? new Date().toISOString();
-        const d = new Set(saved.done ?? []);
-        setConfirmedAt(at);
-        setDone(d);
-        const first = STEPS.findIndex((st) => lists[st.id].some((b) => !d.has(b.key)));
-        setStep(first >= 0 ? first : 0);
-        if (!saved.confirmedAt) AsyncStorage.setItem(KEY(tripId), JSON.stringify({ confirmedAt: at, done: [] })).catch(() => {});
-      })
-      .catch(() => setConfirmedAt(new Date().toISOString()));
-    return () => {
-      alive = false;
-    };
-  }, [tripId]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!booking) return;
+    if (!booking.confirmedAt) patchBooking({ confirmedAt: new Date().toISOString() });
+    const first = STEPS.findIndex((st) => lists[st.id].some((b) => !booking.done.includes(b.key)));
+    setStep(first >= 0 ? first : 0);
+  }, [tripId, ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const toggle = (key: string) =>
-    setDone((cur) => {
-      const n = new Set(cur);
-      if (n.has(key)) n.delete(key);
-      else n.add(key);
-      AsyncStorage.setItem(KEY(tripId), JSON.stringify({ confirmedAt, done: [...n] })).catch(() => {});
-      return n;
-    });
+  const toggle = (key: string) => patchBooking({ done: done.has(key) ? [...done].filter((k) => k !== key) : [...done, key] });
 
   const st = STEPS[step];
   const list = lists[st.id];

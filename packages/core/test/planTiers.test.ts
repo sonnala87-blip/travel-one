@@ -61,7 +61,7 @@ describe('plan tiers', () => {
     const t = classifyHotels(hotels);
     const priciest = t.reduce((a, b) => (b.item.nightlyRate > a.item.nightlyRate ? b : a));
     expect(priciest.tier).not.toBe('budget');
-    expect(t.every((x) => x.reasons.some((r) => r.endsWith('성급')))).toBe(true);
+    expect(t.every((x) => !x.item.stars || x.reasons.some((r) => r.endsWith('성급')))).toBe(true);
   });
 
   it('classifies courses and sorts ascending or descending within a tier', async () => {

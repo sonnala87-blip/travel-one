@@ -78,3 +78,6 @@ export function timeLabel(iso: string, offsetMin: number): string {
   const d = new Date(Date.parse(iso) + offsetMin * 60000);
   return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
 }
+
+/** 1인 요금. 확인하지 못한 요금을 '무료'라고 하지 않는다. */
+export const priceText = (cost: number, unknown?: boolean) => (cost ? `${unknown ? '예상 ' : ''}1인 약 ${won(cost)}` : unknown ? '요금 확인 필요' : '무료');

@@ -6,7 +6,7 @@
  */
 import { isDomesticGround } from '@travel-one/core';
 
-export const GROUND = /SRT|KTX|새마을|ITX|무궁화|고속버스|자차/;
+export const GROUND = /SRT|KTX|새마을|ITX|무궁화|고속버스|자차|^배$/;
 export type TransportKind = 'flight' | 'ground' | 'none';
 
 interface ItemLike {

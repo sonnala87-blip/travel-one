@@ -50,7 +50,7 @@ export const DESTINATIONS: Destination[] = [
   { code: 'DE', name: '독일', flag: '🇩🇪', city: '베를린', currency: 'EUR', utcOffsetMinutes: 60, cities: C('베를린', '뮌헨', '프랑크푸르트', '하이델베르크', '퓌센') },
   { code: 'CZ', name: '체코', flag: '🇨🇿', city: '프라하', currency: 'CZK', utcOffsetMinutes: 60, cities: C('프라하', '체스키크룸로프', '브르노') },
   { code: 'CH', name: '스위스', flag: '🇨🇭', city: '취리히', currency: 'CHF', utcOffsetMinutes: 60, cities: C('취리히', '인터라켄', '루체른', '제네바', '체르마트', '베른') },
-  { code: 'KR', name: '국내', flag: '🇰🇷', city: '제주·부산 등', currency: 'KRW', utcOffsetMinutes: 540, cities: C('제주', '부산', '강릉', '경주', '여수', '전주', '속초', '서울') },
+  { code: 'KR', name: '국내', flag: '🇰🇷', city: '제주·부산 등', currency: 'KRW', utcOffsetMinutes: 540, cities: C('제주', '부산', '강릉', '경주', '여수', '전주', '속초', '서울', '인천', '수원·용인', '가평·양평', '파주', '춘천', '정선·평창', '대전', '공주·부여', '단양·제천', '태안·보령', '군산', '대구', '통영·거제', '울산', '포항·영덕', '안동·영주', '동해·삼척', '청주', '광주·담양', '목포·신안', '순천·광양·보성', '해남·완도·진도', '남해·하동·사천', '진주·산청', '창원·진해', '남원·지리산', '정읍·부안·고창', '울릉도') },
 ];
 
 /**

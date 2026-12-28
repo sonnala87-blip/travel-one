@@ -11,7 +11,7 @@ import { useRecaps } from '../recaps';
 import { detailTargets } from '../tripStops';
 import { PlaceDetail, type PlaceDetailTarget } from '../ui/PlaceDetail';
 import { TransitSheet, type TransitRequest } from '../ui/TransitSheet';
-import { won } from '../format';
+import { priceText, won } from '../format';
 import { Button, Card, Chip, H, Row, Screen, Sub, s, useScreenScroll } from '../ui/kit';
 import { TripRouteMap, type StopSel, type TripPlace } from '../ui/TripRouteMap';
 import { C } from '../ui/theme';
@@ -161,7 +161,7 @@ function StopPanel({ i, t, leg, onTransit, onMore, onMap }: { i: RecordItem; t?:
           {line('📝', [st.note, st.rating ? `★ ${st.rating}` : ''].filter(Boolean).join(' · ') || undefined)}
           {line('🕘', st.hours)}
           {line('📍', st.address ? `${st.address}${st.approximateAddress ? ' (대략적인 위치)' : ''}` : undefined)}
-          {line('💳', st.cost ? `1인 약 ${won(st.cost)}` : '무료')}
+          {line('💳', priceText(st.cost, st.costUnknown))}
           {st.tip ? <Sub style={{ marginTop: 3, color: C.accent }}>💡 {st.tip}</Sub> : null}
           {st.menu?.length ? (
             <View style={{ marginTop: 6 }}>

@@ -7,7 +7,7 @@
  */
 import React, { useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
-import { clockToMin, estimateTravel, isClosedAt, placesFor, stopForDay, toClock, type ItineraryItem, type Place } from '@travel-one/core';
+import { clockToMin, estimateTravel, isClosedAt, isClosedOn, offSeason, placesFor, stopForDay, toClock, type ItineraryItem, type Place } from '@travel-one/core';
 import { useApp } from '../store';
 import { useMemories } from '../memories';
 import { detailTargets } from '../tripStops';
@@ -199,6 +199,8 @@ export function LeftoverSuggest({ open, onClose, onManual }: { open: boolean; on
       if (places.length >= 6) break;
       for (let d = fromDay; d < l.trip.days; d++) {
         if (!spotsOf(d).some((x) => x.id === p.id)) continue;
+        // 그날 쉬거나 철이 안 맞는 곳은 권하지 않는다
+        if (isClosedOn(p, l.dayIso(d)) || offSeason(p, l.dayIso(d))) continue;
         const ts = targetsOf(d).filter((t) => !t.flight && clockToMin(t.stop.start) != null);
         const hotel = targetsOf(d)[0]?.hotel ?? null;
         const slots: Array<{ from: { lat: number; lng: number; name: string }; free: number; until: number; next?: { lat: number; lng: number } }> = [];
@@ -215,7 +217,7 @@ export function LeftoverSuggest({ open, onClose, onManual }: { open: boolean; on
           const go = estimateTravel(sl.from, p, info, travelers);
           const back = sl.next ? estimateTravel(p, sl.next, info, travelers) : { minutes: 0 };
           const at = sl.free + go.minutes;
-          if (at + p.durationMin + back.minutes > sl.until || isClosedAt(p.hours, at, p.durationMin)) continue;
+          if (at + p.durationMin + back.minutes > sl.until || isClosedAt(p.hours ?? p.hoursGuess, at, p.durationMin)) continue;
           taken.add(key);
           places.push({
             id: `place-${p.id}`,

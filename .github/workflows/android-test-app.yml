@@ -23,15 +23,20 @@ on:
         description: "Release에 올리기 (끄면 확인만)"
         type: boolean
         default: true
+      apk_run:
+        description: "이미 만든 앱을 다시 확인만 할 때: 그 실행의 번호(URL의 /runs/ 뒤 숫자). 비우면 새로 만든다"
+        required: false
 
 permissions:
   contents: read
+  actions: read
 
 env:
   API_URL: ${{ inputs.api_url || vars.TEST_API_URL || 'https://travel-one-api.onrender.com/api/v1' }}
 
 jobs:
   apk:
+    if: ${{ !inputs.apk_run }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -113,6 +118,7 @@ jobs:
   # 에뮬레이터에서 앱을 열어 실제 지도가 뜨는지 본다. 비밀값을 쓰지 않는다.
   map-check:
     needs: apk
+    if: ${{ !cancelled() && (needs.apk.result == 'success' || inputs.apk_run) }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -120,18 +126,29 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: travel-one-test-apk
+          run-id: ${{ inputs.apk_run || github.run_id }}
+          github-token: ${{ github.token }}
       - name: Start emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           SDK="$ANDROID_HOME/cmdline-tools/latest/bin"
           IMG="system-images;android-35;google_apis;x86_64"
-          yes | "$SDK/sdkmanager" --install emulator platform-tools "$IMG" > /dev/null
+          # avdmanager와 emulator가 서로 다른 폴더를 볼 때가 있어 한곳으로 맞춘다
+          export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
+          (yes || true) | "$SDK/sdkmanager" --install emulator platform-tools "$IMG" > /dev/null
           echo no | "$SDK/avdmanager" create avd -n t -k "$IMG" -d pixel_6 --force
-          nohup "$ANDROID_HOME/emulator/emulator" -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > emu.log 2>&1 &
-          timeout 600 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          "$ANDROID_HOME/emulator/emulator" -accel-check || true
+          nohup "$ANDROID_HOME/emulator/emulator" -avd t -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu swiftshader_indirect -memory 4096 > emu.log 2>&1 &
+          EMU=$!
+          for i in $(seq 100); do
+            kill -0 $EMU 2>/dev/null || { echo "::error::에뮬레이터가 꺼졌어요"; tail -40 emu.log; exit 1; }
+            [ "$(timeout 10 "$ANDROID_HOME/platform-tools/adb" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && { echo "켜짐"; exit 0; }
+            sleep 3
+          done
+          echo "::error::에뮬레이터가 5분 안에 켜지지 않았어요"; tail -40 emu.log; exit 1
       - name: Check the real map
-        run: python3 .github/scripts/map_check.py travel-one-test-${{ github.run_number }}.apk shots
+        run: python3 .github/scripts/map_check.py travel-one-test-*.apk shots
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -141,7 +158,7 @@ jobs:
 
   release:
     needs: [apk, map-check]
-    if: github.event_name == 'workflow_dispatch' && inputs.publish
+    if: ${{ !cancelled() && needs.map-check.result == 'success' && github.event_name == 'workflow_dispatch' && inputs.publish }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -149,14 +166,19 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: travel-one-test-apk
+          run-id: ${{ inputs.apk_run || github.run_id }}
+          github-token: ${{ github.token }}
+      # 이름의 번호는 앱을 만든 실행의 번호를 따른다
+      - id: app
+        run: f=$(ls travel-one-test-*.apk); n=${f#travel-one-test-}; echo "n=${n%.apk}" >> "$GITHUB_OUTPUT"
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: android-test-${{ github.run_number }}
-          name: 안드로이드 테스트 앱 ${{ github.run_number }}
+          tag_name: android-test-${{ steps.app.outputs.n }}
+          name: 안드로이드 테스트 앱 ${{ steps.app.outputs.n }}
           prerelease: true
           body: |
             휴대폰 테스트용 앱이에요 (실제 출시용 아님).
             서버: ${{ env.API_URL }}
-            휴대폰에서 아래 travel-one-test-${{ github.run_number }}.apk를 눌러 받고 설치하세요. 전에 깔린 Travel One이 있으면 먼저 지워야 설치돼요.
-          files: travel-one-test-${{ github.run_number }}.apk
+            휴대폰에서 아래 travel-one-test-${{ steps.app.outputs.n }}.apk를 눌러 받고 설치하세요. 전에 깔린 Travel One이 있으면 먼저 지워야 설치돼요.
+          files: travel-one-test-${{ steps.app.outputs.n }}.apk

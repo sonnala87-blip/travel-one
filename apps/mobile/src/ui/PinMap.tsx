@@ -60,19 +60,27 @@ export function PinMap(props: PinMapProps) {
   const insets = useSafeAreaInsets();
   return (
     <View testID={testID} style={{ height, borderRadius: full ? 0 : C.radius, overflow: 'hidden', backgroundColor: C.soft, marginBottom: full ? 0 : 10 }}>
-      <GoogleMap key={tries} {...props} height={height} onSlow={() => setSlow(true)} onLoaded={() => setSlow(false)} />
+      {/* 크게 보는 동안에는 작은 지도를 내린다: 지도 두 개를 같이 띄우면 큰 지도가 안 뜨는 일이 있었다 */}
+      {big ? null : <GoogleMap key={tries} {...props} height={height} onSlow={() => setSlow(true)} onLoaded={() => setSlow(false)} />}
       {slow ? (
         <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }}>
           <DrawnMap
             {...props}
             testID={undefined}
             badge={
-              <>
-                {badge}
-                <MapTag text="지도가 아직 안 떠서 그림 지도로 보여요" />
-              </>
+              full ? undefined : (
+                <>
+                  {badge}
+                  <MapTag text="지도가 아직 안 떠서 그림 지도로 보여요" />
+                </>
+              )
             }
           />
+          {full ? (
+            <View style={{ position: 'absolute', left: 8, right: 8, top: props.inset?.top ?? 8, flexDirection: 'row' }} pointerEvents="none">
+              <MapTag text="지도가 아직 안 떠서 그림 지도로 보여요" />
+            </View>
+          ) : null}
           <Pressable onPress={() => (setSlow(false), setTries((n) => n + 1))} accessibilityRole="button" testID={testID ? `${testID}-retry` : undefined} hitSlop={8} style={{ position: 'absolute', right: 10, bottom: (props.inset?.bottom ?? 0) + (full ? 10 : 20), backgroundColor: C.card, borderRadius: 18, paddingHorizontal: 14, minHeight: 36, justifyContent: 'center', boxShadow: '0px 1px 4px rgba(0,0,0,0.3)' }}>
             <Text style={{ color: C.accentInk, fontWeight: '700', fontSize: 14 }}>지도 다시 불러오기</Text>
           </Pressable>
@@ -103,10 +111,11 @@ export function PinMap(props: PinMapProps) {
   );
 }
 
-function GoogleMap({ pins, height = 210, line, selected, onPress, badge, focusLeg, inset, onSlow, onLoaded }: PinMapProps & { onSlow: () => void; onLoaded?: () => void }) {
+function GoogleMap({ pins, height = 210, line, selected, onPress, badge, focusLeg, inset, testID, onSlow, onLoaded }: PinMapProps & { onSlow: () => void; onLoaded?: () => void }) {
   const ref = React.useRef<MapView>(null);
   const [ready, setReady] = React.useState(false);
   const loaded = React.useRef(false);
+  const born = React.useRef(Date.now());
   const slow = React.useRef(onSlow);
   slow.current = onSlow;
   React.useEffect(() => {
@@ -151,7 +160,12 @@ function GoogleMap({ pins, height = 210, line, selected, onPress, badge, focusLe
       customMapStyle={C.dark ? NIGHT : undefined}
       // iOS(Apple 지도)는 onMapLoaded를 보내지 않아서 준비되면 뜬 것으로 본다
       onMapReady={() => (setReady(true), Platform.OS !== 'android' && (loaded.current = true))}
-      onMapLoaded={() => ((loaded.current = true), onLoaded?.())}
+      onMapLoaded={() => {
+        // 테스트 앱 빌드의 지도 확인(map_check.py)이 이 줄을 읽는다
+        if (!loaded.current) console.info(`[map] ${testID ?? '-'} ${Date.now() - born.current}ms`);
+        loaded.current = true;
+        onLoaded?.();
+      }}
       toolbarEnabled={false}
       rotateEnabled={false}
       pitchEnabled={false}

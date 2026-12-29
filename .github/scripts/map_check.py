@@ -22,6 +22,7 @@ def shot(name):
 
 
 def dump():
+    adb("shell", "rm", "-f", "/sdcard/u.xml")  # 못 읽으면 전 화면이 남지 않게
     adb("shell", "uiautomator", "dump", "/sdcard/u.xml")
     return adb("exec-out", "cat", "/sdcard/u.xml").stdout.decode("utf8", "ignore")
 
@@ -36,6 +37,17 @@ def find(tid, xml=None):
             if x1 > x0 and y1 > y0:
                 return (x0 + x1) // 2, (y0 + y1) // 2
     return None
+
+
+def loaded(tid, wait):
+    """앱이 남기는 '[map] 이름 걸린 시간' 줄이 나올 때까지 기다린다."""
+    end = time.time() + wait
+    while True:
+        m = re.search(rf"\[map\] {re.escape(tid)} (\d+)ms", adb("logcat", "-d", "-s", "ReactNativeJS").stdout.decode("utf8", "ignore"))
+        if m or time.time() > end:
+            print("지도", tid, f"{m.group(1)}ms" if m else "안 뜸")
+            return bool(m)
+        time.sleep(2)
 
 
 def tap(tid, wait=40, must=True, scroll=False):
@@ -111,31 +123,28 @@ time.sleep(5)
 shot("plan-map-10s")
 time.sleep(10)
 shot("plan-map")
-xml = dump()
-if find("itin-map-retry", xml):
+if not loaded("itin-map", 5):
     bad.append("일정 지도")
-if tap("itin-map-big", 10, False):
+if tap("itin-map-big", 10):
     time.sleep(3)
     shot("big-map-5s")
-    time.sleep(15)
-    shot("big-map-20s")
-    if find("itin-map-full-retry"):
-        time.sleep(30)
-        shot("big-map-50s")
-        if find("itin-map-full-retry"):
-            bad.append("크게 보는 지도")
+    if not loaded("itin-map-full", 50):
+        bad.append("크게 보는 지도")
+    shot("big-map")
     tap("map-close", 15, False) or bad.append("큰 지도 닫기")
-    time.sleep(1)
-if tap("itin-item", 10, False):
+    time.sleep(6)
+    shot("plan-again")
+if tap("itin-item", 10):
     time.sleep(3)
     shot("plan-item")
-    if tap("itin-place-info", 10, False, scroll=True):
-        time.sleep(6)
-        shot("place-detail-8s")
-        time.sleep(12)
+    if tap("itin-place-info", 20, scroll=True):
+        time.sleep(3)
         shot("place-detail")
-        if find("detail-minimap-retry"):
+        if not loaded("detail-minimap", 30):
             bad.append("장소 정보 지도")
+        adb("shell", "input", "swipe", "540", "1700", "540", "900", "300")
+        time.sleep(3)
+        shot("place-detail-map")
 report()
 atexit.unregister(report)
 if any("Authorization failure" in x for x in hits):

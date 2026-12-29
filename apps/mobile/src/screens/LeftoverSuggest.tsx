@@ -14,6 +14,7 @@ import { detailTargets } from '../tripStops';
 import { won } from '../format';
 import { Button, Card, Chip, Row, Segmented, Sub, s } from '../ui/kit';
 import { C } from '../ui/theme';
+import { useModalInsets } from '../ui/modalInsets';
 import { useUpgradeShare } from '../upgradeShare';
 
 type Tab = 'quality' | 'place';
@@ -29,6 +30,7 @@ interface Idea {
 const round100 = (n: number) => Math.round(n / 100) * 100;
 
 export function LeftoverSuggest({ open, onClose, onManual }: { open: boolean; onClose: () => void; onManual: () => void }) {
+  const inset = useModalInsets();
   const { ledger: l, forecast, refresh, showToast, version } = useApp();
   const { placesOf } = useMemories();
   const [share] = useUpgradeShare();
@@ -240,11 +242,11 @@ export function LeftoverSuggest({ open, onClose, onManual }: { open: boolean; on
   return (
     <Modal visible={open} animationType="slide" onRequestClose={onClose}>
       <View style={{ flex: 1, backgroundColor: C.bg }} testID="leftover-page">
-        <Row style={{ paddingHorizontal: 16, paddingTop: 18, paddingBottom: 10, backgroundColor: C.card, borderBottomWidth: 1, borderBottomColor: C.line }}>
+        <Row style={{ paddingHorizontal: 16, paddingTop: 18 + inset.top, paddingBottom: 10, backgroundColor: C.card, borderBottomWidth: 1, borderBottomColor: C.line }}>
           <Text style={[s.h, { marginBottom: 0 }]}>남은 예산으로 무엇을 할까요?</Text>
           <Button small kind="ghost" title="닫기" onPress={onClose} testID="leftover-close" />
         </Row>
-        <ScrollView contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 48 }}>
+        <ScrollView contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 48 + inset.bottom }}>
           <Card>
             <Row>
               <Sub>남을 것으로 보이는 예산</Sub>

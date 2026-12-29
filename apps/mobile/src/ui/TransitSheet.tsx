@@ -25,6 +25,7 @@ import { useBackHandler } from "../backNav";
 import { won } from "../format";
 import { Button, Card, H, Row, Sub, s } from "./kit";
 import { C } from "./theme";
+import { useModalInsets } from "./modalInsets";
 import { RouteButton } from "./RouteButton";
 
 type Pt = { lat: number; lng: number; name: string; emoji?: string };
@@ -140,6 +141,7 @@ function Body({
   loading: boolean;
   onClose: () => void;
 }) {
+  const inset = useModalInsets(true);
   const [openAlt, setOpenAlt] = useState<number | null>(null);
   const src = SOURCE[plan.source];
   return (
@@ -147,8 +149,9 @@ function Body({
       <Row
         style={{
           paddingHorizontal: 16,
-          paddingVertical: 12,
-          backgroundColor: "#fff",
+          paddingTop: 12 + inset.top,
+          paddingBottom: 12,
+          backgroundColor: C.card,
           borderBottomWidth: 1,
           borderBottomColor: C.line,
         }}
@@ -169,7 +172,7 @@ function Body({
         </Pressable>
       </Row>
       <ScrollView
-        contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 48 }}
+        contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 48 + inset.bottom }}
         testID="transit-sheet"
       >
         <Card>

@@ -15,6 +15,7 @@ import { Button, Card, H, Ico, Row, Sub, em, s } from './kit';
 import { OffSeasonNote } from './RegionInfo';
 import { C } from './theme';
 import { PinMap } from './PinMap';
+import { useModalInsets } from './modalInsets';
 import { RouteButton } from './RouteButton';
 import { inKorea, navTo } from '../navLinks';
 
@@ -60,11 +61,12 @@ function Body({ t, onClose }: { t: PlaceDetailTarget; onClose: () => void }) {
   const st = t.stop;
   const query = `${st.name} ${t.city}`;
   const tr = st.travel;
+  const inset = useModalInsets(true);
   const [transit, setTransit] = React.useState<TransitRequest | null>(null);
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <TransitSheet req={transit} onClose={() => setTransit(null)} />
-      <Row style={{ paddingHorizontal: 16, paddingVertical: 12, backgroundColor: C.card, borderBottomWidth: 1, borderBottomColor: C.line }}>
+      <Row style={{ paddingHorizontal: 16, paddingTop: 12 + inset.top, paddingBottom: 12, backgroundColor: C.card, borderBottomWidth: 1, borderBottomColor: C.line }}>
         <Text style={[s.body, { fontWeight: '800', flex: 1 }]} numberOfLines={1}>
           {st.name}
         </Text>
@@ -72,7 +74,7 @@ function Body({ t, onClose }: { t: PlaceDetailTarget; onClose: () => void }) {
           <Text style={{ fontSize: 22, color: C.mute }}>✕</Text>
         </Pressable>
       </Row>
-      <ScrollView contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 48 }}>
+      <ScrollView contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 48 + inset.bottom }}>
         {/* 사진: 실제 장소 API가 붙으면 photoUrl(가게 간판·거리뷰 사진), 없으면 위키백과 대표 사진, 그것도 없으면 거리뷰 */}
         {st.photoUrl ? (
           <Image source={{ uri: st.photoUrl }} style={{ width: '100%', height: 200, borderRadius: 12 }} resizeMode="cover" />

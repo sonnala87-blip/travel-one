@@ -82,9 +82,13 @@ xml = dump()
 if find("itin-map-retry", xml):
     bad.append("일정 지도")
 if tap("itin-map-big", 10, False):
-    time.sleep(10)
+    time.sleep(3)
+    shot("big-map-5s")
+    time.sleep(15)
     shot("big-map")
-    tap("map-close", 10, False)
+    if find("itin-map-full-retry"):
+        bad.append("크게 보는 지도")
+    tap("map-close", 15)
     time.sleep(1)
 if tap("itin-item", 10, False):
     time.sleep(6)

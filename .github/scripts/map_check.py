@@ -71,7 +71,11 @@ tap("tab-Home")
 time.sleep(4)
 shot("today")
 tap("tab-Plan")
-time.sleep(18)
+time.sleep(3)
+shot("plan-map-5s")
+time.sleep(5)
+shot("plan-map-10s")
+time.sleep(10)
 shot("plan-map")
 bad = []
 xml = dump()
@@ -87,8 +91,25 @@ if tap("itin-item", 10, False):
     shot("plan-item")
 log = adb("logcat", "-d").stdout.decode("utf8", "ignore")
 hits = [x for x in log.splitlines() if re.search(r"Authorization failure|Google Android Maps SDK|FATAL EXCEPTION|ReactNativeJS.*Error", x)]
+hide = lambda x: re.sub(r"AIza[\w-]+", "[지도 키]", x)
 for x in hits[:20]:
-    print(re.sub(r"AIza[\w-]+", "[지도 키]", x))
+    print(hide(x))
+print("--- 지도 기록")
+for x in [x for x in log.splitlines() if re.search(r"maps|EventEmitter|receiveEvent", x, re.I) and "Finsky" not in x][:90]:
+    print(hide(x)[:260])
+# 화면을 작은 그림으로 기록에 남긴다 (예시 여행 화면이라 개인 정보가 없다)
+try:
+    import base64, glob, io
+    from PIL import Image
+
+    for f in sorted(glob.glob(f"{out}/*.png")):
+        im = Image.open(f).convert("RGB")
+        im.thumbnail((420, 940))
+        b = io.BytesIO()
+        im.save(b, "JPEG", quality=45)
+        print(f"SHOT {os.path.basename(f)} {base64.b64encode(b.getvalue()).decode()}")
+except ImportError:
+    print("Pillow 없음")
 if any("Authorization failure" in x for x in hits):
     bad.append("지도 키 거절됨")
 if any("FATAL EXCEPTION" in x for x in hits):

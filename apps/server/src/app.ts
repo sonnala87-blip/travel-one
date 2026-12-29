@@ -59,12 +59,12 @@ import {
   type UserOverride,
 } from '@travel-one/core';
 import { SerpClient, registerTravelSearch, serpTransit, type Fail } from './travelSearch.js';
-import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { AuthError, AuthService } from './auth.js';
 import { DevMailer, type Mailer } from './mailer.js';
 import { RateLimiter } from './rateLimit.js';
 import { MockSocialVerifier, type SocialVerifier } from './social.js';
-import { MemoryStore, StoreConflictError, type ConnectionRecord, type InviteRecord, type PersistedTrip, type Store, type UserSettings } from './store.js';
+import { MemoryStore, StoreConflictError, type AdminActionRecord, type CommitBatch, type ConnectionRecord, type InviteRecord, type PersistedTrip, type Store, type UserSettings } from './store.js';
 
 export interface AppOptions {
   /** 토큰 → userId. 없으면 'dev-<userId>' 형식의 개발용 토큰을 받는다. */
@@ -94,6 +94,8 @@ export interface AppOptions {
   mailer?: Mailer;
   /** 로그인·가입·재설정 요청 제한: 주소(IP)별 10분에 몇 번 (기본: 운영 모드 30, 개발 모드는 제한 없음). */
   authRateLimit?: number;
+  /** 운영자용 계정 삭제 키, 32자 이상 (기본: ADMIN_KEY 환경 변수). 없으면 /admin/*을 닫는다. */
+  adminKey?: string;
   /** 대중교통 경로 (Google Routes API) 키 (기본: GOOGLE_MAPS_API_KEY). 없으면 /transit은 501로 앱이 예시 경로를 쓴다. */
   googleMapsKey?: string;
   /** 바깥 API 호출 (테스트용으로 바꿀 수 있다). */
@@ -162,6 +164,7 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
   const consents = new Map<string, ConsentSettings>();
   const retention = new Map<string, number>();
   const jobs = new Map<string, Job>();
+  const deletedUsers = new Set<string>();
   const connectors = new Map((opts.connectors ?? SAMPLE_CONNECTORS).map((c) => [c.id, c] as const));
   /** 서버는 연결 메타데이터만 저장한다. 비밀번호·토큰은 기기 보안 저장소에만 있다. */
   const connections = new Map<string, Omit<ServiceConnection, 'secretRef'> & { hasDeviceSecret: boolean }>();
@@ -195,7 +198,8 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
     const token = m[1].trim();
     if (opts.tokens?.[token]) return opts.tokens[token];
     const fromLogin = auth.verifyAccess(token);
-    if (fromLogin) return fromLogin;
+    // 계정을 지운 뒤에도 액세스 토큰은 15분까지 서명이 유효하다. 그 사이 휴대폰이 데이터를 다시 올리지 못하게 막는다
+    if (fromLogin && !deletedUsers.has(fromLogin)) return fromLogin;
     if (allowDev && !opts.tokens && token.startsWith('dev-') && token.length > 4) return token.slice(4);
     throw new HttpError(401, 'unauthorized', '유효하지 않거나 만료된 토큰입니다. 다시 로그인하세요');
   };
@@ -238,7 +242,7 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
     await store.close();
   });
 
-  /** 로그인·메일 수신 웹훅: 사용자 토큰·멱등성 키 없이 받는다 (웹훅은 별도 비밀값으로 확인). */
+  /** 로그인·메일 수신 웹훅·운영자 기능: 사용자 토큰·멱등성 키 없이 받는다 (웹훅과 운영자 기능은 별도 비밀값으로 확인). */
   /** 서버가 살아 있는지 확인하는 주소. 자주 불리므로 DB를 건드리지 않는다 (DB가 쉴 수 있게). */
   const isHealth = (req: FastifyRequest) => req.url === '/healthz';
   app.get('/healthz', async () => ({ ok: true }));
@@ -255,7 +259,7 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
     throw new HttpError(429, 'too_many_requests', '요청이 너무 많아요. 잠시 뒤 다시 시도하세요');
   });
 
-  const isAuthRoute = (req: FastifyRequest) => req.url.startsWith('/api/v1/auth/') || req.url.startsWith('/api/v1/inbound/');
+  const isAuthRoute = (req: FastifyRequest) => req.url.startsWith('/api/v1/auth/') || req.url.startsWith('/api/v1/inbound/') || req.url.startsWith('/api/v1/admin/');
 
   app.addHook('onRequest', async (req, reply) => {
     if (reply.sent) return;
@@ -298,24 +302,8 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
       idemRec = { status: reply.statusCode, body: typeof body === 'string' || typeof body === 'object' ? body : null };
     }
     const dirty = [...r.dirtyTrips].filter((id) => trips.has(id));
-    const batchTrips = dirty.map((id) => {
-      const s = trips.get(id)!;
-      const data = persistTrip(s);
-      const ids = new Set(data.ledger.transactions.map((x) => x.transactionId));
-      return { tripId: id, data, expectedVersion: s.storedVersion, removedTransactionIds: [...s.storedTxIds].filter((x) => !ids.has(x)), ids };
-    });
-    const settings = [...r.dirtyUsers].map(settingsOf);
     try {
-      const versions = await store.commit({
-        trips: batchTrips.map(({ ids: _ids, ...rest }) => rest),
-        settings,
-        idempotency: k && idemRec ? { key: k, ...idemRec } : undefined,
-      });
-      for (const b of batchTrips) {
-        const s = trips.get(b.tripId)!;
-        s.storedVersion = versions[b.tripId];
-        s.storedTxIds = b.ids;
-      }
+      await save(dirty, [...r.dirtyUsers], k && idemRec ? { key: k, ...idemRec } : undefined);
       if (k && idemRec) idem.set(k, idemRec);
       return payload;
     } catch (e) {
@@ -338,6 +326,7 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
       const t = tripId ? trips.get(tripId)?.ledger.find(err.transactionId) : undefined;
       return reply.code(409).send({ error: 'version_conflict', message: err.message, current: t ? serialize(trips.get(tripId!)!.ledger, t) : null });
     }
+    if (err instanceof StoreConflictError) return reply.code(409).send({ error: 'store_conflict', message: err.message + ' 다시 시도하세요' });
     if (err instanceof NotFoundError) return reply.code(404).send({ error: 'not_found', message: err.message });
     if (err instanceof InvalidTransitionError) return reply.code(422).send({ error: 'invalid_transition', message: err.message });
     if (err instanceof ApprovalRequiredError) return reply.code(409).send({ error: 'approval_required', message: err.message, items: err.items });
@@ -420,6 +409,22 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
       connections.set(c.connectionId, c);
       const n = Number(/^conn-(\d+)$/.exec(c.connectionId)?.[1] ?? 0);
       if (n > connSeq) connSeq = n;
+    }
+  }
+
+  /** 메모리의 여행·설정을 한 트랜잭션으로 저장한다. 실패하면 부른 쪽에서 rollback한다. */
+  async function save(tripIds: string[], users: string[], idempotency?: CommitBatch['idempotency']) {
+    const batch = tripIds.map((id) => {
+      const s = trips.get(id)!;
+      const data = persistTrip(s);
+      const ids = new Set(data.ledger.transactions.map((x) => x.transactionId));
+      return { tripId: id, data, expectedVersion: s.storedVersion, removedTransactionIds: [...s.storedTxIds].filter((x) => !ids.has(x)), ids };
+    });
+    const versions = await store.commit({ trips: batch.map(({ ids: _ids, ...rest }) => rest), settings: users.map(settingsOf), idempotency });
+    for (const b of batch) {
+      const s = trips.get(b.tripId)!;
+      s.storedVersion = versions[b.tripId];
+      s.storedTxIds = b.ids;
     }
   }
 
@@ -1278,14 +1283,36 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
 
   app.delete('/api/v1/trips/:tripId/payment-data', async (req) => {
     const { tripId } = req.params as { tripId: string };
-    const s = tripFor(req, tripId);
-    const u = uid(req);
-    const before = s.ledger.list({ includeDeleted: true }).filter((t) => t.userId === u).map((t) => t.transactionId);
+    return { deletedTransactions: wipePayments(tripFor(req, tripId), uid(req)) };
+  });
+
+  const paymentsOf = (s: TripState, u: string) => s.ledger.list({ includeDeleted: true }).filter((t) => t.userId === u);
+
+  /** 한 사람의 결제 기록만 지운다. 반환: 지운 건수. */
+  function wipePayments(s: TripState, u: string): number {
+    const before = paymentsOf(s, u).map((t) => t.transactionId);
     s.ledger.wipePaymentData(u);
     for (const id of before) txIndex.delete(id);
     s.changes = s.changes.filter((c) => !before.includes(c.transactionId));
-    return { deletedTransactions: before.length };
-  });
+    return before.length;
+  }
+
+  /** 내가 들어 있는 여행: 혼자 쓰던 여행 / 다른 가입자와 같이 쓰던 여행. */
+  function tripsOf(u: string): { solo: string[]; shared: string[] } {
+    const out = { solo: [] as string[], shared: [] as string[] };
+    for (const [id, s] of trips) {
+      if (!s.ledger.trip.members.some((m) => m.id === u)) continue;
+      // 다른 가입자: 초대로 들어온 사람 + 여행을 올린 사람(첫 멤버)
+      const others = s.ledger.trip.members.some((m, i) => m.id !== u && (s.joined.has(m.id) || i === 0));
+      (others ? out.shared : out.solo).push(id);
+    }
+    return out;
+  }
+
+  function forgetTrips(ids: string[]) {
+    for (const id of ids) trips.delete(id);
+    for (const [txId, tid] of txIndex) if (ids.includes(tid)) txIndex.delete(txId);
+  }
 
   // 계정 삭제 (Google Play·App Store 필수). 확인 문구 { confirm: 'DELETE' } 가 있어야 한다.
   // - 혼자 쓰던 여행(다른 가입자가 없는 여행)은 통째로 지운다.
@@ -1294,39 +1321,124 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
   app.delete('/api/v1/me', async (req) => {
     const u = uid(req);
     if ((req.body as { confirm?: string } | undefined)?.confirm !== 'DELETE') throw new HttpError(400, 'confirm_required', "확인 문구 confirm: 'DELETE'가 필요합니다");
-    const drop: string[] = [];
-    let kept = 0;
-    for (const [id, s] of trips) {
-      if (!s.ledger.trip.members.some((m) => m.id === u)) continue;
-      // 다른 가입자: 초대로 들어온 사람 + 여행을 올린 사람(첫 멤버)
-      const others = s.ledger.trip.members.filter((m, i) => m.id !== u && (s.joined.has(m.id) || i === 0));
-      if (!others.length) {
-        drop.push(id);
-        continue;
+    const { deletedTrips, leftSharedTrips } = await deleteAccount(u);
+    return { deleted: true, deletedTrips, leftSharedTrips };
+  });
+
+  /** 계정 삭제 본체 (본인 요청과 운영자 처리가 같이 쓴다). 같이 쓰던 여행을 먼저 저장하므로, 중간에 실패해도 계정이 남아 다시 할 수 있다. */
+  async function deleteAccount(u: string) {
+    const { solo, shared } = tripsOf(u);
+    let payments = solo.reduce((n, id) => n + paymentsOf(trips.get(id)!, u).length, 0);
+    try {
+      for (const id of shared) {
+        const s = trips.get(id)!;
+        payments += wipePayments(s, u);
+        const state = s.ledger.exportState();
+        state.trip.members = state.trip.members.map((m) => (m.id === u ? { ...m, name: '탈퇴한 동행자' } : m));
+        const next = makeState(id, TripLedger.fromState(state, { fx, now }), persistTrip(s), s.storedVersion);
+        next.storedTxIds = s.storedTxIds;
+        next.joined.delete(u);
       }
-      const before = s.ledger.list({ includeDeleted: true }).filter((t) => t.userId === u).map((t) => t.transactionId);
-      s.ledger.wipePaymentData(u);
-      for (const t of before) txIndex.delete(t);
-      s.changes = s.changes.filter((c) => !before.includes(c.transactionId));
-      const state = s.ledger.exportState();
-      state.trip.members = state.trip.members.map((m) => (m.id === u ? { ...m, name: '탈퇴한 동행자' } : m));
-      const next = makeState(id, TripLedger.fromState(state, { fx, now }), persistTrip(s), s.storedVersion);
-      next.storedTxIds = s.storedTxIds;
-      next.joined.delete(u);
-      (req as Req).dirtyTrips.add(id);
-      kept++;
+      if (shared.length) await save(shared, []);
+    } catch (e) {
+      await rollback(shared, []);
+      throw e;
     }
-    await store.deleteUser(u, drop);
+    await store.deleteUser(u, solo);
+    deletedUsers.add(u);
     for (const k of [...idem.keys()]) if (k.startsWith(`${u}:`)) idem.delete(k);
-    for (const id of drop) {
-      trips.delete(id);
-      for (const [txId, tid] of txIndex) if (tid === id) txIndex.delete(txId);
-    }
+    forgetTrips(solo);
     consents.delete(u);
     retention.delete(u);
     for (const [id, c] of connections) if (c.userId === u) connections.delete(id);
-    return { deleted: true, deletedTrips: drop.length, leftSharedTrips: kept };
+    return { deletedTrips: solo.length, leftSharedTrips: shared.length, payments };
+  }
+
+  // ───────── 운영자용 계정 삭제 (이메일로 온 삭제 요청 처리) ─────────
+  // 사용법: docs/admin-account-delete.md. 이메일은 서버 기록에 남지 않게 주소(URL)가 아니라 본문으로만 받는다.
+  const adminKey = opts.adminKey ?? process.env.ADMIN_KEY ?? '';
+  if (adminKey && adminKey.length < 32) throw new Error('ADMIN_KEY는 32자 이상이어야 합니다');
+  const adminFails = new RateLimiter(10, 10 * 60_000);
+  const sha = (v: string) => createHash('sha256').update(v).digest();
+  const requireAdmin = async (req: FastifyRequest) => {
+    if (!adminKey) throw new HttpError(404, 'not_found', '없는 주소입니다');
+    const token = /^Bearer\s+(.+)$/i.exec(req.headers.authorization ?? '')?.[1].trim() ?? '';
+    if (timingSafeEqual(sha(token), sha(adminKey))) return;
+    if (adminFails.hit(clientIp(req))) throw new HttpError(429, 'too_many_requests', '요청이 너무 많아요. 잠시 뒤 다시 시도하세요');
+    throw new HttpError(401, 'unauthorized', '운영자 키가 맞지 않습니다');
+  };
+  const adminTarget = async (req: FastifyRequest) => {
+    const email = String((req.body as { email?: unknown } | undefined)?.email ?? '').trim().toLowerCase();
+    if (!email) throw new HttpError(400, 'bad_request', '이메일이 필요합니다');
+    const user = await store.userByEmail(email);
+    if (!user) throw new HttpError(404, 'not_found', '이 이메일로 가입한 계정이 없습니다');
+    return user;
+  };
+  /** 일부 삭제 항목: 혼자 쓰던 여행 / 내 결제 기록 / 예약 메일 주소와 받은 예약 / 돌아보기·계획 설정 / 계정 연결. */
+  const PARTS = ['trips', 'payments', 'inbox', 'recaps', 'connections'];
+
+  app.post('/api/v1/admin/accounts/preview', { preHandler: requireAdmin }, async (req) => {
+    const user = await adminTarget(req);
+    const { solo, shared } = tripsOf(user.id);
+    return {
+      userId: user.id,
+      createdAt: user.createdAt,
+      trips: solo.length,
+      sharedTrips: shared.length,
+      payments: [...solo, ...shared].reduce((n, id) => n + paymentsOf(trips.get(id)!, user.id).length, 0),
+      inbox: (await store.inboxItems(user.id)).length,
+      hasInboxAddress: !!(await store.inboxAddress(user.id)),
+      recaps: await store.countUserDocs(user.id),
+      connections: [...connections.values()].filter((c) => c.userId === user.id).length,
+    };
   });
+
+  app.post('/api/v1/admin/accounts/delete', { preHandler: requireAdmin }, async (req) => {
+    const b = (req.body ?? {}) as { userId?: string; confirm?: string; parts?: unknown };
+    if (b.confirm !== 'DELETE') throw new HttpError(400, 'confirm_required', "확인 문구 confirm: 'DELETE'가 필요합니다");
+    // parts를 빠뜨리거나 잘못 적었을 때 계정 전체가 지워지지 않게, 전체 삭제도 'account'라고 적어야 한다
+    const parts = Array.isArray(b.parts) ? [...new Set(b.parts.map(String))] : [];
+    const whole = parts.length === 1 && parts[0] === 'account';
+    if (!parts.length || (!whole && parts.some((p) => !PARTS.includes(p)))) throw new HttpError(400, 'bad_request', `parts는 ['account'] 또는 ${PARTS.join(', ')} 중에서 골라야 합니다`);
+    const user = await adminTarget(req);
+    const u = user.id;
+    if (b.userId !== u) throw new HttpError(409, 'preview_required', '미리보기에서 받은 userId가 이 이메일의 계정과 다릅니다. 미리보기부터 다시 하세요');
+
+    const action: AdminActionRecord = { id: `adm_${randomBytes(8).toString('hex')}`, scope: parts, status: 'started', counts: null, createdAt: now() };
+    await store.putAdminAction(action);
+    const counts: Record<string, number> = {};
+    if (whole) Object.assign(counts, await deleteAccount(u));
+    else {
+      if (parts.includes('trips')) {
+        const { solo } = tripsOf(u);
+        counts.trips = await store.deleteTrips(solo);
+        forgetTrips(solo);
+      }
+      if (parts.includes('payments') || parts.includes('connections')) {
+        const { solo, shared } = tripsOf(u);
+        const ids = parts.includes('payments') ? [...solo, ...shared] : [];
+        try {
+          if (parts.includes('payments')) counts.payments = ids.reduce((n, id) => n + wipePayments(trips.get(id)!, u), 0);
+          if (parts.includes('connections')) {
+            const mine = [...connections].filter(([, c]) => c.userId === u);
+            for (const [id] of mine) connections.delete(id);
+            counts.connections = mine.length;
+          }
+          await save(ids, parts.includes('connections') ? [u] : []);
+        } catch (e) {
+          await rollback(ids, [u]);
+          throw e;
+        }
+      }
+      if (parts.includes('inbox')) counts.inbox = await store.deleteInbox(u);
+      if (parts.includes('recaps')) counts.recaps = await store.deleteUserDocs(u);
+    }
+    await store.putAdminAction({ ...action, status: 'done', counts });
+    return { deleted: true, actionId: action.id, parts, counts };
+  });
+
+  /** 처리 기록 (개인정보 없음). */
+  app.get('/api/v1/admin/actions', { preHandler: requireAdmin }, async () => ({ items: await store.adminActions() }));
 
   // ───────── 로그인 ─────────
   // 토큰은 응답 본문으로만 준다. 앱은 리프레시 토큰을 기기 보안 저장소(Keychain/Keystore)에 둔다.

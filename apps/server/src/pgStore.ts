@@ -14,6 +14,7 @@ import {
   type ConnectionRecord,
   type InboxAddressRecord,
   type InboxItemRecord,
+  type AdminActionRecord,
   type UserDocRecord,
   type LoadedState,
   type PersistedTrip,
@@ -261,6 +262,29 @@ export class PostgresStore implements Store {
       await q.query("DELETE FROM idempotency_key WHERE starts_with(key, $1::text || ':')", [userId]);
       if (tripIds.length) await q.query('DELETE FROM trip WHERE id = ANY($1::text[])', [tripIds]);
     });
+  }
+
+  async deleteTrips(tripIds: string[]) {
+    return (await this.db.query('DELETE FROM trip WHERE id = ANY($1::text[]) RETURNING id', [tripIds])).rows.length;
+  }
+  async deleteInbox(userId: string) {
+    return this.db.transaction(async (q) => {
+      await q.query('DELETE FROM inbound_address WHERE user_id=$1', [userId]);
+      return (await q.query('DELETE FROM inbox_item WHERE user_id=$1 RETURNING id', [userId])).rows.length;
+    });
+  }
+  async deleteUserDocs(userId: string) {
+    return (await this.db.query('DELETE FROM user_doc WHERE user_id=$1 RETURNING doc_key', [userId])).rows.length;
+  }
+  async countUserDocs(userId: string) {
+    return Number((await this.db.query<{ n: unknown }>('SELECT count(*) AS n FROM user_doc WHERE user_id=$1', [userId])).rows[0].n);
+  }
+  async putAdminAction(a: AdminActionRecord) {
+    await this.db.query('INSERT INTO admin_action(id, scope, status, counts, created_at) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (id) DO UPDATE SET status=EXCLUDED.status, counts=EXCLUDED.counts', [a.id, json(a.scope), a.status, a.counts ? json(a.counts) : null, a.createdAt]);
+  }
+  async adminActions() {
+    const { rows } = await this.db.query('SELECT * FROM admin_action ORDER BY created_at DESC LIMIT 100');
+    return rows.map((r) => ({ id: String(r.id), scope: parse<string[]>(r.scope), status: r.status as AdminActionRecord['status'], counts: r.counts == null ? null : parse<Record<string, number>>(r.counts), createdAt: iso(r.created_at) }));
   }
 
   async putUserDoc(d: UserDocRecord) {

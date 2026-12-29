@@ -340,7 +340,7 @@ function Itinerary() {
         onConfirm={confirmEdit}
         onRevert={revertEdit}
       />
-      <Screen sticky>
+      <Screen sticky resetKey={mapDay}>
         <CoachSpot id="days">
           <DayTabs days={days} day={day} today={onTrip ? tripDay : -1} label={(d) => l.dayIso(d).slice(5).replace('-', '/').replace(/^0/, '')} onDay={pickDay} />
         </CoachSpot>
@@ -519,7 +519,6 @@ function Itinerary() {
 /** 날짜 고르기: 5일까지는 한 줄에 꽉 채우고, 더 길면 옆으로 민다. */
 function DayTabs({ days, day, today, label, onDay }: { days: number; day: number; today: number; label: (d: number) => string; onDay: (d: number) => void }) {
   const ref = useRef<ScrollView>(null);
-  const scroller = useScreenScroll();
   const wide = days > 5;
   React.useEffect(() => {
     if (wide) ref.current?.scrollTo({ x: Math.max(0, (day - 1) * 72), animated: false });
@@ -527,7 +526,7 @@ function DayTabs({ days, day, today, label, onDay }: { days: number; day: number
   const tabs = Array.from({ length: days }, (_, d) => {
     const on = d === day;
     return (
-      <Pressable key={d} onPress={() => (onDay(d), scroller?.toTop())} accessibilityRole="tab" accessibilityState={{ selected: on }} testID={`itin-map-day-${d}`} style={{ ...(wide ? { width: 66 } : { flex: 1 }), minHeight: 56, borderRadius: C.radiusSm, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? C.sel : C.card }}>
+      <Pressable key={d} onPress={() => onDay(d)} accessibilityRole="tab" accessibilityState={{ selected: on }} testID={`itin-map-day-${d}`} style={{ ...(wide ? { width: 66 } : { flex: 1 }), minHeight: 56, borderRadius: C.radiusSm, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? C.sel : C.card }}>
         <Text style={{ fontSize: Math.round(15 * C.font), fontWeight: '700', color: on ? C.onSel : C.ink }}>{d === today ? '오늘' : `${d + 1}일차`}</Text>
         <Text style={{ fontSize: Math.round(13 * C.font), color: on ? C.onSel : C.mute }}>{label(d)}</Text>
       </Pressable>

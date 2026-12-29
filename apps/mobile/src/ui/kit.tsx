@@ -9,7 +9,7 @@ import { CoachSpot, useCoach } from './Coach';
  * sticky: 첫 덩어리(요약 카드)를 스크롤해도 화면 위에 붙여 둔다.
  * onScrolled: 조금이라도 내려갔는지 알려 준다 (붙은 카드를 작게 줄일 때).
  */
-export function Screen({ children, scroll = true, sticky, onScrolled }: { children: React.ReactNode; scroll?: boolean; sticky?: boolean; onScrolled?: (past: boolean) => void }) {
+export function Screen({ children, scroll = true, sticky, resetKey, onScrolled }: { children: React.ReactNode; scroll?: boolean; /** 바뀌면 맨 위로 올린다 */ resetKey?: string | number; sticky?: boolean; onScrolled?: (past: boolean) => void }) {
   const past = React.useRef(false);
   const coach = useCoach();
   const route = React.useContext(NavigationRouteContext);
@@ -22,6 +22,7 @@ export function Screen({ children, scroll = true, sticky, onScrolled }: { childr
     coach.scroller(key, { scrollBy: (dy) => ref.current?.scrollTo({ y: Math.max(0, offset.current + dy), animated: false }) });
     return () => coach.scroller(key, null);
   }, [coach, route?.key, scroll]);
+  React.useEffect(() => ref.current?.scrollTo({ y: 0, animated: false }), [resetKey]);
   const [locked, setLocked] = React.useState(false);
   // 키보드가 올라오면: 그 높이만큼 아래 여백을 주고, 누른 입력칸이 키보드에 가려지면 위로 올린다
   // (edge-to-edge 화면에서는 안드로이드가 화면을 줄여 주지 않는다)

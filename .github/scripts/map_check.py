@@ -38,8 +38,9 @@ def find(tid, xml=None):
     return None
 
 
-def tap(tid, wait=40, must=True):
+def tap(tid, wait=40, must=True, scroll=False):
     end = time.time() + wait
+    tries = 0
     while time.time() < end:
         at = find(tid)
         if at:
@@ -47,6 +48,9 @@ def tap(tid, wait=40, must=True):
             print("tap", tid, at)
             time.sleep(2)
             return True
+        tries += 1
+        if scroll and tries % 3 == 0:
+            adb("shell", "input", "swipe", "540", "1700", "540", "700", "300")
         time.sleep(1.5)
     shot(f"no-{tid}")
     if must:
@@ -61,7 +65,7 @@ hits = []
 def report():
     global hits
     log = adb("logcat", "-d").stdout.decode("utf8", "ignore")
-    hits = [x for x in log.splitlines() if re.search(r"Authorization failure|Google Android Maps SDK|FATAL EXCEPTION|ReactNativeJS|AndroidRuntime|ANR in", x)]
+    hits = [x for x in log.splitlines() if re.search(r"Authorization failure|Google Android Maps SDK|FATAL EXCEPTION|ReactNativeJS|AndroidRuntime: +(?:at |java|Caused)|ANR in", x)]
     hide = lambda x: re.sub(r"AIza[\w-]+", "[지도 키]", x)
     for x in hits[:60]:
         print(hide(x)[:300])
@@ -94,7 +98,7 @@ adb("shell", "monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1")
 time.sleep(12)
 shot("first")
 for tid, must in [("login-guest", False), ("pick-done", False), ("coach-skip", False), ("home-sample", True), ("coach-skip", False)]:
-    tap(tid, 40 if must else 25, must)
+    tap(tid, 40 if must else 25, must, scroll=tid in ("pick-done", "home-sample"))
 time.sleep(3)
 shot("home")
 tap("tab-Home")

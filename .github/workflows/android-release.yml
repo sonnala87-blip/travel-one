@@ -4,7 +4,7 @@ name: Android release bundle
 # 필요한 저장소 Secrets (Settings > Secrets and variables > Actions):
 #   ANDROID_UPLOAD_KEYSTORE_BASE64  업로드 키 저장소(.jks)를 base64로 바꾼 값
 #   ANDROID_UPLOAD_KEYSTORE_PASSWORD, ANDROID_UPLOAD_KEY_ALIAS, ANDROID_UPLOAD_KEY_PASSWORD
-# 필요한 저장소 Variables: PROD_API_URL (운영 서버 주소, 예: https://api.example.com/api/v1)
+# 운영 서버 주소는 아래 기본값을 쓴다. 바꿀 때는 저장소 Variables에 PROD_API_URL을 넣거나 기본값을 고친다.
 # 업로드 키 Secret이 없으면 서명 안 된 묶음(-unsigned)만 남긴다. Play에 올리려면 업로드 키로 서명해야 한다.
 on:
   workflow_dispatch:
@@ -73,7 +73,7 @@ jobs:
         run: ./gradlew bundleRelease --no-daemon
         env:
           NODE_ENV: production
-          EXPO_PUBLIC_API_URL: ${{ vars.PROD_API_URL }}
+          EXPO_PUBLIC_API_URL: ${{ vars.PROD_API_URL || 'https://travel-one-api.onrender.com/api/v1' }}
       # 쓰지 않는 백그라운드 재생 권한·서비스가 라이브러리에서 다시 들어오면 멈춘다 (Play에 사유를 신고해야 하는 권한)
       - name: Check merged manifest
         working-directory: apps/mobile/android/app/build/intermediates/merged_manifests/release

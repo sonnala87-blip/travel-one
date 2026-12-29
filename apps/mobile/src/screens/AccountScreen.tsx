@@ -2,7 +2,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { API_URL, loginApi, type LoginMethods, type SocialProvider } from '../api';
-import { PROVIDERS, SOCIAL_MOCK, providerName, providerToken } from '../socialAuth';
+import { PROVIDERS, SOCIAL_ENABLED, SOCIAL_MOCK, providerName, providerToken } from '../socialAuth';
 import { useApp } from '../store';
 import { Button, Card, Chip, Field, H, Row, Screen, Sub, Toggle, s } from '../ui/kit';
 import { C } from '../ui/theme';
@@ -156,6 +156,7 @@ function LoginMethodsCard() {
       <H>로그인 방법</H>
       {PROVIDERS.map((p) => {
         const id = m.identities.find((i) => i.provider === p.id);
+        if (!SOCIAL_ENABLED && !id) return null;
         return (
           <Row key={p.id} style={{ borderTopWidth: 1, borderTopColor: C.line, paddingVertical: 8 }}>
             <View style={{ flex: 1 }}>

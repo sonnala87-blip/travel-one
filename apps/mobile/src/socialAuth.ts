@@ -12,6 +12,9 @@ import type { SocialProvider } from './api';
 
 export const SOCIAL_MOCK = (typeof __DEV__ !== 'undefined' && __DEV__) || process.env.EXPO_PUBLIC_SOCIAL_MOCK === '1';
 
+/** 소셜 로그인을 화면에 보일지. 제공자 SDK를 붙이기 전 출시 앱에서는 눌러도 안 되므로 숨긴다. */
+export const SOCIAL_ENABLED = SOCIAL_MOCK;
+
 export const PROVIDERS: Array<{ id: SocialProvider; name: string; title: string; bg: string; fg: string; border?: string }> = [
   { id: 'kakao', name: '카카오', title: '카카오로 계속하기', bg: '#FEE500', fg: '#191919' },
   { id: 'apple', name: 'Apple', title: 'Apple로 계속하기', bg: '#000000', fg: '#FFFFFF' },

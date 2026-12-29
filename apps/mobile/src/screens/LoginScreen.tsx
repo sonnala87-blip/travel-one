@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { ApiError, type SocialProvider } from '../api';
-import { PROVIDERS, SOCIAL_MOCK, providerToken } from '../socialAuth';
+import { PROVIDERS, SOCIAL_ENABLED, SOCIAL_MOCK, providerToken } from '../socialAuth';
 import { useApp } from '../store';
 import { Button, Card, Field, H, Segmented, Sub, s } from '../ui/kit';
 import { C } from '../ui/theme';
@@ -72,10 +72,10 @@ export function LoginScreen() {
           <Text style={[s.big, { fontSize: 32 }]}>Travel One</Text>
           <Sub>여행 경비를 자동으로 모으고, 예산과 일정을 같이 맞춰요.</Sub>
         </View>
-        <Card>
+        {SOCIAL_ENABLED ? <Card>
           <SocialButtons onPick={social} disabled={busy} />
           {SOCIAL_MOCK ? <Sub style={{ marginTop: 8 }}>테스트용 로그인이에요. 실제 카카오·Apple·Google 계정 연결은 출시 전에 붙여요. 이 기기에서는 같은 테스트 계정으로 들어가요.</Sub> : null}
-        </Card>
+        </Card> : null}
         <Card>
           <Segmented<Mode>
             value={mode}

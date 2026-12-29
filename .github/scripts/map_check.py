@@ -118,14 +118,24 @@ if tap("itin-map-big", 10, False):
     time.sleep(3)
     shot("big-map-5s")
     time.sleep(15)
-    shot("big-map")
+    shot("big-map-20s")
     if find("itin-map-full-retry"):
-        bad.append("크게 보는 지도")
-    tap("map-close", 15)
+        time.sleep(30)
+        shot("big-map-50s")
+        if find("itin-map-full-retry"):
+            bad.append("크게 보는 지도")
+    tap("map-close", 15, False) or bad.append("큰 지도 닫기")
     time.sleep(1)
 if tap("itin-item", 10, False):
-    time.sleep(6)
+    time.sleep(3)
     shot("plan-item")
+    if tap("itin-place-info", 10, False, scroll=True):
+        time.sleep(6)
+        shot("place-detail-8s")
+        time.sleep(12)
+        shot("place-detail")
+        if find("detail-minimap-retry"):
+            bad.append("장소 정보 지도")
 report()
 atexit.unregister(report)
 if any("Authorization failure" in x for x in hits):

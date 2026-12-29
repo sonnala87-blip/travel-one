@@ -5,7 +5,7 @@ import React from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
 import { checkedCities, placeDataLevel, regionFor, seasonInfo, type Crowd, type OffSeasonPick, type RegionData, type RegionFestival } from '@travel-one/core';
 import { priceText, won } from '../format';
-import { Card, Chip, H, Row, Sub, s } from './kit';
+import { Ico, Card, Chip, H, Row, Sub, s } from './kit';
 import { C } from './theme';
 
 const open = (url?: string) => url && Linking.openURL(url).catch(() => {});
@@ -69,7 +69,7 @@ export function SeasonCard({ req }: { req: { country: string; city: string; star
 function Fest({ f, when, muted }: { f: RegionFestival; when: string; muted?: boolean }) {
   return (
     <Pressable onPress={() => open(f.source)} accessibilityRole="link" style={{ flexDirection: 'row', gap: 8, marginTop: 8, alignItems: 'flex-start' }}>
-      <Text style={{ fontSize: 16 }}>🎉</Text>
+      {C.icon === 'emoji' ? <Text style={{ fontSize: 16 }}>🎉</Text> : <Ico name="cal" size={16} color={C.mute} />}
       <View style={{ flex: 1 }}>
         <Text style={[s.body, { fontWeight: '700' }, muted && { color: C.mute }]}>{f.name}</Text>
         <Sub>{[when, muted ? '' : f.place].filter(Boolean).join(' · ')}</Sub>

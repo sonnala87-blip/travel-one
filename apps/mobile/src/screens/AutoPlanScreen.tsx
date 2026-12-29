@@ -59,7 +59,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { priceText, won } from '../format';
 import { isTransportItem, saveBooking, useBooking } from '../bookingState';
 import { CheckedNotes, DataLevelNote, GiftList, OffSeasonBox, OffSeasonNote, SeasonCard } from '../ui/RegionInfo';
-import { Banner, Button, Card, Chip, Field, H, Row, Screen, Sub, s, useScreenScroll } from '../ui/kit';
+import { Banner, Button, Card, Chip, Field, H, Row, Screen, Sub, em, plain, s, useScreenScroll } from '../ui/kit';
 import { TierBar, TierTag, TIER_START, sortWord, type SortLabels, type TierState } from '../ui/TierBar';
 import { MapTag, PinMap, type Pin } from '../ui/PinMap';
 import { ChoiceChip } from '../ui/StopsEditor';
@@ -223,7 +223,7 @@ export function AutoPlanScreen() {
     setMissing((m) => (!m ? m : !problem ? null : m.field === problem.field && m.msg === problem.msg ? m : { ...problem, n: m.n }));
   }, [problem?.field, problem?.msg]); // eslint-disable-line react-hooks/exhaustive-deps
   const mark = (f: Field) => (missing?.field === f ? { borderWidth: 2.5, borderColor: C.spent, borderRadius: C.radius + 2 } : null);
-  const missText = (f: Field) => (missing?.field === f ? <Text testID={`auto-missing-${f}`} style={{ color: C.spent, fontWeight: '800', marginBottom: 6 }}>⚠️ {missing.msg}</Text> : null);
+  const missText = (f: Field) => (missing?.field === f ? <Text testID={`auto-missing-${f}`} style={{ color: C.spent, fontWeight: '800', marginBottom: 6 }}>{missing.msg}</Text> : null);
 
   const run = async (fn: () => Promise<void>) => {
     setError(null);
@@ -371,8 +371,8 @@ export function AutoPlanScreen() {
               </Text>
               <Sub>
                 예산 {won(req.budget)}
-                {flight ? ` · ${flight.skipped ? '🕓' : flight.mode ? DOMESTIC_MODE_ICON[flight.mode] : '✈️'} ${flight.airline}` : ''}
-                {hotel && step === 'courses' ? ` · 🏨 ${hotel.name}` : ''}
+                {flight ? ` · ${em(flight.skipped ? '🕓' : flight.mode ? DOMESTIC_MODE_ICON[flight.mode] : '✈️')}${flight.airline}` : ''}
+                {hotel && step === 'courses' ? ` · ${em('🏨')}${hotel.name}` : ''}
               </Sub>
             </View>
             <Button small kind="ghost" title="‹ 이전" onPress={back} testID="auto-back" />
@@ -391,7 +391,7 @@ export function AutoPlanScreen() {
           {planPrefs ? <Banner tone="ok" text={`여행 돌아보기에서 고른 대로 짜요: ${describePlanPrefs(planPrefs).slice(0, 3).join(' · ')}`} /> : null}
           {prefs ? <Banner tone="review" text={`지난 여행 ${prefs.trips}번의 기록을 반영해 코스를 짜요 (하루 평균 ${prefs.stopsPerDay}곳${prefs.avoid.length ? `, 지난번에 뺀 곳 ${prefs.avoid.length}곳 제외` : ''}).`} /> : null}
           <ScrollJump target={missing ? fieldRefs.current[missing.field] : null} n={missing?.n ?? 0} />
-          <CoachSpot id="form">
+          <CoachSpot id="form" style={{ gap: C.gap }}>
           <View ref={(r) => void (fieldRefs.current.where = r)} collapsable={false} style={mark('where')}>
           <Card>
             {missText('where')}
@@ -496,7 +496,7 @@ export function AutoPlanScreen() {
             <Spot key={f.id} on={fi === 0}>
               <Card onPress={() => setFlightMark(f.id)} testID={`ground-${f.mode}`} style={flightMark === f.id ? markStyle() : undefined}>
                 <Row style={{ alignItems: 'center', gap: 10 }}>
-                  <Text style={{ fontSize: 28 }}>{f.mode ? DOMESTIC_MODE_ICON[f.mode] : '🚆'}</Text>
+                  {C.icon === 'emoji' ? <Text style={{ fontSize: 28 }}>{f.mode ? DOMESTIC_MODE_ICON[f.mode] : '🚆'}</Text> : null}
                   <View style={{ flex: 1 }}>
                     <Row style={{ justifyContent: 'flex-start', gap: 6 }}>
                       <Text style={[s.body, { fontWeight: '800', fontSize: 17 }]}>{f.airline}</Text>
@@ -581,8 +581,8 @@ export function AutoPlanScreen() {
               }}
               badge={
                 <>
-                  <MapTag text={`🏨 ${req.city} 호텔 ${shownHotels.length}곳`} />
-                  {sources.hotels === 'sample' ? <MapTag tone="review" text="예시 데이터 (실제 가격 아님)" /> : sources.hotels === 'live' ? <MapTag tone="ok" text="✅ 실제 호텔 검색" /> : sources.hotels === 'checked' ? <MapTag tone="ok" text="실제 숙소 · 위치 확인함" /> : null}
+                  <MapTag text={`${em('🏨')}${req.city} 호텔 ${shownHotels.length}곳`} />
+                  {sources.hotels === 'sample' ? <MapTag tone="review" text="예시 데이터 (실제 가격 아님)" /> : sources.hotels === 'live' ? <MapTag tone="ok" text="실제 호텔 검색" /> : sources.hotels === 'checked' ? <MapTag tone="ok" text="실제 숙소 · 위치 확인함" /> : null}
                 </>
               }
             />
@@ -607,9 +607,9 @@ export function AutoPlanScreen() {
               <Row style={{ alignItems: 'flex-start', gap: 10 }}>
                 <View style={{ alignItems: 'center', gap: 4 }}>
                   <View style={{ width: 26, height: 26, borderRadius: 13, borderWidth: 2.5, borderColor: C.accent, backgroundColor: hotelPin === hi ? C.accent : C.card, alignItems: 'center', justifyContent: 'center' }} testID={`hotel-num-${hi + 1}`}>
-                    <Text style={{ fontWeight: '900', fontSize: 12, color: hotelPin === hi ? C.onBtn : C.accent }}>{hi + 1}</Text>
+                    <Text style={{ fontWeight: '900', fontSize: 12, color: hotelPin === hi ? C.onAccent : C.accent }}>{hi + 1}</Text>
                   </View>
-                  <Text style={{ fontSize: 24 }}>{h.emoji}</Text>
+                  {C.icon === 'emoji' ? <Text style={{ fontSize: 24 }}>{h.emoji}</Text> : null}
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={[s.body, { fontWeight: '800' }]}>{h.name}</Text>
@@ -632,8 +632,8 @@ export function AutoPlanScreen() {
                 </View>
               </Row>
               <Row style={{ marginTop: 6 }}>
-                <Sub>{h.priceEstimated ? `가격 확인 전 · 예산에는 1박 ${won(h.nightlyRate)}으로 넣어요` : `1박 ${won(h.nightlyRate)} × ${h.nights}박 × ${h.rooms}실`}</Sub>
-                <Text style={[s.body, s.num]}>{won(h.totalPrice)}</Text>
+                <Sub style={{ flex: 1 }}>{h.priceEstimated ? `가격 확인 전 · 예산에는 1박 ${won(h.nightlyRate)}으로 넣어요` : `1박 ${won(h.nightlyRate)} × ${h.nights}박 × ${h.rooms}실`}</Sub>
+                <Text style={[s.body, s.num, { flexShrink: 0 }]}>{won(h.totalPrice)}</Text>
               </Row>
               <PriceNote live={sources.hotels === 'live'} at={searchedAt} basis={h.priceBasis} estimated={h.priceEstimated} what="호텔" url={hotelBookingUrl(h, req.city)} />
             </Card>
@@ -690,7 +690,7 @@ function TripLengthChips({ start, days, onNights }: { start: string; days: numbe
     <>
       {days > 0 ? (
         <Text style={[s.body, { fontWeight: '800', marginBottom: 6, color: C.accentInk }]} testID="auto-length">
-          📅 {nights === 0 ? '당일치기' : `${nights}박 ${days}일`} · {md(start)} 출발
+          {em('📅')}{nights === 0 ? '당일치기' : `${nights}박 ${days}일`} · {md(start)} 출발
         </Text>
       ) : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
@@ -775,7 +775,7 @@ function Leg({ label, leg }: { label: string; leg: FlightOffer['outbound'] }) {
   const nextDay = leg.arriveAt.slice(0, 10) !== leg.departAt.slice(0, 10) ? ' (+1)' : '';
   return (
     <Row style={{ marginTop: 6, justifyContent: 'flex-start', gap: 8 }}>
-      <Sub style={{ width: 44 }}>{label}</Sub>
+      <Sub style={{ width: 56 }}>{label}</Sub>
       <View style={{ flex: 1 }}>
         <Text style={[s.body, s.num]}>
           {md(leg.departAt)} {leg.departAt.slice(11)} {leg.from} → {leg.arriveAt.slice(11)}
@@ -839,7 +839,7 @@ function CourseCard({ c, req, flight, hotel, open, onToggle, onChoose, fromTrip,
         <TierTag t={tier} />
         <Row>
           <Text style={[s.body, { fontWeight: '800', fontSize: 17, flex: 1 }]}>
-            {c.emoji} {c.title}
+            {plain(`${c.emoji} ${c.title}`)}
           </Text>
           <SelectButton on={open} onPress={onChoose} testID={`course-select-${c.theme}`} />
         </Row>
@@ -849,7 +849,7 @@ function CourseCard({ c, req, flight, hotel, open, onToggle, onChoose, fromTrip,
         {c.recommended ? <Text style={[s.sub, { color: C.free, fontWeight: '700', marginTop: 2 }]}>⭐ {c.recommended}</Text> : null}
         <Sub>{c.summary}</Sub>
         {placeDataLevel(req.country, req.city) === 'checked' ? null : <DataLevelNote country={req.country} city={req.city} short />}
-        <Sub style={{ marginTop: 4 }}>📍 {c.highlights.join(' · ')}</Sub>
+        <Sub style={{ marginTop: 4 }}>{em('📍')}{c.highlights.join(', ')}</Sub>
         <Row style={{ marginTop: 8, gap: 8 }}>
           <Sub style={{ flex: 1 }}>
             {isDomesticGround(req) ? '교통' : '항공'} {won(b.flight)} + 숙박 {won(b.hotel)} + 현지 {won(b.activities)}
@@ -913,7 +913,7 @@ function CourseCard({ c, req, flight, hotel, open, onToggle, onChoose, fromTrip,
                     const gap = prevEnd && st.travel ? toMin(st.start) - st.travel.minutes - toMin(prevEnd) : 0;
                     return (
                       <View key={`${st.placeId}-${i}`}>
-                        {gap >= 90 ? <Sub style={{ marginLeft: 52, fontStyle: 'italic' }}>☕ 자유 시간 {dur(gap)}</Sub> : null}
+                        {gap >= 90 ? <Sub style={{ marginLeft: 52, fontStyle: 'italic' }}>{em('☕')}자유 시간 {dur(gap)}</Sub> : null}
                         {st.travel ? (
                           <Pressable
                             onPress={() => {
@@ -926,7 +926,7 @@ function CourseCard({ c, req, flight, hotel, open, onToggle, onChoose, fromTrip,
                             style={({ pressed }) => ({ marginLeft: 52, marginTop: 6, paddingVertical: 5, paddingHorizontal: 10, borderRadius: 10, borderWidth: 1, borderStyle: 'dashed', borderColor: C.line, backgroundColor: pressed ? C.tint : C.tint, flexDirection: 'row', alignItems: 'center', gap: 6 })}
                           >
                             <Text style={[s.sub, { flex: 1, color: C.ink }]}>
-                              ┆ {i === 0 ? '🏨 호텔에서 ' : ''}{MODE_ICON[st.travel.mode]} {st.travel.mode} {st.travel.minutes}분{st.travel.km ? ` · ${st.travel.km}km` : ''}
+                              {i === 0 ? `${em('🏨')}호텔에서 ` : ''}{em(MODE_ICON[st.travel.mode])}{st.travel.mode} {st.travel.minutes}분{st.travel.km ? ` · ${st.travel.km}km` : ''}
                               {st.travel.cost ? ` · ${won(st.travel.cost)}` : ''}
                             </Text>
                             <Text style={[s.sub, { color: C.accent, fontWeight: '700' }]}>{st.travel.mode === '대중교통' ? '타는 곳·요금 ›' : '길·대안 ›'}</Text>
@@ -940,13 +940,14 @@ function CourseCard({ c, req, flight, hotel, open, onToggle, onChoose, fromTrip,
                           <Pressable onPress={() => showStop(d, i)} accessibilityRole="button" testID={`stop-${c.theme}-${d.day}-${i}`} style={({ pressed }) => [{ flex: 1, flexDirection: 'row', alignItems: 'flex-start', gap: 6, borderRadius: 8 }, pressed && { opacity: 0.7 }]}>
                             <View style={{ flex: 1 }}>
                               <Text style={[s.body, { fontWeight: '700' }]}>
-                                {st.emoji} {st.meal ? `${MEAL[st.meal]} · ` : ''}
+                                {C.icon === 'emoji' ? `${st.emoji} ` : ''}
+                                {st.meal ? `${MEAL[st.meal]} · ` : ''}
                                 {st.name}
                               </Text>
                               <Sub>
-                                {[st.area, st.note, st.rating ? `★ ${st.rating}` : '', st.hours ? `🕘 ${st.hours}` : '', `~${st.end}`, st.placeId?.startsWith('generic-') ? `예상 ${won(st.cost)}` : priceText(st.cost, st.costUnknown)].filter(Boolean).join(' · ')}
+                                {[st.area, st.note, st.rating ? `★ ${st.rating}` : '', st.hours ? st.hours : '', `~${st.end}`, st.placeId?.startsWith('generic-') ? `예상 ${won(st.cost)}` : priceText(st.cost, st.costUnknown)].filter(Boolean).join(' · ')}
                               </Sub>
-                              {st.tip ? <Sub style={{ color: C.accent }}>💡 {st.tip}</Sub> : null}
+                              {st.tip ? <Sub style={{ color: C.accent }}>{em('💡')}{st.tip}</Sub> : null}
                               {st.offSeason ? <OffSeasonNote text={st.offSeason} /> : null}
                             </View>
                             {editDay === d.day ? null : <Text style={[s.sub, { alignSelf: 'center' }]}>›</Text>}
@@ -965,7 +966,7 @@ function CourseCard({ c, req, flight, hotel, open, onToggle, onChoose, fromTrip,
                   })}
                   {d.backToHotel ? (
                     <Sub style={{ marginLeft: 52 }}>
-                      🏨 호텔로 {MODE_ICON[d.backToHotel.mode]} {d.backToHotel.minutes}분
+                      {em('🏨')}호텔로 {em(MODE_ICON[d.backToHotel.mode])}{d.backToHotel.minutes}분
                     </Sub>
                   ) : null}
                 </View>
@@ -977,11 +978,11 @@ function CourseCard({ c, req, flight, hotel, open, onToggle, onChoose, fromTrip,
               {c.restaurants.length === 0 ? <Sub>이 도시는 아직 맛집 정보가 없어요. 근처 식당 예상 비용만 넣었어요.</Sub> : null}
               {c.restaurants.map((r) => (
                 <Pressable key={r.placeId} onPress={() => showPlace(r.placeId)} accessibilityRole="button" testID={`food-${c.theme}-${r.placeId}`} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: C.soft }}>
-                  <Text style={{ fontSize: 24 }}>{r.emoji}</Text>
+                  {C.icon === 'emoji' ? <Text style={{ fontSize: 24 }}>{r.emoji}</Text> : null}
                   <View style={{ flex: 1 }}>
                     <Text style={[s.body, { fontWeight: '700' }]}>{r.name}</Text>
-                    <Sub>{[r.note, r.area, r.rating ? `★ ${r.rating}` : '', r.hours ? `🕘 ${r.hours}` : ''].filter(Boolean).join(' · ')}</Sub>
-                    {r.tip ? <Sub style={{ color: C.accent }}>💡 {r.tip}</Sub> : null}
+                    <Sub>{[r.note, r.area, r.rating ? `★ ${r.rating}` : '', r.hours ? r.hours : ''].filter(Boolean).join(' · ')}</Sub>
+                    {r.tip ? <Sub style={{ color: C.accent }}>{em('💡')}{r.tip}</Sub> : null}
                   </View>
                   <View style={{ alignItems: 'flex-end' }}>
                     <Text style={[s.sub, s.num, { color: C.ink }]}>{priceText(r.cost, r.costUnknown)}</Text>
@@ -1099,7 +1100,7 @@ function PriceNote({ live, at, what, url, basis, estimated }: { live: boolean; a
 
 function SourceBadge({ source, live }: { source?: DataSource; live: string }) {
   if (!source) return null;
-  return source === 'live' ? <Banner tone="ok" text={`✅ ${live}`} /> : <Banner tone="review" text="테스트 버전이라 예시 가격·장소를 보여 드려요. 정식 버전에서는 실제 항공권·호텔 가격으로 바뀌어요. 각 카드의 '예약 사이트 ↗'에서 실제 가격을 볼 수 있어요." />;
+  return source === 'live' ? <Banner tone="ok" text={live} /> : <Banner tone="review" text="테스트 버전이라 예시 가격·장소를 보여 드려요. 정식 버전에서는 실제 항공권·호텔 가격으로 바뀌어요. 각 카드의 '예약 사이트 ↗'에서 실제 가격을 볼 수 있어요." />;
 }
 
 /** 호텔 지도의 시내 중심 (예시 데이터에 있는 도시만). */
@@ -1129,7 +1130,7 @@ function CourseMap({ course, hotel, day, onDay, focus, onStop, source }: { cours
         onPress={(i) => d && i > 0 && onStop(course.id, d.day, i - 1)}
         badge={
           <>
-            <MapTag text={`${course.emoji} ${course.title}`} />
+            <MapTag text={plain(`${course.emoji} ${course.title}`)} />
             {d ? <MapTag text={`${d.day + 1}일차 · ${d.stops.length}곳 · ${d.distanceKm}km · 이동 ${minutes}분`} /> : null}
             {source === 'sample' ? <MapTag tone="review" text="예시 데이터" /> : source === 'checked' ? <MapTag tone="ok" text="실제 장소 · 위치 확인함" /> : null}
           </>
@@ -1205,7 +1206,7 @@ function OwnHotelPicker({ draft, providers, text, onText, pick, onPick }: { draf
       <View testID="own-hotel-picked" style={{ marginTop: 10, padding: 12, borderRadius: C.radiusSm, borderWidth: 2, borderColor: C.accent, backgroundColor: C.tint }}>
         <Row>
           <View style={{ flex: 1 }}>
-            <Text style={[s.body, { fontWeight: '800' }]}>🏨 {pick.name}</Text>
+            <Text style={[s.body, { fontWeight: '800' }]}>{em('🏨')}{pick.name}</Text>
             {pick.area ? <Sub>{pick.area}</Sub> : null}
             {pick.note ? <Sub style={{ color: C.spent }}>{pick.note}</Sub> : <Sub>이 숙소에서 출발하는 코스로 짜요.</Sub>}
           </View>
@@ -1219,7 +1220,7 @@ function OwnHotelPicker({ draft, providers, text, onText, pick, onPick }: { draf
       {loading && q ? <Sub>찾는 중…</Sub> : null}
       {hits.map((h) => (
         <Pressable key={h.id} onPress={() => (onPick({ name: h.name, lat: h.lat, lng: h.lng, area: h.area }), onText(h.name))} testID={`own-hotel-hit-${h.id}`} accessibilityRole="button" style={({ pressed }) => ({ paddingVertical: 10, paddingHorizontal: 12, borderRadius: C.radiusSm, borderWidth: 1, borderColor: C.line, backgroundColor: pressed ? C.soft : C.card, marginBottom: 6 })}>
-          <Text style={[s.body, { fontWeight: '700' }]}>{h.emoji ?? '🏨'} {h.name}</Text>
+          <Text style={[s.body, { fontWeight: '700' }]}>{em(h.emoji ?? '🏨')}{h.name}</Text>
           <Sub>{h.area}{h.stars ? ` · ${'★'.repeat(h.stars)}` : ''}{h.distanceKm != null ? ` · 중심까지 ${h.distanceKm}km` : ''}</Sub>
         </Pressable>
       ))}

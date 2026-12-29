@@ -10,6 +10,7 @@
    `upload.jks`와 비밀번호는 안전한 곳에 따로 보관 (잃어버리면 Play 고객센터에서 재설정해야 함).
 3. 저장소 **Settings > Secrets and variables > Actions** 에 넣기
    - Secrets: `ANDROID_UPLOAD_KEYSTORE_BASE64`(upload.b64 내용), `ANDROID_UPLOAD_KEYSTORE_PASSWORD`, `ANDROID_UPLOAD_KEY_ALIAS`(upload), `ANDROID_UPLOAD_KEY_PASSWORD`
+   - Secrets: `GOOGLE_MAPS_ANDROID_KEY` (지도 표시 전용 키. Maps SDK for Android만, 우리 앱 지문만 허용하도록 제한한 것. 다른 키는 앱에 넣지 않음)
    - Variables: `PROD_API_URL` (운영 서버 주소)
 4. **테스터 12명** 모으기 (구글 계정 이메일). 14일 동안 설치한 상태를 유지해야 함.
 5. 개인정보처리방침의 **문의 이메일** 정하기.

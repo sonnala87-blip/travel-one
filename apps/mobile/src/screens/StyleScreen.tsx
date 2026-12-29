@@ -436,8 +436,8 @@ export function WidgetEditor({ widgets, onToggle, onMove, onReorder, hide }: { w
             <Arrow label="▼" disabled={i === widgets.length - 1} onPress={() => onMove(w, 1)} testID={`widget-down-${w}`} />
           </>
         ) : null}
-        <Pressable onPress={() => onToggle(w)} accessibilityRole="switch" accessibilityState={{ checked: shown }} testID={`widget-toggle-${w}`} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, backgroundColor: shown ? C.btn : C.soft }}>
-          <Text style={{ color: shown ? C.onBtn : C.ink, fontWeight: '700', fontSize: 13 }}>{shown ? '켜짐' : '꺼짐'}</Text>
+        <Pressable onPress={() => onToggle(w)} accessibilityRole="switch" accessibilityState={{ checked: shown }} testID={`widget-toggle-${w}`} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, backgroundColor: shown ? C.sel : C.soft }}>
+          <Text style={{ color: shown ? C.onSel : C.ink, fontWeight: '700', fontSize: 13 }}>{shown ? '켜짐' : '꺼짐'}</Text>
         </Pressable>
       </View>
     );

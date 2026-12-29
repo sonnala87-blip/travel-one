@@ -251,7 +251,7 @@ export function LeftoverSuggest({ open, onClose, onManual }: { open: boolean; on
               <Text style={[s.body, s.num, { fontSize: 20 }]}>{won(remaining)}</Text>
             </Row>
             <Row style={{ marginTop: 4 }}>
-              <Sub>추천 기준 {share}% (일정 재설계에서 바꿀 수 있어요)</Sub>
+              <Sub style={{ flex: 1 }}>추천 기준 {share}% (일정 재설계에서 바꿀 수 있어요)</Sub>
               <Text style={[s.body, s.num, { color: C.accentInk }]}>{won(usable)}</Text>
             </Row>
             {remaining === 0 ? <Sub style={{ marginTop: 6, color: C.spent }}>지금은 남는 예산이 없어요. 제안을 넣으면 예산을 넘을 수 있어요.</Sub> : null}

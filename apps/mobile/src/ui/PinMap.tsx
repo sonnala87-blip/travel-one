@@ -147,7 +147,8 @@ function GoogleMap({ pins, height = 210, line, selected, onPress, badge, focusLe
       initialRegion={{ ...at[0], latitudeDelta: 0.06, longitudeDelta: 0.06 }}
       mapPadding={padding}
       customMapStyle={C.dark ? NIGHT : undefined}
-      onMapReady={() => setReady(true)}
+      // iOS(Apple 지도)는 onMapLoaded를 보내지 않아서 준비되면 뜬 것으로 본다
+      onMapReady={() => (setReady(true), Platform.OS !== 'android' && (loaded.current = true))}
       onMapLoaded={() => (loaded.current = true)}
       toolbarEnabled={false}
       rotateEnabled={false}

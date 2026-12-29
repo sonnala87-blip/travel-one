@@ -42,14 +42,37 @@ function fromPlace(p: Place, item: PlanItem): CourseStop {
   };
 }
 
-/** 하루치 항목마다 상세 보기 대상. */
-export function detailTargets(items: PlanItem[], day: number, opts: { country?: string; city?: string; snap?: TripPlaces }): Array<PlaceDetailTarget & { flight: boolean }> {
+/** 예시 여행에만 나오고 장소 목록에는 없는 곳. */
+const SAMPLE_SPOTS: Record<string, { lat: number; lng: number }> = { '츠키지 장외시장': { lat: 35.66551, lng: 139.77073 } };
+
+const norm = (x: string) => x.replace(/\s|\([^)]*\)|·/g, '');
+/** 직접 넣은 일정을 이 도시 장소와 잇는다: 이름이 같은 곳 → 장소 칸이 같은 곳 → 이름이 들어 있는 곳 (세 글자부터). */
+function matchPlace(places: Place[], item: PlanItem, name: string, city: string): Place | undefined {
+  const exact = places.find((x) => x.name === name) ?? (item.place ? places.find((x) => x.name === item.place) : undefined);
+  if (exact || item.category === '교통' || item.category === '숙박' || item.transport === '항공') return exact;
+  const title = norm(name);
+  // 장소 칸에 도시 이름만 적혀 있으면 어디인지 모르는 것이다 ('오사카'를 오사카성으로 잇지 않는다)
+  const spot = item.place && norm(item.place) !== norm(city) ? norm(item.place) : '';
+  return places.find((x) => {
+    const n = norm(x.name);
+    return n.length >= 3 && (title.includes(n) || (spot.length >= 3 && (spot.includes(n) || n.startsWith(spot))));
+  });
+}
+
+/** 그날 묵는 숙소: 그날까지 체크인한 것 중 마지막, 없으면 첫 숙소. */
+function lodgingFor(items: PlanItem[], day: number): PlanItem | undefined {
+  const all = items.filter((i) => i.category === '숙박');
+  return all.filter((i) => i.day <= day).sort((a, b) => b.day - a.day)[0] ?? all[0];
+}
+
+/** 하루치 항목마다 상세 보기 대상. guess: 위치를 몰라 도시 가운데로 둔 곳. */
+export function detailTargets(items: PlanItem[], day: number, opts: { country?: string; city?: string; snap?: TripPlaces }): Array<PlaceDetailTarget & { flight: boolean; guess: boolean }> {
   const country = opts.snap?.country ?? opts.country ?? '';
   const city = opts.snap?.city ?? opts.city ?? '';
   const info = cityInfoFor(country, city);
   const center = info.center;
   const places = city ? placesFor(country, city) : [];
-  const hotelName = opts.snap?.hotel.name ?? items.find((i) => i.category === '숙박')?.title.replace(/\s*체크인.*$/, '') ?? '숙소';
+  const hotelName = opts.snap?.hotel.name ?? lodgingFor(items, day)?.title.replace(/\s*체크인.*$/, '') ?? '숙소';
   const hotel = { name: hotelName, emoji: '🏨', lat: opts.snap?.hotel.lat ?? center.lat, lng: opts.snap?.hotel.lng ?? center.lng };
   const list = items.filter((i) => i.day === day);
   const stops: CourseStop[] = list.map((item) => {
@@ -57,8 +80,9 @@ export function detailTargets(items: PlanItem[], day: number, opts: { country?: 
     const meal = /^점심/.test(item.title) ? 'lunch' : /^저녁/.test(item.title) ? 'dinner' : /^간식/.test(item.title) ? 'snack' : undefined;
     const snap = opts.snap?.stops.find((x) => x.day === day && x.name === name);
     if (snap) return { ...snap, start: item.time ?? snap.start, cost: item.estimatedCost };
-    const p = places.find((x) => x.name === name);
-    if (p) return { ...fromPlace(p, item), ...(meal ? { meal } : {}) };
+    const p = matchPlace(places, item, name, city);
+    if (p) return { ...fromPlace(p, item), name: p.name === name ? p.name : item.title, ...(meal ? { meal } : {}) };
+    const spot = item.place ? SAMPLE_SPOTS[item.place] : undefined;
     const isHotel = item.category === '숙박';
     const isFlight = item.transport === '항공';
     return {
@@ -70,18 +94,20 @@ export function detailTargets(items: PlanItem[], day: number, opts: { country?: 
       end: item.time ?? '',
       cost: item.estimatedCost,
       note: [item.category, item.transport].filter(Boolean).join(' · '),
-      lat: isHotel ? hotel.lat : center.lat,
-      lng: isHotel ? hotel.lng : center.lng,
+      lat: spot?.lat ?? (isHotel ? hotel.lat : center.lat),
+      lng: spot?.lng ?? (isHotel ? hotel.lng : center.lng),
       address: isFlight ? info.airportName : `${city} ${item.place ?? ''}`.trim(),
       approximateAddress: true,
     };
   });
-  const pts = stops.map((x) => ({ lat: x.lat, lng: x.lng, name: x.name, emoji: x.emoji }));
+  const guess = stops.map((x) => x.lat === center.lat && x.lng === center.lng);
+  const pts = stops.map((x, i) => ({ lat: x.lat, lng: x.lng, name: x.name, emoji: x.emoji, ...(guess[i] ? { query: `${list[i].place ?? x.name} ${city}`.trim() } : {}) }));
+  const hotelGuess = hotel.lat === center.lat && hotel.lng === center.lng;
   // 항공편은 길 안내 출발점이 될 수 없다: 그 앞의 장소, 없으면 숙소에서 출발
   const isFlight = (i: number) => list[i]?.transport === '항공';
   const fromOf = (i: number) => {
     for (let k = i - 1; k >= 0; k--) if (!isFlight(k)) return pts[k];
-    return hotel;
+    return hotelGuess ? { ...hotel, query: /숙소$/.test(hotelName) ? city : `${hotelName} ${city}`.trim() } : hotel;
   };
   return stops.map((st, i) => ({
     stop: st,
@@ -93,5 +119,6 @@ export function detailTargets(items: PlanItem[], day: number, opts: { country?: 
     city,
     info,
     flight: isFlight(i),
+    guess: guess[i],
   }));
 }

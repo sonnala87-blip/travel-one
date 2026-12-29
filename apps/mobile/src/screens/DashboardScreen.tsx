@@ -30,20 +30,20 @@ export function DashboardScreen() {
         <View style={{ marginTop: 14 }}>
           <Bar
             parts={[
-              { value: sm.actualSpent, color: C.spent },
-              { value: sm.scheduled, color: C.scheduled },
-              { value: sm.essentialUpcoming, color: C.essential },
-              { value: sm.reserve, color: C.reserve },
-              { value: Math.max(0, sm.freeToSpend), color: C.free },
+              { value: sm.actualSpent, color: C.bars[0] },
+              { value: sm.scheduled, color: C.bars[1] },
+              { value: sm.essentialUpcoming, color: C.bars[2] },
+              { value: sm.reserve, color: C.bars[3] },
+              { value: Math.max(0, sm.freeToSpend), color: C.bars[4] },
             ]}
           />
         </View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 10, gap: 12 }}>
           {[
-            ['실제 지출', sm.actualSpent, C.spent],
-            ['결제 예정', sm.scheduled, C.scheduled],
-            ['남은 일정', sm.essentialUpcoming, C.essential],
-            ['비상금', sm.reserve, C.reserve],
+            ['실제 지출', sm.actualSpent, C.bars[0]],
+            ['결제 예정', sm.scheduled, C.bars[1]],
+            ['남은 일정', sm.essentialUpcoming, C.bars[2]],
+            ['비상금', sm.reserve, C.bars[3]],
           ].map(([label, v, color]) => (
             <View key={label as string} style={{ minWidth: '40%' }}>
               <Row style={{ justifyContent: 'flex-start', gap: 6 }}>

@@ -10,7 +10,7 @@ import { useNavigation } from '@react-navigation/native';
 import { stopForDay, transferOnDay, type ItineraryItem } from '@travel-one/core';
 import { useApp } from '../store';
 import { won } from '../format';
-import { Banner, Button, Card, H, Row, Screen, Sub, s } from '../ui/kit';
+import { Banner, Button, Card, H, Row, Screen, Sub, em, s } from '../ui/kit';
 import { C } from '../ui/theme';
 import type { Nav } from '../navigation';
 import { useBooking } from '../bookingState';
@@ -137,7 +137,7 @@ export function BookFlowScreen() {
       </Row>
       <Card>
         <H>
-          {st.icon} {step + 1}단계 · {st.label} 예약
+          {em(st.icon)}{step + 1}단계 · {st.label} 예약
         </H>
         <Sub>{list.length ? `예약 사이트에서 예약한 뒤 '예약 완료'를 눌러 주세요. ${left ? `남은 ${left}건` : '이 단계는 다 했어요'}` : st.empty}</Sub>
         {list.map((b) => {
@@ -157,8 +157,8 @@ export function BookFlowScreen() {
                     <Text style={{ fontWeight: '800', color: C.accentInk }}>{x.label} ↗</Text>
                   </Pressable>
                 ))}
-                <Pressable onPress={() => toggle(b.key)} accessibilityRole="checkbox" accessibilityState={{ checked: ok }} testID={`book-done-${b.key}`} style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: C.radiusSm, backgroundColor: ok ? C.free : C.soft }}>
-                  <Text style={{ fontWeight: '800', color: ok ? '#ffffff' : C.ink }}>{ok ? '✓ 예약 완료' : '예약 완료 표시'}</Text>
+                <Pressable onPress={() => toggle(b.key)} accessibilityRole="checkbox" accessibilityState={{ checked: ok }} testID={`book-done-${b.key}`} style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: C.radiusSm, backgroundColor: ok ? C.sel : C.soft }}>
+                  <Text style={{ fontWeight: '800', color: ok ? C.onSel : C.ink }}>{ok ? '✓ 예약 완료' : '예약 완료 표시'}</Text>
                 </Pressable>
               </Row>
             </View>

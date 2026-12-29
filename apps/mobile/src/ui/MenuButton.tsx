@@ -16,9 +16,9 @@ export function MenuButton({ scope, light }: { scope?: string; light?: boolean }
         accessibilityRole="button"
         accessibilityLabel="내 메뉴 (더보기)"
         testID="header-menu"
-        style={{ width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginRight: 10, backgroundColor: light ? 'rgba(0,0,0,0.25)' : 'transparent', borderWidth: light ? 1.5 : 0, borderColor: 'rgba(255,255,255,0.8)' }}
+        style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', marginRight: 6, backgroundColor: light ? 'rgba(0,0,0,0.25)' : 'transparent', borderWidth: light ? 1.5 : 0, borderColor: 'rgba(255,255,255,0.8)' }}
       >
-        <Ionicons name="person-circle-outline" size={light ? 22 : 28} color={light ? '#fff' : C.ink} />
+        <Ionicons name="person-outline" size={light ? 20 : 24} color={light ? '#fff' : C.ink} />
       </Pressable>
     </CoachSpot>
   );

@@ -14,7 +14,6 @@ import {
   View,
 } from "react-native";
 import {
-  directionsUrl,
   planFromTravel,
   type TransitLeg,
   type TransitPlan,
@@ -26,6 +25,7 @@ import { useBackHandler } from "../backNav";
 import { won } from "../format";
 import { Button, Card, H, Row, Sub, s } from "./kit";
 import { C } from "./theme";
+import { RouteButton } from "./RouteButton";
 
 type Pt = { lat: number; lng: number; name: string; emoji?: string };
 
@@ -274,16 +274,7 @@ function Body({
         <Card>
           <Sub>ⓘ {plan.notice}</Sub>
           <View style={{ marginTop: 8 }}>
-            <Button
-              small
-              title="🧭 Google 지도에서 실시간 길찾기"
-              onPress={() =>
-                Linking.openURL(
-                  directionsUrl(req.from, req.to, req.travel.mode),
-                ).catch(() => {})
-              }
-              testID="transit-open-maps"
-            />
+            <RouteButton title="지도 앱에서 실시간 길찾기" from={req.from} to={req.to} mode={req.travel.mode} testID="transit-open-maps" />
           </View>
         </Card>
       </ScrollView>

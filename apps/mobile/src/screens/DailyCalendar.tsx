@@ -59,7 +59,7 @@ export function DailyCalendar() {
                 onPress={() => pick(c.day)}
                 testID={`cal-${c.date}`}
                 accessibilityLabel={`${c.date} 예산 ${won(c.limit)}, 쓴 돈 ${won(c.spent)}`}
-                style={{ flex: 1, minHeight: 54, borderRadius: 8, padding: 4, backgroundColor: c.when === 'future' && !c.spent ? C.soft2 : TONE[c.level].bg, borderWidth: c.day === sel ? 2 : c.when === 'today' ? 1 : 0, borderColor: c.day === sel ? C.btn : C.accent }}
+                style={{ flex: 1, minHeight: 54, borderRadius: 8, padding: 4, backgroundColor: c.when === 'future' && !c.spent ? C.soft2 : TONE[c.level].bg, borderWidth: c.day === sel ? 2 : c.when === 'today' ? 1 : 0, borderColor: c.day === sel ? C.sel : C.accent }}
               >
                 <Text style={[s.body, { fontSize: 13, fontWeight: c.when === 'today' ? '700' : '500' }]}>
                   {Number(c.date.slice(8))}

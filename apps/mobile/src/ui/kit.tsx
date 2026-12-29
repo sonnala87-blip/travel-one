@@ -69,12 +69,12 @@ export function Screen({ children, scroll = true, sticky, onScrolled }: { childr
   const [first, ...rest] = React.Children.toArray(children);
   return (
     <ScreenScrollCtx.Provider value={api}>
-      <ScrollView ref={ref} style={s.screen} contentContainerStyle={[s.screenPad, kb ? { paddingBottom: 48 + kb } : null]} scrollEnabled={!locked} keyboardShouldPersistTaps="handled" scrollEventThrottle={32} stickyHeaderIndices={sticky ? [0] : undefined} onScroll={(e) => {
+      <ScrollView ref={ref} style={s.screen} contentContainerStyle={[s.screenPad, sticky ? { paddingTop: 0 } : null, kb ? { paddingBottom: 48 + kb } : null]} scrollEnabled={!locked} keyboardShouldPersistTaps="handled" scrollEventThrottle={32} stickyHeaderIndices={sticky ? [0] : undefined} onScroll={(e) => {
         offset.current = e.nativeEvent.contentOffset.y;
         const p = offset.current > 40;
         if (onScrolled && p !== past.current) (past.current = p, onScrolled(p));
       }}>
-        {first ? <CoachSpot id="content">{sticky ? <View style={{ backgroundColor: C.bg, marginHorizontal: -16, paddingHorizontal: 16, marginTop: -16, paddingTop: 8, paddingBottom: 6 }}>{first}</View> : first}</CoachSpot> : null}
+        {first ? <CoachSpot id="content">{sticky ? <View style={{ backgroundColor: C.bg, marginHorizontal: -16, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 6 }}>{first}</View> : first}</CoachSpot> : null}
         {rest}
       </ScrollView>
     </ScreenScrollCtx.Provider>
@@ -106,12 +106,21 @@ export function Card({ children, style, onPress, testID, tone }: { children: Rea
   );
 }
 
+/** 숫자·시각처럼 제목 글꼴을 쓰지 않을 큰 글자. */
+export const NUM_FONT = Platform.OS === 'ios' ? 'System' : 'sans-serif';
+
+const LEAD_EMOJI = /^(?:[\u231A-\u23FF\u2600-\u2604\u2607-\u2712\u2719-\u27B0\u2B50\u{1F000}-\u{1FAFF}][\uFE0F\u200D]*)+\s+(?=\S)/u;
+/** 이모지 아이콘을 고르지 않았으면 글 앞의 장식 이모지를 뺀다 (기본 스타일은 선 아이콘만). */
+/** 문장 가운데 붙는 이모지: 아이콘 모양을 이모지로 골랐을 때만 보인다. */
+export const em = (x?: string): string => (C.icon === 'emoji' && x ? `${x} ` : '');
+export const plain = <T,>(x: T): T => (C.icon !== 'emoji' && typeof x === 'string' ? (x.replace(LEAD_EMOJI, '') as T) : x);
+
 export function H({ children }: { children: React.ReactNode }) {
-  return <Text style={s.h}>{children}</Text>;
+  return <Text style={s.h}>{plain(children)}</Text>;
 }
 
 export function Sub({ children, style }: { children: React.ReactNode; style?: object }) {
-  return <Text style={[s.sub, style]}>{children}</Text>;
+  return <Text style={[s.sub, style]}>{plain(children)}</Text>;
 }
 
 export function Row({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
@@ -122,7 +131,7 @@ export function Chip({ label, tone = 'default' }: { label: string; tone?: 'defau
   const bg = { default: C.soft, ok: C.okBg, warn: C.warnBg, review: C.reviewBg, muted: C.soft, asset: C.tint }[tone];
   return (
     <View style={[s.chip, { backgroundColor: bg }]}>
-      <Text style={[s.chipText, tone === 'muted' && { textDecorationLine: 'line-through', color: C.mute }]}>{label}</Text>
+      <Text style={[s.chipText, tone === 'muted' && { textDecorationLine: 'line-through', color: C.mute }]}>{plain(label)}</Text>
     </View>
   );
 }
@@ -138,7 +147,7 @@ export function Button({ title, onPress, kind = 'primary', disabled, testID, sma
       onPress={onPress}
       style={({ pressed }) => [s.btn, small && s.btnSmall, box, (pressed || disabled) && { opacity: disabled ? 0.4 : 0.75 }]}
     >
-      <Text style={[s.btnT, small && { fontSize: 14 }, label]}>{title}</Text>
+      <Text style={[s.btnT, small && { fontSize: f(15) }, label]}>{plain(title)}</Text>
     </Pressable>
   );
 }
@@ -169,7 +178,7 @@ export function Segmented<T extends string>({ options, value, onChange }: { opti
     <View style={s.seg}>
       {options.map((o) => (
         <Pressable key={o.value} onPress={() => onChange(o.value)} style={[s.segItem, value === o.value && s.segOn]} accessibilityRole="button" accessibilityState={{ selected: value === o.value }}>
-          <Text style={[s.segT, value === o.value && { color: C.onBtn }]}>{o.label}</Text>
+          <Text style={[s.segT, value === o.value && { color: C.onSel }]}>{o.label}</Text>
         </Pressable>
       ))}
     </View>
@@ -201,7 +210,7 @@ export function Banner({ text, tone = 'warn', onPress, action }: { text: string;
   const border = { warn: C.spent, ok: C.free, review: C.scheduled }[tone];
   return (
     <Pressable onPress={onPress} disabled={!onPress} style={[s.banner, { backgroundColor: bg, borderColor: border }]} accessibilityRole={onPress ? 'button' : undefined}>
-      <Text style={[s.body, { flex: 1, fontWeight: '600' }]}>{text}</Text>
+      <Text style={[s.body, { flex: 1, fontWeight: '600' }]}>{plain(text)}</Text>
       {action ? <Text style={[s.body, { color: C.accent, fontWeight: '700' }]}>{action} ›</Text> : null}
     </Pressable>
   );
@@ -263,10 +272,23 @@ export const ICON_SET: Record<string, { ion: string; emoji: string }> = {
   gift: { ion: 'gift', emoji: '🎁' },
   star: { ion: 'star', emoji: '⭐' },
   home: { ion: 'home', emoji: '🏠' },
+  person: { ion: 'person', emoji: '👤' },
+  photos: { ion: 'images', emoji: '🖼️' },
+  trips: { ion: 'briefcase', emoji: '🧳' },
+  edit: { ion: 'create', emoji: '✏️' },
+  doc: { ion: 'document-text', emoji: '📑' },
+  mail: { ion: 'mail', emoji: '✉️' },
+  search: { ion: 'search', emoji: '🔎' },
+  target: { ion: 'options', emoji: '🎯' },
+  link: { ion: 'link', emoji: '🔗' },
+  palette: { ion: 'color-palette', emoji: '🎨' },
+  shield: { ion: 'shield-checkmark', emoji: '🛡️' },
+  lab: { ion: 'flask', emoji: '🧪' },
+  help: { ion: 'help-circle', emoji: '❓' },
 };
 /** 이모지 → 아이콘 이름 (예전 화면이 이모지로 넘기는 아이콘). */
 const FROM_EMOJI: Record<string, string> = Object.fromEntries(Object.entries(ICON_SET).map(([k, v]) => [v.emoji, k]));
-Object.assign(FROM_EMOJI, { '🍽️': 'food', '🍱': 'food', '☕': 'food', '🚕': 'bus', '🚆': 'train', '🚄': 'train', '🛫': 'plane', '🏠': 'home', '🗓️': 'cal', '💰': 'coin', '💵': 'coin', '🎫': 'ticket', '🛒': 'bag', '⛅': 'cloud', '☁️': 'cloud', '🌦️': 'rain' });
+Object.assign(FROM_EMOJI, { '🍽️': 'food', '🍱': 'food', '☕': 'food', '🚕': 'bus', '🚆': 'train', '🚄': 'train', '🛫': 'plane', '🏠': 'home', '🗓️': 'cal', '💰': 'coin', '💵': 'coin', '🎫': 'ticket', '🛒': 'bag', '⛅': 'cloud', '☁️': 'cloud', '🌦️': 'rain', '💴': 'coin', '📄': 'doc' });
 export const iconKeyOf = (emoji: string) => FROM_EMOJI[emoji];
 
 /**
@@ -321,6 +343,33 @@ const cardMix = (c: string, t: number) => {
   return `#${[16, 8, 0].map((sh) => ch(b, sh).toString(16).padStart(2, '0')).join('')}`;
 };
 
+/** 한 줄 요약. 누르면 아래로 펼쳐진다. */
+export function Fold({ title, summary, children, last, testID, open: start = false }: { title: string; summary?: string; children: React.ReactNode; last?: boolean; testID?: string; open?: boolean }) {
+  const [open, setOpen] = React.useState(start);
+  return (
+    <View style={last ? null : { borderBottomWidth: 1, borderBottomColor: C.line }}>
+      <Pressable onPress={() => setOpen((v) => !v)} accessibilityRole="button" accessibilityState={{ expanded: open }} testID={testID} style={({ pressed }) => ({ minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 10, opacity: pressed ? 0.6 : 1 })}>
+        <Text style={[s.body, { fontWeight: '600', flexShrink: 0 }]}>{title}</Text>
+        <Text style={[s.sub, { flex: 1, textAlign: 'right' }]} numberOfLines={1}>
+          {summary ?? ''}
+        </Text>
+        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={C.mute} />
+      </Pressable>
+      {open ? <View style={{ paddingBottom: 14 }}>{children}</View> : null}
+    </View>
+  );
+}
+
+/** 왼쪽 이름, 오른쪽 값 한 줄. */
+export function Line({ label, value, warn }: { label: string; value: string; warn?: boolean }) {
+  return (
+    <Row style={{ gap: 12, paddingVertical: 5, alignItems: 'flex-start' }}>
+      <Text style={[s.sub, { flexShrink: 0 }]}>{label}</Text>
+      <Text style={[s.sub, { flex: 1, textAlign: 'right', color: warn ? C.spent : C.ink, fontWeight: '600' }]}>{value}</Text>
+    </Row>
+  );
+}
+
 export function Empty({ text }: { text: string }) {
   return <Text style={[s.sub, { textAlign: 'center', paddingVertical: 24 }]}>{text}</Text>;
 }
@@ -340,30 +389,30 @@ const make = () =>
       ...(C.cardEdge ? { borderLeftWidth: C.cardEdge, borderLeftColor: C.accent } : null),
       ...(C.shadow ? { boxShadow: C.shadow } : null),
     },
-    h: { fontSize: f(17), fontWeight: '800', color: C.ink, marginBottom: 8 },
-    sub: { fontSize: f(13), color: C.mute, lineHeight: f(18) },
-    body: { fontSize: f(15), color: C.ink, lineHeight: f(21) },
+    h: { fontSize: f(18), fontWeight: '700', color: C.ink, marginBottom: 8 },
+    sub: { fontSize: f(14), color: C.mute, lineHeight: f(20) },
+    body: { fontSize: f(16), color: C.ink, lineHeight: f(23) },
     num: { fontVariant: ['tabular-nums'], fontWeight: '700' },
-    big: { fontSize: f(38), fontWeight: '800', color: C.ink, fontVariant: ['tabular-nums'], letterSpacing: -0.5 },
+    big: { fontSize: f(34), fontWeight: '800', color: C.ink, fontVariant: ['tabular-nums'], letterSpacing: -0.5 },
     row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     chip: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10, marginRight: 4, marginTop: 4 },
-    chipText: { fontSize: f(12), color: C.ink, fontWeight: '600' },
-    btn: { minHeight: 46, borderRadius: C.radiusSm, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
-    btnSmall: { minHeight: 36, paddingHorizontal: 12 },
-    btnT: { fontSize: f(16), fontWeight: '700' },
+    chipText: { fontSize: f(13), color: C.ink, fontWeight: '600' },
+    btn: { minHeight: 50, borderRadius: C.radiusSm, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
+    btnSmall: { minHeight: 42, paddingHorizontal: 12 },
+    btnT: { fontSize: f(17), textAlign: 'center', fontWeight: '700' },
     btnPri: { backgroundColor: C.btn },
     btnPriT: { color: C.onBtn },
-    btnSec: { backgroundColor: C.card, borderWidth: 1.5, borderColor: C.dark ? C.line : C.accent },
-    btnSecT: { color: C.dark ? C.ink : C.accentInk },
+    btnSec: { backgroundColor: C.card, borderWidth: 1.5, borderColor: C.dark || C.calm ? C.line : C.accent },
+    btnSecT: { color: C.dark || C.calm ? C.ink : C.accentInk },
     btnDanger: { backgroundColor: C.spent },
     btnDangerT: { color: '#ffffff' },
     btnGhost: { backgroundColor: 'transparent' },
     btnGhostT: { color: C.accent },
-    label: { fontSize: f(13), color: C.mute, marginBottom: 4, fontWeight: '600' },
+    label: { fontSize: f(14), color: C.mute, marginBottom: 4, fontWeight: '600' },
     input: { minHeight: 46, borderWidth: 1.5, borderColor: C.line, borderRadius: C.radiusSm, paddingHorizontal: 12, fontSize: f(16), color: C.ink, backgroundColor: C.card },
     seg: { flexDirection: 'row', backgroundColor: C.soft, borderRadius: C.radiusSm, padding: 3, gap: 3 },
     segItem: { flex: 1, paddingVertical: 8, borderRadius: Math.max(2, C.radiusSm - 2), alignItems: 'center' },
-    segOn: { backgroundColor: C.btn },
+    segOn: { backgroundColor: C.sel },
     segT: { fontSize: f(14), fontWeight: '700', color: C.ink },
     bar: { flexDirection: 'row', overflow: 'hidden', backgroundColor: C.soft },
     prog: { height: 6, backgroundColor: C.soft, borderRadius: 3, overflow: 'hidden', marginTop: 4 },

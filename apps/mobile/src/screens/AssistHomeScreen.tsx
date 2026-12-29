@@ -81,7 +81,7 @@ export function AssistHomeScreen() {
         <Widget id="next" ctx={ctx} half={false} />
         {tips.map((t) => (
           <Card key={t.title} tone={1} testID="assist-tip">
-            <Text style={[s.body, { fontWeight: '800' }]}>✦ {t.title}</Text>
+            <Text style={[s.body, { fontWeight: '800' }]}>{t.title}</Text>
             <Sub style={{ marginVertical: 4 }}>{t.text}</Sub>
             <View style={{ flexDirection: 'row' }}>
               <Button small title={t.cta} onPress={() => ctx.go(t.to, t.params)} />
@@ -92,7 +92,7 @@ export function AssistHomeScreen() {
           <H>무엇이든 물어보세요</H>
           {chat.map((c, i) => (
             <View key={i} style={{ gap: 6, marginTop: 8 }}>
-              <Text style={[s.body, { alignSelf: 'flex-end', backgroundColor: C.btn, color: C.onBtn, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16, overflow: 'hidden', maxWidth: '85%' }]}>{c.q}</Text>
+              <Text style={[s.body, { alignSelf: 'flex-end', backgroundColor: C.sel, color: C.onSel, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16, overflow: 'hidden', maxWidth: '85%' }]}>{c.q}</Text>
               <View style={{ alignSelf: 'flex-start', backgroundColor: C.soft, padding: 10, borderRadius: 16, maxWidth: '90%', gap: 6 }}>
                 <Text style={s.body}>{c.a.text}</Text>
                 {c.a.to ? <Button small kind="secondary" title={c.a.label ?? '열기'} onPress={() => ctx.go(c.a.to!, c.a.params)} /> : null}
@@ -108,7 +108,7 @@ export function AssistHomeScreen() {
               placeholderTextColor={C.mute}
               returnKeyType="send"
               testID="assist-input"
-              style={[s.input, { flex: 1, minHeight: 44, fontSize: 16 }]}
+              style={[s.input, { flex: 1, minWidth: 0, minHeight: 44, fontSize: 16 }]}
             />
             <Button small title="보내기" onPress={() => ask(q)} testID="assist-send" />
           </View>

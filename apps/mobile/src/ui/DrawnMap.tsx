@@ -9,6 +9,7 @@ import React from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Svg, { Line, Path, Rect } from 'react-native-svg';
 import { C } from './theme';
+import { plain } from './kit';
 
 export interface Pin {
   lat: number;
@@ -141,7 +142,7 @@ export function MapTag({ text, tone = 'default' }: { text: string; tone?: 'defau
   const bg = tone === 'review' ? C.reviewBg : C.card;
   return (
     <View style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10, backgroundColor: bg, opacity: 0.95 }}>
-      <Text style={{ fontSize: Math.round(12 * C.font), fontWeight: '600', color: C.ink }}>{text}</Text>
+      <Text style={{ fontSize: Math.round(12 * C.font), fontWeight: '600', color: C.ink }}>{plain(text)}</Text>
     </View>
   );
 }

@@ -39,6 +39,7 @@ import { MenuButton } from './ui/MenuButton';
 import { RecapScreen } from './screens/RecapScreen';
 import { C } from './ui/theme';
 import { TabBar } from './ui/TabBar';
+import { TabHeader } from './ui/TabHeader';
 import { WalletTabScreen } from './screens/WalletTabScreen';
 import { MapHomeScreen } from './screens/MapHomeScreen';
 import { AssistHomeScreen } from './screens/AssistHomeScreen';
@@ -102,7 +103,7 @@ const icon = (name: string) =>
 
 function HeaderLink({ label, onPress, testID }: { label: string; onPress: () => void; testID?: string }) {
   return (
-    <Pressable onPress={onPress} hitSlop={8} style={{ paddingLeft: 12 }} accessibilityRole="button" testID={testID}>
+    <Pressable onPress={onPress} hitSlop={8} style={{ paddingHorizontal: 8, minHeight: 40, justifyContent: 'center' }} accessibilityRole="button" testID={testID}>
       <Text style={{ color: C.accent, fontWeight: '700' }}>{label}</Text>
     </Pressable>
   );
@@ -118,7 +119,7 @@ export function BackPill({ onPress, scope }: { onPress: () => void; scope?: stri
         accessibilityRole="button"
         accessibilityLabel="뒤로"
         testID="header-back"
-        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', marginLeft: 8, marginRight: 8, paddingLeft: 8, paddingRight: 12, height: 34, borderRadius: 17, backgroundColor: pressed ? C.line : C.soft, borderWidth: 1, borderColor: C.line })}
+        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', marginLeft: 8, marginRight: 8, paddingLeft: 8, paddingRight: 12, height: 34, borderRadius: 17, backgroundColor: pressed ? C.line : C.card, borderWidth: C.calm ? 0 : 1, borderColor: C.line })}
       >
         <Text style={{ fontSize: 22, lineHeight: 24, color: C.ink, fontWeight: '700', marginTop: -2 }}>‹</Text>
         <Text style={{ fontSize: 15, color: C.ink, fontWeight: '800', marginLeft: 4 }}>뒤로</Text>
@@ -218,14 +219,10 @@ function Tabs() {
       initialRouteName={preset.startScreen === 'Home' && !structure.hidden.Start ? 'Start' : structure.hidden[preset.startScreen as TabRoute] ? 'Home' : preset.startScreen}
       screenLayout={coachLayout as never}
       tabBar={(props) => <TabBar {...props} look={preset.tab} labels={preset.tabLabels} hidden={structure.hidden} homeIcon={HOME_ICON[structure.id]} />}
-      screenOptions={({ navigation, route }) => ({
+      screenOptions={({ route }) => ({
         sceneStyle: { backgroundColor: C.bg },
-        headerStyle: { backgroundColor: C.card },
-        headerTintColor: C.ink,
-        headerTitleStyle: { fontWeight: '800' },
-        headerTitleAlign: 'center',
-        // 첫 탭이 아닌 탭에는 뒤로 버튼 (이전에 보던 탭 → 첫 탭)
-        headerLeft: route.name === 'Home' || route.name === 'Start' ? () => null : () => <BackPill scope={route.key} onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate(structure.hidden.Start ? 'Home' : 'Start'))} />,
+        // 탭 화면은 뒤로 버튼 없이 큰 제목만 (시안 A). 휴대폰 뒤로 버튼은 그대로 된다
+        header: (p) => <TabHeader {...p} />,
         headerRight: withHelp(route.key, undefined, route.name !== 'Me'),
       })}
     >
@@ -240,7 +237,8 @@ export function RootNavigator() {
     headerTitleStyle: { fontWeight: '800' as const },
     headerTitleAlign: 'center' as const,
     contentStyle: { backgroundColor: C.bg },
-    headerStyle: { backgroundColor: C.card },
+    headerStyle: { backgroundColor: C.bg },
+    headerShadowVisible: false,
     headerTintColor: C.ink,
     // 기본 화살표 대신 눈에 잘 띄는 '‹ 뒤로' (안드로이드·iOS·웹 같은 모양)
     headerBackVisible: false,

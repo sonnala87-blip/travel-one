@@ -4,6 +4,7 @@ name: Android release bundle
 # 필요한 저장소 Secrets (Settings > Secrets and variables > Actions):
 #   ANDROID_UPLOAD_KEYSTORE_BASE64  업로드 키 저장소(.jks)를 base64로 바꾼 값
 #   ANDROID_UPLOAD_KEYSTORE_PASSWORD, ANDROID_UPLOAD_KEY_ALIAS, ANDROID_UPLOAD_KEY_PASSWORD
+#   GOOGLE_MAPS_ANDROID_KEY  앱 지도 키 (Maps SDK for Android, 우리 앱 지문으로 제한)
 # 운영 서버 주소는 아래 기본값을 쓴다. 바꿀 때는 저장소 Variables에 PROD_API_URL을 넣거나 기본값을 고친다.
 # 업로드 키 Secret이 없으면 서명 안 된 묶음(-unsigned)만 남긴다. Play에 올리려면 업로드 키로 서명해야 한다.
 on:
@@ -62,9 +63,13 @@ jobs:
       - run: npm run build
       - name: Prebuild Android project
         working-directory: apps/mobile
-        run: npx expo prebuild --platform android --no-install
+        run: |
+          [ -n "$GOOGLE_MAPS_ANDROID_KEY" ] || { echo "::error::빠진 secret: GOOGLE_MAPS_ANDROID_KEY"; exit 1; }
+          npx expo prebuild --platform android --no-install
+          grep -q 'com.google.android.geo.API_KEY' android/app/src/main/AndroidManifest.xml || { echo "::error::지도 키가 앱 설정에 들어가지 않았어요"; exit 1; }
         env:
           CI: "1"
+          GOOGLE_MAPS_ANDROID_KEY: ${{ secrets.GOOGLE_MAPS_ANDROID_KEY }}
       - name: Set version code
         working-directory: apps/mobile/android
         run: sed -i "s/versionCode [0-9]*/versionCode $((1000 + ${{ github.run_number }}))/" app/build.gradle && grep -n "versionCode\|versionName" app/build.gradle

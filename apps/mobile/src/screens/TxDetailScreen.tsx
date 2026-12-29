@@ -156,8 +156,8 @@ export function TxDetailScreen() {
             <Text style={s.label}>카테고리</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
               {DEFAULT_CATEGORIES.map((c) => (
-                <Pressable key={c} onPress={() => l.edit(t.transactionId, { category: c })} style={[s.chip, { paddingVertical: 6, paddingHorizontal: 12, backgroundColor: l.categoryOf(t) === c ? C.btn : C.soft }]}>
-                  <Text style={[s.chipText, l.categoryOf(t) === c && { color: C.onBtn }]}>{c}</Text>
+                <Pressable key={c} onPress={() => l.edit(t.transactionId, { category: c })} style={[s.chip, { paddingVertical: 6, paddingHorizontal: 12, backgroundColor: l.categoryOf(t) === c ? C.sel : C.soft }]}>
+                  <Text style={[s.chipText, l.categoryOf(t) === c && { color: C.onSel }]}>{c}</Text>
                 </Pressable>
               ))}
             </View>

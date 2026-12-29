@@ -141,7 +141,7 @@ function OptionChip({ item, value, name, on, onPress }: { item: LookKey; value: 
   if (item === 'font') {
     const f = FONTS[value as FontId];
     // 앱에 든 글꼴만 바로 보여 준다
-    const fam = value === 'jua' ? 'Jua' : value === 'gowun' ? 'GowunDodum' : undefined;
+    const fam = value === 'jua' || value === 'juanoto' ? 'Jua' : value === 'gowun' ? 'GowunDodum' : undefined;
     art = <Text style={{ fontFamily: fam, fontSize: 15, color: C.ink, fontWeight: fam ? 'normal' : f.head ? '800' : '600' }}>가나 Aa</Text>;
   }
   if (item === 'radius') {

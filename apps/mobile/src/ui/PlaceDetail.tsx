@@ -6,18 +6,24 @@
  */
 import React from 'react';
 import { Image, Linking, Modal, Pressable, ScrollView, Text, View } from 'react-native';
-import { directionsUrl, estimateTravel, mapUrl, routeSteps, streetViewUrl, type CityInfo, type CourseStop, type Travel } from '@travel-one/core';
+import { estimateTravel, mapUrl, routeSteps, streetViewUrl, type CityInfo, type CourseStop, type Travel } from '@travel-one/core';
 import { RefPhoto, usePhoto } from './RefPhoto';
 import { TransitSheet, type TransitRequest } from './TransitSheet';
 import { priceText, won } from '../format';
 import { useBackHandler } from '../backNav';
-import { Button, Card, H, Row, Sub, s } from './kit';
+import { Button, Card, H, Ico, Row, Sub, em, s } from './kit';
 import { OffSeasonNote } from './RegionInfo';
 import { C } from './theme';
+import { PinMap } from './PinMap';
+import { useModalInsets } from './modalInsets';
+import { RouteButton } from './RouteButton';
+import { inKorea, navTo } from '../navLinks';
 
-type Pt = { lat: number; lng: number; name: string; emoji?: string };
+type Pt = { lat: number; lng: number; name: string; emoji?: string; query?: string };
 
 export interface PlaceDetailTarget {
+  /** 위치를 몰라 도시 가운데로 둔 곳. */
+  guess?: boolean;
   stop: CourseStop;
   /** 그날 동선에서 앞 장소 (첫 장소면 호텔). */
   from: Pt;
@@ -55,11 +61,12 @@ function Body({ t, onClose }: { t: PlaceDetailTarget; onClose: () => void }) {
   const st = t.stop;
   const query = `${st.name} ${t.city}`;
   const tr = st.travel;
+  const inset = useModalInsets(true);
   const [transit, setTransit] = React.useState<TransitRequest | null>(null);
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <TransitSheet req={transit} onClose={() => setTransit(null)} />
-      <Row style={{ paddingHorizontal: 16, paddingVertical: 12, backgroundColor: C.card, borderBottomWidth: 1, borderBottomColor: C.line }}>
+      <Row style={{ paddingHorizontal: 16, paddingTop: 12 + inset.top, paddingBottom: 12, backgroundColor: C.card, borderBottomWidth: 1, borderBottomColor: C.line }}>
         <Text style={[s.body, { fontWeight: '800', flex: 1 }]} numberOfLines={1}>
           {st.name}
         </Text>
@@ -67,7 +74,7 @@ function Body({ t, onClose }: { t: PlaceDetailTarget; onClose: () => void }) {
           <Text style={{ fontSize: 22, color: C.mute }}>✕</Text>
         </Pressable>
       </Row>
-      <ScrollView contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 48 }}>
+      <ScrollView contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 48 + inset.bottom }}>
         {/* 사진: 실제 장소 API가 붙으면 photoUrl(가게 간판·거리뷰 사진), 없으면 위키백과 대표 사진, 그것도 없으면 거리뷰 */}
         {st.photoUrl ? (
           <Image source={{ uri: st.photoUrl }} style={{ width: '100%', height: 200, borderRadius: 12 }} resizeMode="cover" />
@@ -80,10 +87,11 @@ function Body({ t, onClose }: { t: PlaceDetailTarget; onClose: () => void }) {
             {t.label} · {st.meal ? MEAL[st.meal] : KIND[st.kind] ?? ''} · {st.start}~{st.end}
           </Sub>
           <Text style={[s.body, { fontWeight: '800', fontSize: 20, marginTop: 2 }]}>
-            {st.emoji} {st.name}
+            {em(st.emoji)}
+            {st.name}
           </Text>
           <Sub>{[st.note, st.rating ? `★ ${st.rating}` : '', priceText(st.cost, st.costUnknown)].filter(Boolean).join(' · ')}</Sub>
-          {st.tip ? <Sub style={{ color: C.accent, marginTop: 4 }}>💡 {st.tip}</Sub> : null}
+          {st.tip ? <Sub style={{ color: C.accent, marginTop: 4 }}>{em('💡')}{st.tip}</Sub> : null}
           {st.offSeason ? <OffSeasonNote text={st.offSeason} /> : null}
         </Card>
 
@@ -116,13 +124,15 @@ function Body({ t, onClose }: { t: PlaceDetailTarget; onClose: () => void }) {
         <Card>
           <H>지도 · 이날 동선</H>
           <MiniMap route={t.route} hotel={t.hotel} focus={st} />
-          <Sub style={{ marginTop: 6 }}>🏨 호텔에서 출발해 번호 순서로 돌아요. 빨간 점이 이 장소예요.</Sub>
+          <Sub>숙소에서 출발해 번호 순서로 돌아요. 주황색 번호가 이 장소예요.</Sub>
         </Card>
 
         <Card testID="detail-directions">
           <H>가는 방법</H>
           <Text style={[s.body, { fontWeight: '700' }]}>
-            {t.from.emoji ?? '📍'} {t.from.name} → {st.emoji} {st.name}
+            {em(t.from.emoji ?? '📍')}
+            {t.from.name} → {em(st.emoji)}
+            {st.name}
           </Text>
           {(() => {
             const leg = tr ?? (t.from.lat !== st.lat || t.from.lng !== st.lng ? estimateTravel(t.from, st, t.info ?? { transitFare: 2000 }) : undefined);
@@ -130,7 +140,8 @@ function Body({ t, onClose }: { t: PlaceDetailTarget; onClose: () => void }) {
             return (
               <>
                 <Sub>
-                  {MODE_ICON[leg.mode]} {leg.mode} 약 {leg.minutes}분 · {leg.km}km{leg.cost ? ` · 1인 약 ${won(leg.cost)}` : ''}
+                  {em(MODE_ICON[leg.mode])}
+                  {leg.mode} 약 {leg.minutes}분 · {leg.km}km{leg.cost ? ` · 1인 약 ${won(leg.cost)}` : ''}
                 </Sub>
                 <View style={{ marginTop: 8 }}>
                   <Button
@@ -146,13 +157,14 @@ function Body({ t, onClose }: { t: PlaceDetailTarget; onClose: () => void }) {
                     <View key={i} style={{ flexDirection: 'row', gap: 10 }}>
                       <View style={{ alignItems: 'center', width: 28 }}>
                         <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}>
-                          <Text style={{ fontSize: 14 }}>{x.icon}</Text>
+                          {C.icon === 'emoji' ? <Text style={{ fontSize: 14 }}>{x.icon}</Text> : <Text style={{ fontSize: 14, fontWeight: '700', color: C.ink }}>{i + 1}</Text>}
                         </View>
                         {i < all.length - 1 ? <View style={{ width: 2, flex: 1, minHeight: 10, backgroundColor: C.line }} /> : null}
                       </View>
                       <View style={{ flex: 1, paddingBottom: 12 }}>
                         <Text style={[s.body, { fontWeight: '700' }]}>
-                          {i + 1}. {x.title}
+                          {C.icon === 'emoji' ? `${i + 1}. ` : ''}
+                          {x.title}
                         </Text>
                         <Sub>{x.text}</Sub>
                       </View>
@@ -174,17 +186,18 @@ function Body({ t, onClose }: { t: PlaceDetailTarget; onClose: () => void }) {
             </View>
           </View>
           <View style={{ marginTop: 8 }}>
-            <Button small title={`🧭 길찾기 (${tr?.mode ?? '대중교통'})`} onPress={() => open(directionsUrl(t.from, st, tr?.mode ?? '대중교통'))} testID="detail-nav" />
+            <RouteButton title={`길찾기 (${tr?.mode ?? '대중교통'})`} from={t.from} to={navTo(t)} mode={tr?.mode} testID="detail-nav" />
           </View>
           {t.next ? (
             <View style={{ marginTop: 12 }}>
-              <Sub>다음: {t.next.emoji ?? ''} {t.next.name}{t.next.travel ? ` · ${MODE_ICON[t.next.travel.mode]} ${t.next.travel.mode} ${t.next.travel.minutes}분` : ''}</Sub>
+              <Sub>다음: {em(t.next.emoji)}
+                {t.next.name}{t.next.travel ? ` · ${t.next.travel.mode} ${t.next.travel.minutes}분` : ''}</Sub>
               <View style={{ marginTop: 6 }}>
-                <Button small kind="secondary" title="다음 장소로 길찾기" onPress={() => open(directionsUrl(st, t.next as Pt, t.next?.travel?.mode ?? '대중교통'))} testID="detail-nav-next" />
+                <RouteButton small kind="secondary" title="다음 장소로 길찾기" from={st} to={t.next} mode={t.next.travel?.mode} testID="detail-nav-next" />
               </View>
             </View>
           ) : null}
-          <Sub style={{ marginTop: 8 }}>길찾기를 누르면 구글 지도 앱(또는 웹)에서 실제 경로·환승을 안내해요.</Sub>
+          <Sub style={{ marginTop: 8 }}>길찾기를 누르면 {inKorea(st) ? '네이버 지도나 카카오맵' : 'Google 지도'}에서 실제 경로와 환승을 안내해요.</Sub>
         </Card>
       </ScrollView>
     </View>
@@ -202,8 +215,8 @@ function TopPhoto({ st, city }: { st: CourseStop; city: string }) {
     );
   return (
     <Pressable onPress={() => open(streetViewUrl(st))} accessibilityRole="button" testID="detail-streetview" style={{ height: 180, borderRadius: 12, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center', gap: 6 }}>
-      <Text style={{ fontSize: 56 }}>{st.emoji}</Text>
-      <Text style={[s.body, { fontWeight: '700', color: C.accent }]}>📷 거리뷰로 간판·건물 보기 ›</Text>
+      {C.icon === 'emoji' ? <Text style={{ fontSize: 56 }}>{st.emoji}</Text> : <Ico name="camera" size={30} color={C.mute} />}
+      <Text style={[s.body, { fontWeight: '700', color: C.accent }]}>거리뷰로 간판·건물 보기 ›</Text>
       <Sub>{p === undefined ? '사진 찾는 중…' : '가게 사진은 장소 API 연결 후 이 자리에 바로 보여요'}</Sub>
     </Pressable>
   );
@@ -212,7 +225,7 @@ function TopPhoto({ st, city }: { st: CourseStop; city: string }) {
 function InfoRow({ icon, label, value, hint, onPress, action, muted }: { icon: string; label: string; value: string; hint?: string; onPress?: () => void; action?: string; muted?: boolean }) {
   return (
     <Pressable onPress={onPress} disabled={!onPress} style={{ flexDirection: 'row', gap: 10, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: C.soft }} accessibilityRole={onPress ? 'button' : undefined}>
-      <Text style={{ fontSize: 18, width: 24 }}>{icon}</Text>
+      {C.icon === 'emoji' ? <Text style={{ fontSize: 18, width: 24 }}>{icon}</Text> : null}
       <View style={{ flex: 1 }}>
         <Sub>{label}</Sub>
         <Text style={[s.body, muted && { color: C.mute }]}>{value}</Text>
@@ -223,54 +236,17 @@ function InfoRow({ icon, label, value, hint, onPress, action, muted }: { icon: s
   );
 }
 
-/** 그날 동선을 좌표 비율 그대로 그린 작은 지도 (지도 타일 없이, 키 없이 동작). */
-export function MiniMap({ route, hotel, focus, height = 200 }: { route: Pt[]; hotel: Pt; focus?: { lat: number; lng: number }; height?: number }) {
-  const [w, setW] = React.useState(0);
-  const pts = [hotel, ...route];
-  const lats = pts.map((p) => p.lat);
-  const lngs = pts.map((p) => p.lng);
-  const minLat = Math.min(...lats);
-  const maxLat = Math.max(...lats);
-  const minLng = Math.min(...lngs);
-  const maxLng = Math.max(...lngs);
-  const pad = 22;
-  // 위도 1도와 경도 1도의 실제 길이 차이를 맞춘다
-  const k = Math.cos((((minLat + maxLat) / 2) * Math.PI) / 180);
-  const spanX = Math.max(1e-6, (maxLng - minLng) * k);
-  const spanY = Math.max(1e-6, maxLat - minLat);
-  const scale = w ? Math.min((w - pad * 2) / spanX, (height - pad * 2) / spanY) : 0;
-  const offX = w ? (w - spanX * scale) / 2 : 0;
-  const offY = (height - spanY * scale) / 2;
-  const xy = (p: { lat: number; lng: number }) => ({ x: offX + (p.lng - minLng) * k * scale, y: offY + (maxLat - p.lat) * scale });
-  const path = [hotel, ...route, hotel].map(xy);
+/** 이날 동선 지도 (숙소에서 출발해 번호 순서로). */
+export function MiniMap({ route, hotel, focus, height = 220 }: { route: Pt[]; hotel: Pt; focus?: { lat: number; lng: number; name?: string }; height?: number }) {
+  const at = focus ? route.findIndex((p) => p.lat === focus.lat && p.lng === focus.lng && (!focus.name || p.name === focus.name)) : -1;
   return (
-    <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ height, borderRadius: 12, backgroundColor: C.soft, overflow: 'hidden', borderWidth: 1, borderColor: C.line }} testID="detail-minimap">
-      {w
-        ? path.slice(1).map((b, i) => {
-            const a = path[i];
-            const len = Math.hypot(b.x - a.x, b.y - a.y);
-            const ang = Math.atan2(b.y - a.y, b.x - a.x);
-            return <View key={`l${i}`} style={{ position: 'absolute', left: (a.x + b.x) / 2 - len / 2, top: (a.y + b.y) / 2 - 1, width: len, height: 2, backgroundColor: i === path.length - 2 ? C.reserve : C.accent, opacity: 0.6, transform: [{ rotate: `${ang}rad` }] }} />;
-          })
-        : null}
-      {w ? (
-        <>
-          <Dot p={xy(hotel)} label="🏨" bg="#fff" />
-          {route.map((p, i) => {
-            const on = !!focus && Math.abs(p.lat - focus.lat) < 1e-9 && Math.abs(p.lng - focus.lng) < 1e-9;
-            return <Dot key={`d${i}`} p={xy(p)} label={String(i + 1)} bg={on ? C.spent : C.ink} big={on} />;
-          })}
-        </>
-      ) : null}
-    </View>
-  );
-}
-
-function Dot({ p, label, bg, big }: { p: { x: number; y: number }; label: string; bg: string; big?: boolean }) {
-  const d = big ? 28 : 22;
-  return (
-    <View style={{ position: 'absolute', left: p.x - d / 2, top: p.y - d / 2, width: d, height: d, borderRadius: d / 2, backgroundColor: bg, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#fff' }}>
-      <Text style={{ color: bg === '#fff' ? '#111418' : '#fff', fontSize: big ? 13 : 11, fontWeight: '800' }}>{label}</Text>
-    </View>
+    <PinMap
+      testID="detail-minimap"
+      height={height}
+      line="loop"
+      focusLeg
+      selected={at >= 0 ? at + 1 : null}
+      pins={[{ lat: hotel.lat, lng: hotel.lng, label: 'H', kind: 'hotel', name: hotel.name }, ...route.map((p, i) => ({ lat: p.lat, lng: p.lng, label: String(i + 1), name: p.name }))]}
+    />
   );
 }

@@ -86,15 +86,15 @@ export function DayList({ items, startDate, days, mark, place, map }: { items: R
                         accessibilityRole="button"
                         accessibilityLabel="이동 방법 자세히 보기"
                         testID={`leg-${d}-${k}`}
-                        style={({ pressed }) => ({ marginLeft: 52, marginTop: 6, paddingVertical: 6, paddingHorizontal: 10, borderRadius: 10, borderWidth: on ? 2 : 1, borderStyle: on ? 'solid' : 'dashed', borderColor: on ? C.spent : C.line, backgroundColor: pressed ? C.tint : C.tint, flexDirection: 'row', alignItems: 'center', gap: 6 })}
+                        style={({ pressed }) => ({ marginLeft: 52, marginTop: 6, paddingVertical: 6, paddingHorizontal: 10, borderRadius: 10, borderWidth: on ? 2 : 1, borderStyle: on ? 'solid' : 'dashed', borderColor: on ? C.accent : C.line, backgroundColor: pressed ? C.tint : C.tint, flexDirection: 'row', alignItems: 'center', gap: 6 })}
                       >
                         <Text style={[s.sub, { flex: 1, color: C.ink }]}>
-                          ┆ {t.from.name !== prevName ? `${t.from.emoji ?? '📍'} ${t.from.name}에서 ` : ''}{MODE_ICON[leg.mode]} {leg.mode} 약 {leg.minutes}분 · {leg.km}km
+                          ┆ {t.from.name !== prevName ? `${t.from.name}에서 ` : ''}{C.icon === 'emoji' ? `${MODE_ICON[leg.mode]} ` : ''}{leg.mode} 약 {leg.minutes}분 · {leg.km}km
                         </Text>
                         <Text style={[s.sub, { color: C.accent, fontWeight: '700' }]}>{leg.mode === '대중교통' ? '타는 곳·요금 ›' : '길·대안 ›'}</Text>
                       </Pressable>
                     ) : null}
-                    <View ref={(r) => void cardRefs.current.set(`${d}-${k}`, r)} collapsable={false} style={{ marginTop: 6, borderRadius: 12, borderWidth: on ? 2 : 1, borderColor: on ? C.spent : C.line, backgroundColor: C.soft2, overflow: 'hidden' }}>
+                    <View ref={(r) => void cardRefs.current.set(`${d}-${k}`, r)} collapsable={false} style={{ marginTop: 6, borderRadius: 12, borderWidth: on ? 2 : 1, borderColor: on ? C.accent : C.line, backgroundColor: C.soft2, overflow: 'hidden' }}>
                       <Pressable
                         onPress={() => pick(d, k, 'card')}
                         accessibilityRole="button"
@@ -105,7 +105,7 @@ export function DayList({ items, startDate, days, mark, place, map }: { items: R
                         <Text style={[s.body, s.num, { width: 52, fontWeight: '800', color: C.ink, textAlign: 'center' }]}>{i.time ?? '–'}</Text>
                         <View style={{ flex: 1 }}>
                           <Text style={[s.body, { fontWeight: '700' }]}>
-                            {t ? `${t.stop.emoji} ` : ''}
+                            {t && C.icon === 'emoji' ? `${t.stop.emoji} ` : ''}
                             {i.title}
                           </Text>
                           <Sub>
@@ -116,7 +116,7 @@ export function DayList({ items, startDate, days, mark, place, map }: { items: R
                         </View>
                         {tag ? <Chip label={tag} tone="asset" /> : null}
                         {map && t && !t.flight ? (
-                          <View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: on ? C.spent : C.accent, backgroundColor: on ? C.spent : C.card, alignItems: 'center', justifyContent: 'center' }}>
+                          <View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: on ? C.accent : C.accent, backgroundColor: on ? C.accent : C.card, alignItems: 'center', justifyContent: 'center' }}>
                             <Text style={{ fontSize: 11, fontWeight: '900', color: on ? '#fff' : C.accent }}>{pinNo(k)}</Text>
                           </View>
                         ) : null}
@@ -143,7 +143,7 @@ const KIND: Record<string, string> = { sight: '명소', food: '맛집', cafe: '�
 /** 펼친 일정 칸: 예약(코스 고르기) 때 보던 정보를 그 자리에서. */
 function StopPanel({ i, t, leg, onTransit, onMore, onMap }: { i: RecordItem; t?: ReturnType<typeof detailTargets>[number]; leg?: Travel; onTransit: () => void; onMore?: () => void; onMap?: () => void }) {
   const st = t?.stop;
-  const line = (icon: string, text?: string) => (text ? <Sub style={{ marginTop: 3 }}>{icon} {text}</Sub> : null);
+  const line = (icon: string, text?: string) => (text ? <Sub style={{ marginTop: 3 }}>{C.icon === 'emoji' ? `${icon} ` : ''}{text}</Sub> : null);
   return (
     <View testID="plan-item-open" style={{ paddingHorizontal: 12, paddingBottom: 12, paddingTop: 2, borderTopWidth: 1, borderTopColor: C.line, backgroundColor: C.card, gap: 2 }}>
       {t?.flight || !st ? (
@@ -223,8 +223,8 @@ function UpcomingCard({ t, now }: { t: TripSummary; now: string }) {
       {/* 위쪽 머리만 눌러 접고 편다 (안의 일정 칸을 눌러도 접히지 않게) */}
       <Pressable onPress={() => setOpen((v) => !v)} accessibilityRole="button" accessibilityState={{ expanded: open }} testID={`upcoming-toggle-${t.id}`} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
       <Row style={{ alignItems: 'center', gap: 12 }}>
-        <View style={{ minWidth: 72, paddingVertical: 10, paddingHorizontal: 8, borderRadius: 12, backgroundColor: p.phase === 'during' ? C.free : C.btn, alignItems: 'center' }}>
-          <Text style={{ color: p.phase === 'during' ? '#fff' : C.onBtn, fontWeight: '900', fontSize: 18 }}>{big}</Text>
+        <View style={{ minWidth: 72, paddingVertical: 10, paddingHorizontal: 8, borderRadius: 12, backgroundColor: p.phase === 'during' ? C.accent : C.sel, alignItems: 'center' }}>
+          <Text style={{ color: p.phase === 'during' ? C.onAccent : C.onSel, fontWeight: '900', fontSize: 18 }}>{big}</Text>
           {p.phase === 'during' ? <Text style={{ color: '#fff', fontSize: 11 }}>여행 중</Text> : null}
         </View>
         <View style={{ flex: 1 }}>

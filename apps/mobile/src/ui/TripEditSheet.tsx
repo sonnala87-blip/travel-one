@@ -10,6 +10,7 @@ import { useBackHandler } from '../backNav';
 import { won } from '../format';
 import { Button, Chip, Ico, Row, Sub, s } from './kit';
 import { C } from './theme';
+import { useModalInsets } from './modalInsets';
 
 export type EditStep = 'notice' | 'menu' | 'review';
 
@@ -76,6 +77,7 @@ export function TripEditSheet({
   onConfirm: () => void;
   onRevert: () => void;
 }) {
+  const inset = useModalInsets();
   useBackHandler(!!step, onClose);
   if (!step) return null;
   const diff = before ? diffItinerary(before, after) : null;
@@ -85,7 +87,7 @@ export function TripEditSheet({
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' }} onPress={onClose} accessibilityLabel="닫기" />
-      <View style={{ backgroundColor: C.bg, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 18, paddingBottom: 28, maxHeight: '88%' }} testID={`trip-edit-${step}`}>
+      <View style={{ backgroundColor: C.bg, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 18, paddingBottom: 18 + inset.bottom, maxHeight: '88%' }} testID={`trip-edit-${step}`}>
         {step === 'notice' ? (
           <ScrollView>
             <Text style={[s.body, { fontWeight: '900', fontSize: 21, lineHeight: 29 }]} testID="trip-edit-warning">

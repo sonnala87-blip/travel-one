@@ -4,6 +4,7 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, View } from 'react-native';
+import { C } from './theme';
 
 export function PageTurn({ pageKey, back, children }: { pageKey: string; back?: boolean; children: React.ReactNode }) {
   const t = useRef(new Animated.Value(1)).current;
@@ -28,6 +29,7 @@ export function PageTurn({ pageKey, back, children }: { pageKey: string; back?: 
       <Animated.View
         testID="page-turn"
         style={{
+          gap: C.gap,
           transformOrigin: back ? 'right center' : 'left center',
           transform: [{ perspective: 1400 }, { rotateY: rotate }],
           opacity: t.interpolate({ inputRange: [0, 0.25, 1], outputRange: [0.3, 1, 1] }),

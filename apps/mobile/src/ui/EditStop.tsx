@@ -9,6 +9,7 @@ import { useBackHandler } from '../backNav';
 import { priceText, won } from '../format';
 import { Button, Field, Row, Sub, s } from './kit';
 import { C } from './theme';
+import { useModalInsets } from './modalInsets';
 
 export interface EditTarget {
   stop: CourseStop;
@@ -25,6 +26,7 @@ export function EditStopSheet({ target, onClose, onApply }: { target: EditTarget
   const [name, setName] = useState('');
   const [minutes, setMinutes] = useState('');
   const [cost, setCost] = useState('');
+  const inset = useModalInsets();
   useEffect(() => {
     if (!target) return;
     setMode('menu');
@@ -46,7 +48,7 @@ export function EditStopSheet({ target, onClose, onApply }: { target: EditTarget
   return (
     <Modal visible transparent animationType="slide" onRequestClose={back}>
       <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)' }} onPress={onClose} accessibilityLabel="닫기" />
-      <View style={{ backgroundColor: C.card, borderTopLeftRadius: 18, borderTopRightRadius: 18, padding: 18, paddingBottom: 30, maxHeight: '80%' }} testID="edit-sheet">
+      <View style={{ backgroundColor: C.card, borderTopLeftRadius: 18, borderTopRightRadius: 18, padding: 18, paddingBottom: 20 + inset.bottom, maxHeight: '80%' }} testID="edit-sheet">
         <Row style={{ marginBottom: 8 }}>
           <Pressable onPress={back} hitSlop={10} accessibilityRole="button" testID="edit-back" style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, backgroundColor: C.soft }}>
             <Text style={{ fontWeight: '800' }}>{mode === 'menu' ? '닫기' : '‹ 뒤로'}</Text>

@@ -13,6 +13,8 @@ const help: CoachStep = { target: 'help', title: '사용법 다시 보기', text
 
 /** 화면 하나짜리 설명 (뒤로 → 무엇을 하는 화면인지 → ?). */
 const simple = (title: string, text: string, target = 'content'): CoachStep[] => [back, { target, title, text }, help];
+/** 탭 화면은 뒤로 버튼이 없다. */
+const tab = (title: string, text: string): CoachStep[] => [{ target: 'content', title, text }, help];
 
 export const COACH_STEPS: Record<string, CoachStep[]> = {
   // 홈 (여행이 있을 때는 탭 '홈', 없을 때는 첫 화면)
@@ -85,14 +87,13 @@ export const COACH_STEPS: Record<string, CoachStep[]> = {
 
   // 탭
   Plan: [
-    back,
-    { target: 'content', title: '일정', text: '여행 계획하기로 코스를 받거나, 직접 일정을 넣고 도시·경유지를 고칠 수 있어요.' },
-    { target: 'days', title: '날짜·시간 순 일정', text: '날짜마다 어느 도시에서 무엇을 하는지, 예상 비용과 함께 보여 줘요.' },
-    help,
+    { target: 'days', title: '날짜 고르기', text: '날짜를 누르면 그날 지도와 일정만 보여 줘요.' },
+    { title: '일정 펼치기', text: '일정을 누르면 가는 법, 비용, 대안이 펼쳐지고 지도에 가는 순서가 주황색으로 표시돼요. 고치기와 순서 바꾸기도 거기 있어요.' },
+    { target: 'menu-dots', title: '일정 메뉴', text: '일정 재설계, 도시 고치기, 이 사용법은 ⋯ 메뉴에 있어요.' },
   ],
-  Money: simple('예산', '자유롭게 쓸 수 있는 돈, 쓴 돈·결제 예정·필수 지출, 분류별 예산을 보여 줘요. 오른쪽 위 + 결제 추가로 직접 넣어요.'),
-  Transactions: simple('결제 내역', '카드 알림·명세서·예약 메일·직접 입력으로 모인 결제가 날짜별로 있어요. 누르면 상세를 봐요.'),
-  Settlement: simple('동행·정산', '동행자를 초대하고, 누가 누구에게 얼마 보내면 되는지 계산해요.'),
+  Money: tab('예산', '자유롭게 쓸 수 있는 돈, 쓴 돈·결제 예정·필수 지출, 분류별 예산을 보여 줘요. 오른쪽 위 + 결제 추가로 직접 넣어요.'),
+  Transactions: tab('결제 내역', '카드 알림·명세서·예약 메일·직접 입력으로 모인 결제가 날짜별로 있어요. 누르면 상세를 봐요.'),
+  Settlement: tab('동행·정산', '동행자를 초대하고, 누가 누구에게 얼마 보내면 되는지 계산해요.'),
   More: simple('내 메뉴', '예전 더보기 탭이에요. 화면 오른쪽 위 사람 모양 버튼으로 열어요. 지갑·예산 설정·보고서·계정 연결·데이터 권한 같은 설정이 모여 있어요. 사용법을 처음부터 다시 보고 싶으면 여기서 켜요.'),
 
   // 그 밖의 화면

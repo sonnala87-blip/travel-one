@@ -235,8 +235,8 @@ export function AddExpenseScreen() {
         <Text style={[s.label, { marginTop: 14 }]}>카테고리 {cat ? '' : `(추천: ${suggested})`}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
           {DEFAULT_CATEGORIES.map((c) => (
-            <Pressable key={c} onPress={() => setCat(c)} style={[s.chip, { paddingVertical: 6, paddingHorizontal: 12, backgroundColor: category === c ? C.btn : C.soft }]} accessibilityRole="button">
-              <Text style={[s.chipText, category === c && { color: C.onBtn }]}>{c}</Text>
+            <Pressable key={c} onPress={() => setCat(c)} style={[s.chip, { paddingVertical: 6, paddingHorizontal: 12, backgroundColor: category === c ? C.sel : C.soft }]} accessibilityRole="button">
+              <Text style={[s.chipText, category === c && { color: C.onSel }]}>{c}</Text>
             </Pressable>
           ))}
         </View>

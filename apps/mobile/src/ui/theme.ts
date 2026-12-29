@@ -7,7 +7,7 @@
  * - 다크 모드는 프리셋과 따로: 색(팔레트)마다 밝은/어두운 두 벌이 있다. '(다크)' 색은 늘 어둡다.
  */
 
-export type FontId = 'noto' | 'pretendard' | 'plex' | 'gothic' | 'gowun' | 'serif' | 'blackhan' | 'jua';
+export type FontId = 'noto' | 'pretendard' | 'plex' | 'gothic' | 'gowun' | 'serif' | 'blackhan' | 'jua' | 'juanoto';
 export type PaletteId = 'blue' | 'coral' | 'forest' | 'lavender' | 'sand' | 'lime' | 'mint' | 'paper' | 'sky' | 'night' | 'amber';
 export type CardId = 'flat' | 'outline' | 'tinted' | 'glass' | 'brutal' | 'edge';
 export type ShadowId = 'none' | 'soft' | 'float' | 'hard' | 'glow';
@@ -29,6 +29,8 @@ export interface Swatch {
   on: string;
   /** 아이콘·글자로 쓸 강조색 (라임처럼 밝은 강조색은 진하게). */
   ai?: string;
+  /** 색을 섞지 않고 그대로 쓴다: 테두리·그림자 없는 카드, 강조색 버튼 하나, 빨강은 경고에만 (시안 A, Son 2026-12-29). */
+  calm?: boolean;
 }
 
 /** 어두운 색 한 벌 자동으로 만들기 (밝은 색의 강조색을 살려서). */
@@ -55,9 +57,9 @@ const PAL: Record<PaletteId, { name: string; light: Swatch; dark?: Swatch; darkO
   lavender: { name: '라벤더', light: L({ bg: '#f4f1ff', card: '#ffffff', ink: '#1d1638', mute: '#6a6287', line: '#e3ddfa', soft: '#ece6ff', acc: '#6d4aff', acc2: '#ff7ab6', on: '#ffffff' }) },
   sand: {
     name: '모래 베이지',
-    light: L({ bg: '#f5efe4', card: '#fffcf6', ink: '#2b2419', mute: '#776b5a', line: '#e6dccb', soft: '#efe5d3', acc: '#c2571a', acc2: '#2f6f73', on: '#ffffff' }),
-    // 밤 모래: 따뜻한 갈색 바탕에 모래빛 글자, 강조색은 밝힌 주황·청록
-    dark: { bg: '#1a1611', card: '#25201a', ink: '#f2e9da', mute: '#bcae98', line: '#3a3228', soft: '#2f2820', acc: '#e98a4c', acc2: '#6fb3b3', on: '#1a1208' },
+    light: L({ bg: '#f7f2e9', card: '#ffffff', ink: '#2b2419', mute: '#6b5f4f', line: '#e9e0d1', soft: '#f3ece0', acc: '#b04c13', acc2: '#8a7d6b', on: '#ffffff', calm: true }),
+    // 밤 모래: 따뜻한 갈색 바탕에 모래빛 글자, 강조색은 밝힌 주황 하나
+    dark: { bg: '#1a1611', card: '#25201a', ink: '#f2e9da', mute: '#bcae98', line: '#3a3228', soft: '#2f2820', acc: '#e98a4c', acc2: '#bcae98', on: '#1a1208', calm: true },
   },
   lime: { name: '먹색 + 라임', light: L({ bg: '#efefea', card: '#ffffff', ink: '#111111', mute: '#5f5f5a', line: '#dcdcd5', soft: '#e9f6c4', acc: '#b5e61d', acc2: '#ff5b2e', on: '#111111', ai: '#4a7300' }), dark: { bg: '#101010', card: '#1b1b1a', ink: '#f0f0ea', mute: '#a3a39b', line: '#2e2e2b', soft: '#2a3214', acc: '#c4f03a', acc2: '#ff7b55', on: '#111111' } },
   mint: { name: '민트 바다', light: L({ bg: '#ebf7f6', card: '#ffffff', ink: '#0d2a2c', mute: '#55706f', line: '#cfe7e5', soft: '#dcf1ef', acc: '#0b8f8c', acc2: '#ffb547', on: '#ffffff' }) },
@@ -79,7 +81,7 @@ export const isDarkOnly = (id: PaletteId) => !!PAL[id]?.darkOnly;
  * 글씨체. 주아·고운돋움은 앱에 들어 있고, 나머지는 처음 고를 때 내려받는다 (한 벌에 1~3MB).
  * head: 제목 글꼴 이름, body: 본문 글꼴 이름 (없으면 휴대폰 기본 글꼴). headPlain: 제목을 굵게 하지 않음 (원래 두꺼운 글꼴).
  */
-export const FONTS: Record<FontId, { name: string; head?: string; body?: string; headPlain?: boolean; files?: Record<string, string> }> = {
+export const FONTS: Record<FontId, { name: string; head?: string; body?: string; headPlain?: boolean; /** 이 크기부터 제목 글꼴 (기본 17). */ headMin?: number; files?: Record<string, string> }> = {
   noto: { name: '기본 고딕 (Noto Sans)' },
   pretendard: {
     name: '프리텐다드',
@@ -124,6 +126,7 @@ export const FONTS: Record<FontId, { name: string; head?: string; body?: string;
     headPlain: true,
     files: { BlackHanSans: 'https://raw.githubusercontent.com/google/fonts/main/ofl/blackhansans/BlackHanSans-Regular.ttf' },
   },
+  juanoto: { name: '주아 제목 + 기본 고딕', head: 'Jua', headPlain: true, headMin: 24 },
   jua: { name: '주아 제목 + 고운돋움', head: 'Jua', body: 'GowunDodum', headPlain: true },
 };
 
@@ -139,13 +142,13 @@ export const RADII: Record<RadiusId, { name: string; v: number; sm: number }> = 
   square: { name: '각지게', v: 4, sm: 4 },
   small: { name: '살짝 둥글게', v: 10, sm: 8 },
   round: { name: '둥글게', v: 16, sm: 10 },
-  soft: { name: '더 둥글게', v: 20, sm: 12 },
+  soft: { name: '더 둥글게', v: 22, sm: 14 },
   pill: { name: '아주 둥글게', v: 26, sm: 16 },
 };
 export const DENSITIES: Record<DensityId, { name: string; gap: number; pad: number; font: number }> = {
   compact: { name: '촘촘하게', gap: 8, pad: 12, font: 0.95 },
   normal: { name: '보통', gap: 12, pad: 16, font: 1 },
-  airy: { name: '여유 있게', gap: 16, pad: 20, font: 1.02 },
+  airy: { name: '여유 있게', gap: 14, pad: 20, font: 1 },
   big: { name: '큰 글씨', gap: 14, pad: 18, font: 1.12 },
   xl: { name: '아주 큰 글씨', gap: 14, pad: 18, font: 1.22 },
 };
@@ -195,6 +198,13 @@ export interface Tokens {
   /** 기본 버튼 바탕과 글자. */
   btn: string;
   onBtn: string;
+  /** 고른 칸·칩 바탕과 글자. */
+  sel: string;
+  onSel: string;
+  /** 예산 막대: 쓴 돈·결제 예정·남은 일정·비상금·쓸 수 있는 돈. */
+  bars: [string, string, string, string, string];
+  /** 색을 하나만 쓰는 차분한 화면. */
+  calm: boolean;
   placeholder: string;
   /** 카드 모서리. */
   radius: number;
@@ -217,6 +227,7 @@ export interface Tokens {
   fontHead?: string;
   fontBody?: string;
   headPlain: boolean;
+  headMin: number;
 }
 
 const hex = (h: string) => {
@@ -252,7 +263,10 @@ export function makeTokens(o: { dark: boolean; look: Look; fontsReady?: (name: s
   const lk = o.look;
   const dark = o.dark || isDarkOnly(lk.palette);
   const p = paletteOf(lk.palette, dark);
-  const sem = dark
+  const calm = !!p.calm;
+  const sem = calm
+    ? { spent: dark ? '#ff6b5e' : '#c4281c', scheduled: p.acc, reserve: mix(p.line, p.ink, 0.15), free: p.ink, warnBg: dark ? '#3a1f20' : '#fdeceb', okBg: p.soft, reviewBg: p.soft }
+    : dark
     ? { spent: '#ff5a52', scheduled: '#f3b632', reserve: '#5d6671', free: '#2fcf8f', warnBg: '#3a1f20', okBg: '#123023', reviewBg: '#3a3115' }
     : { spent: '#e6261f', scheduled: '#f0a500', reserve: '#b9bfc7', free: '#00a05a', warnBg: '#fdeceb', okBg: '#e6f6ee', reviewBg: '#fff5d6' };
   const r = RADII[lk.radius] ?? RADII.round;
@@ -264,7 +278,7 @@ export function makeTokens(o: { dark: boolean; look: Look; fontsReady?: (name: s
   const sc2 = dark ? 'rgba(0,0,0,0.75)' : 'rgba(16,24,40,0.38)';
   const shadow = {
     // '없음'이어도 카드가 바탕에서 떠 보이도록 아주 옅은 그림자는 둔다 (밝은 화면)
-    none: dark ? undefined : `0px 1px 3px rgba(16,24,40,0.10)`,
+    none: dark || calm ? undefined : `0px 1px 3px rgba(16,24,40,0.10)`,
     soft: `0px 1px 2px ${sc1}, 0px 4px 12px ${sc1}`,
     float: `0px 16px 32px -14px ${sc2}`,
     hard: `4px 4px 0px ${p.ink}`,
@@ -272,15 +286,15 @@ export function makeTokens(o: { dark: boolean; look: Look; fontsReady?: (name: s
   }[lk.shadow];
   // 색 대비 (test-22): 파스텔 바탕 위 카드·칸·버튼이 묻히지 않게
   // - 바탕은 한 톤 진하게, 카드는 흰(밝은) 바탕에 가깝게 + 또렷한 테두리 + 옅은 그림자
-  const line = mix(p.line, p.ink, dark ? 0.12 : 0.16);
+  const line = calm ? p.line : mix(p.line, p.ink, dark ? 0.12 : 0.16);
   const cardBg =
     cardKind === 'outline' ? p.bg : cardKind === 'tinted' ? mix(p.card, p.acc, dark ? 0.08 : 0.04) : cardKind === 'glass' ? alpha(p.card, dark ? 0.72 : 0.78) : p.card;
-  const cardBorder = cardKind === 'outline' ? 1.5 : cardKind === 'brutal' ? 2 : cardKind === 'glass' ? 1 : cardKind === 'tinted' ? 1.5 : 1;
+  const cardBorder = cardKind === 'outline' ? 1.5 : cardKind === 'brutal' ? 2 : cardKind === 'glass' ? 1 : cardKind === 'tinted' ? 1.5 : calm ? 0 : 1;
   const cardBorderColor =
     cardKind === 'outline' ? mix(p.line, p.ink, 0.3) : cardKind === 'brutal' ? p.ink : cardKind === 'glass' ? (dark ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.9)') : cardKind === 'tinted' ? mix(p.line, p.acc, dark ? 0.35 : 0.3) : line;
   return {
     dark,
-    bg: cardKind === 'glass' ? mix(p.bg, p.acc, dark ? 0.08 : 0.07) : dark ? p.bg : mix(p.bg, p.line, 0.45),
+    bg: cardKind === 'glass' ? mix(p.bg, p.acc, dark ? 0.08 : 0.07) : dark || calm ? p.bg : mix(p.bg, p.line, 0.45),
     card: p.card,
     cardBg,
     ink: p.ink,
@@ -295,8 +309,12 @@ export function makeTokens(o: { dark: boolean; look: Look; fontsReady?: (name: s
     ...sem,
     soft: p.soft,
     soft2: mix(p.card, p.soft, 0.5),
-    btn: p.ink,
-    onBtn: p.card,
+    btn: calm ? p.acc : p.ink,
+    onBtn: calm ? p.on : p.card,
+    sel: p.ink,
+    onSel: p.card,
+    bars: calm ? [p.acc, mix(p.acc, p.card, 0.35), mix(p.acc, p.card, 0.62), mix(p.line, p.ink, 0.15), p.soft] : [sem.spent, sem.scheduled, p.ai && !dark ? p.ai : p.acc, sem.reserve, sem.free],
+    calm,
     placeholder: mix(p.mute, p.bg, 0.35),
     radius: r.v,
     radiusSm: r.sm,
@@ -312,10 +330,11 @@ export function makeTokens(o: { dark: boolean; look: Look; fontsReady?: (name: s
     fontHead: f.head && ready(f.head) ? f.head : undefined,
     fontBody: f.body && ready(f.body) ? f.body : undefined,
     headPlain: !!f.headPlain,
+    headMin: f.headMin ?? 17,
   };
 }
 
-export const DEFAULT_LOOK: Look = { font: 'jua', palette: 'sand', card: 'tinted', shadow: 'none', radius: 'pill', density: 'normal', icon: 'line' };
+export const DEFAULT_LOOK: Look = { font: 'juanoto', palette: 'sand', card: 'flat', shadow: 'none', radius: 'soft', density: 'airy', icon: 'line' };
 
 /** 지금 색. applyTheme이 값을 바꾼다. */
 export const C: Tokens = makeTokens({ dark: false, look: DEFAULT_LOOK });

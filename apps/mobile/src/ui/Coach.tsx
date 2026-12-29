@@ -9,6 +9,7 @@ import { Dimensions, Modal, Pressable, Text, View, useWindowDimensions, type Sty
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NavigationRouteContext } from '@react-navigation/native';
 import { COACH_STEPS, type CoachStep } from './coachSteps';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { C } from './theme';
 
 const KEY = 'travel-one/coach-seen/v1';
@@ -227,8 +228,8 @@ export function HelpButton({ scope, light }: { scope?: string; light?: boolean }
   const sc = scope ?? route?.key;
   return (
     <CoachSpot id="help" scope={sc}>
-      <Pressable onPress={() => c?.start(sc)} hitSlop={10} accessibilityRole="button" accessibilityLabel="사용법" testID="help" style={{ width: 30, height: 30, borderRadius: 15, borderWidth: 1.5, borderColor: light ? 'rgba(255,255,255,0.8)' : C.line, alignItems: 'center', justifyContent: 'center', marginHorizontal: 12, backgroundColor: light ? 'rgba(0,0,0,0.25)' : C.card }}>
-        <Text style={{ fontWeight: '800', color: light ? '#fff' : C.ink, fontSize: 15 }}>?</Text>
+      <Pressable onPress={() => c?.start(sc)} hitSlop={10} accessibilityRole="button" accessibilityLabel="사용법" testID="help" style={{ width: 40, height: 40, borderRadius: 20, borderWidth: light ? 1.5 : 0, borderColor: 'rgba(255,255,255,0.8)', alignItems: 'center', justifyContent: 'center', marginHorizontal: 2, backgroundColor: light ? 'rgba(0,0,0,0.25)' : 'transparent' }}>
+        <Ionicons name="help-circle-outline" size={light ? 22 : 26} color={light ? '#fff' : C.ink} />
       </Pressable>
     </CoachSpot>
   );

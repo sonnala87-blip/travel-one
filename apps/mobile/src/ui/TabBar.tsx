@@ -75,7 +75,7 @@ export function TabBar({ state, descriptors, navigation, look, labels, hidden = 
                 {C.icon === 'emoji' ? (
                   <Text style={{ fontSize: 20, opacity: on ? 1 : 0.6 }}>{ic.emoji}</Text>
                 ) : (
-                  <Ionicons name={(filled ? ic.ion : `${ic.ion}-outline`) as IonName} size={22} color={color} />
+                  <Ionicons name={(filled ? ic.ion : `${ic.ion}-outline`) as IonName} size={24} color={color} />
                 )}
                 {badge != null ? (
                   <View style={{ position: 'absolute', top: -4, right: -10, minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: 4, backgroundColor: C.spent, alignItems: 'center', justifyContent: 'center' }}>
@@ -83,7 +83,7 @@ export function TabBar({ state, descriptors, navigation, look, labels, hidden = 
                   </View>
                 ) : null}
               </View>
-              {showLabel ? <Text style={{ fontSize: 11, fontWeight: on ? '800' : '600', color }}>{label}</Text> : null}
+              {showLabel ? <Text style={{ fontSize: 12, fontWeight: on ? '700' : '500', color }}>{label}</Text> : null}
               {look === 'dot' ? <View style={{ width: 5, height: 5, borderRadius: 3, marginTop: 3, backgroundColor: on ? C.accent : 'transparent' }} /> : null}
             </Pressable>
           );

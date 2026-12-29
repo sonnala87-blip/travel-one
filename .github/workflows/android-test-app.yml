@@ -1,7 +1,10 @@
 name: Android test app
 
 # 휴대폰 테스트용 안드로이드 앱(APK)을 만들어 GitHub Release에 올린다.
-# 서버 주소는 실행할 때 넣거나, 저장소 변수 TEST_API_URL을 쓴다.
+# 서버 주소는 실행할 때 넣거나, 저장소 변수 TEST_API_URL을 쓴다. 둘 다 없으면 운영 서버를 쓴다.
+# 필요한 저장소 Secrets: GOOGLE_MAPS_ANDROID_KEY(지도 키), ANDROID_UPLOAD_*(업로드 키, android-release.yml과 같음).
+# 지도 키는 업로드 키 지문에만 열려 있어서 테스트 앱도 업로드 키로 서명한다. 디버그 키로 서명하면 지도가 빈 화면이 된다.
+# 만든 뒤 안드로이드 에뮬레이터에서 실제 지도가 뜨는지 확인하고 화면을 남긴다 (map-check).
 on:
   # 이 작업 브랜치에 올리면 앱이 만들어지는지만 확인한다 (Release는 만들지 않음)
   push:
@@ -16,14 +19,29 @@ on:
         description: "카드 결제 알림 읽기 포함 (켜면 Play 프로텍트가 직접 설치를 막을 수 있음)"
         type: boolean
         default: false
+      publish:
+        description: "Release에 올리기 (끄면 확인만)"
+        type: boolean
+        default: true
+      apk_run:
+        description: "이미 만든 앱을 다시 확인만 할 때: 그 실행의 번호(URL의 /runs/ 뒤 숫자). 비우면 새로 만든다"
+        required: false
 
 permissions:
-  contents: write
+  contents: read
+  actions: read
+
+env:
+  API_URL: ${{ inputs.api_url || vars.TEST_API_URL || 'https://travel-one-api.onrender.com/api/v1' }}
 
 jobs:
   apk:
+    if: ${{ !inputs.apk_run }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    env:
+      # 공개 지문 (docs/release-android.md)
+      UPLOAD_SHA1: "20:FA:6E:AD:F3:45:4C:83:26:C8:06:0F:46:EA:DE:D3:5B:71:E9:A4"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -34,6 +52,21 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+      # 긴 빌드 전에 지도 키와 업로드 키가 있는지, 업로드 키가 지도 키에 등록한 지문인지 본다 (값은 출력하지 않는다)
+      - name: Check secrets
+        env:
+          MAPS_KEY: ${{ secrets.GOOGLE_MAPS_ANDROID_KEY }}
+          KS: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+        run: |
+          for v in MAPS_KEY KS KS_PASS KEY_ALIAS KEY_PASS; do [ -n "${!v}" ] || { echo "::error::빠진 secret: $v"; exit 1; }; done
+          case "$MAPS_KEY" in *[[:space:]]*) echo "::error::지도 키에 빈칸이나 줄바꿈이 들어 있어요"; exit 1;; esac
+          cd "$RUNNER_TEMP"; trap 'rm -f check.jks' EXIT
+          printf %s "$KS" | base64 -di > check.jks
+          keytool -list -v -keystore check.jks -storepass:env KS_PASS -alias "$KEY_ALIAS" 2>/dev/null | grep -q "$UPLOAD_SHA1" || { echo "::error::업로드 키 지문이 지도 키에 등록한 지문과 달라요"; exit 1; }
+          echo "지도 키 있음, 업로드 키 지문 확인됨"
       - run: npm ci
       - run: npm run build
       # 알림 접근(알림 리스너)을 요청하는 앱은 Play 프로텍트 '사기 방지'가 스토어 밖 설치를 막는다.
@@ -43,36 +76,111 @@ jobs:
         run: rm -rf apps/mobile/modules/payment-notifications/android apps/mobile/modules/payment-notifications/expo-module.config.json
       - name: Prebuild Android project
         working-directory: apps/mobile
-        run: npx expo prebuild --platform android --no-install
+        run: |
+          npx expo prebuild --platform android --no-install
+          grep -q 'com.google.android.geo.API_KEY' android/app/src/main/AndroidManifest.xml || { echo "::error::지도 키가 앱 설정에 들어가지 않았어요"; exit 1; }
         env:
           CI: "1"
+          GOOGLE_MAPS_ANDROID_KEY: ${{ secrets.GOOGLE_MAPS_ANDROID_KEY }}
       - name: Build APK
         working-directory: apps/mobile/android
         run: ./gradlew assembleRelease --no-daemon
         env:
           NODE_ENV: production
-          EXPO_PUBLIC_API_URL: ${{ inputs.api_url || vars.TEST_API_URL }}
-          EXPO_PUBLIC_SOCIAL_MOCK: "1"
+          EXPO_PUBLIC_API_URL: ${{ env.API_URL }}
       - name: Check permissions
         run: |
           "$ANDROID_HOME"/build-tools/$(ls "$ANDROID_HOME"/build-tools | sort -V | tail -1)/aapt dump permissions apps/mobile/android/app/build/outputs/apk/release/app-release.apk || true
           grep -n "NotificationListener\|SMS\|ACCESSIBILITY" apps/mobile/android/app/src/main/AndroidManifest.xml apps/mobile/android/app/build/intermediates/merged_manifests/release/*/AndroidManifest.xml 2>/dev/null || echo "민감 권한 없음"
-      - name: Rename APK
-        run: cp apps/mobile/android/app/build/outputs/apk/release/app-release.apk travel-one-test-${{ github.run_number }}.apk
+      # prebuild 기본 설정은 디버그 키로 서명하므로 업로드 키로 다시 서명한다
+      - name: Sign with upload key
+        env:
+          KS: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+        run: |
+          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          OUT=travel-one-test-${{ github.run_number }}.apk
+          trap 'rm -f upload.jks' EXIT
+          printf %s "$KS" | base64 -di > upload.jks
+          "$BT/zipalign" -f -p 4 apps/mobile/android/app/build/outputs/apk/release/app-release.apk "$OUT"
+          "$BT/apksigner" sign --ks upload.jks --ks-pass env:KS_PASS --ks-key-alias "$KEY_ALIAS" --key-pass env:KEY_PASS "$OUT"
+          WANT=$(echo "$UPLOAD_SHA1" | tr -d : | tr A-F a-f)
+          "$BT/apksigner" verify --print-certs "$OUT" | grep -q "SHA-1 digest: $WANT" || { echo "::error::업로드 키로 서명되지 않았어요"; exit 1; }
+          echo "업로드 키 서명 확인됨"
       - uses: actions/upload-artifact@v4
         with:
           name: travel-one-test-apk
           path: travel-one-test-${{ github.run_number }}.apk
           retention-days: 5
+
+  # 에뮬레이터에서 앱을 열어 실제 지도가 뜨는지 본다. 비밀값을 쓰지 않는다.
+  map-check:
+    needs: apk
+    if: ${{ !cancelled() && (needs.apk.result == 'success' || inputs.apk_run) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: travel-one-test-apk
+          run-id: ${{ inputs.apk_run || github.run_id }}
+          github-token: ${{ github.token }}
+      - name: Start emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          SDK="$ANDROID_HOME/cmdline-tools/latest/bin"
+          IMG="system-images;android-35;google_apis;x86_64"
+          # avdmanager와 emulator가 서로 다른 폴더를 볼 때가 있어 한곳으로 맞춘다
+          export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
+          (yes || true) | "$SDK/sdkmanager" --install emulator platform-tools "$IMG" > /dev/null
+          echo no | "$SDK/avdmanager" create avd -n t -k "$IMG" -d pixel_6 --force
+          "$ANDROID_HOME/emulator/emulator" -accel-check || true
+          nohup "$ANDROID_HOME/emulator/emulator" -avd t -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu swiftshader_indirect -memory 4096 > emu.log 2>&1 &
+          EMU=$!
+          for i in $(seq 100); do
+            kill -0 $EMU 2>/dev/null || { echo "::error::에뮬레이터가 꺼졌어요"; tail -40 emu.log; exit 1; }
+            [ "$(timeout 10 "$ANDROID_HOME/platform-tools/adb" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && { echo "켜짐"; exit 0; }
+            sleep 3
+          done
+          echo "::error::에뮬레이터가 5분 안에 켜지지 않았어요"; tail -40 emu.log; exit 1
+      - name: Check the real map
+        run: |
+          python3 -m venv /tmp/v && /tmp/v/bin/pip -q install pillow
+          PATH="$ANDROID_HOME/platform-tools:$PATH" /tmp/v/bin/python .github/scripts/map_check.py travel-one-test-*.apk shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: map-check
+          path: shots
+          retention-days: 5
+
+  release:
+    needs: [apk, map-check]
+    if: ${{ !cancelled() && needs.map-check.result == 'success' && github.event_name == 'workflow_dispatch' && inputs.publish }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: travel-one-test-apk
+          run-id: ${{ inputs.apk_run || github.run_id }}
+          github-token: ${{ github.token }}
+      # 이름의 번호는 앱을 만든 실행의 번호를 따른다
+      - id: app
+        run: f=$(ls travel-one-test-*.apk); n=${f#travel-one-test-}; echo "n=${n%.apk}" >> "$GITHUB_OUTPUT"
       - name: Publish release
-        if: github.event_name == 'workflow_dispatch'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: android-test-${{ github.run_number }}
-          name: 안드로이드 테스트 앱 ${{ github.run_number }}
+          tag_name: android-test-${{ steps.app.outputs.n }}
+          name: 안드로이드 테스트 앱 ${{ steps.app.outputs.n }}
           prerelease: true
           body: |
             휴대폰 테스트용 앱이에요 (실제 출시용 아님).
-            서버: ${{ inputs.api_url || vars.TEST_API_URL }}
-            휴대폰에서 아래 travel-one-test-${{ github.run_number }}.apk를 눌러 받고 설치하세요.
-          files: travel-one-test-${{ github.run_number }}.apk
+            서버: ${{ env.API_URL }}
+            휴대폰에서 아래 travel-one-test-${{ steps.app.outputs.n }}.apk를 눌러 받고 설치하세요. 전에 깔린 Travel One이 있으면 먼저 지워야 설치돼요.
+          files: travel-one-test-${{ steps.app.outputs.n }}.apk

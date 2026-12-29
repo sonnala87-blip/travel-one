@@ -40,7 +40,7 @@ export const LAYOUTS: LayoutDef[] = [
   {
     id: 'map',
     name: '지도 중심',
-    desc: '열면 지도가 먼저 보이고, 오늘 일정과 돈은 아래 시트에. 탭 4개.',
+    desc: '열면 오늘 다닐 곳이 지도에 가득 보여요. 장소를 누르면 길찾기로.',
     tabs: [
       { route: 'Start', label: '홈', title: '홈' },
       { route: 'Home', label: '지도', title: '지도' },

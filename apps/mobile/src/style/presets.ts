@@ -34,7 +34,8 @@ export interface StylePreset {
   top: HomeTop;
   tab: TabStyle;
   // 디자인 (그 밖)
-  layout: 'list' | 'bento';
+  /** fold: 다음 일정과 오늘 쓸 돈만 크게, 나머지는 한 줄로 접어 둔다. */
+  layout: 'list' | 'bento' | 'fold';
   tabLabels: boolean;
   // 기능
   startScreen: 'Home' | 'Plan' | 'Money';
@@ -62,26 +63,26 @@ export const ALL_WIDGETS = Object.keys(WIDGETS) as WidgetId[];
 
 export const BUILTIN: StylePreset[] = [
   {
-    // Son '내 조합 14': 앱을 처음 열 때 쓰는 기본 스타일
+    // 앱을 처음 열 때 쓰는 기본 스타일. Son '내 조합 14'에서 시안 A(흰 카드·주황 하나·접어 두기)로 정리 (2026-12-29)
     id: 'sand',
     name: '포근한 베이지',
     builtin: true,
-    font: 'jua',
+    font: 'juanoto',
     palette: 'sand',
-    card: 'tinted',
+    card: 'flat',
     shadow: 'none',
-    radius: 'pill',
-    density: 'normal',
+    radius: 'soft',
+    density: 'airy',
     icon: 'line',
     budget: 'pass',
     top: 'greet',
-    tab: 'pill',
-    layout: 'bento',
+    tab: 'bar',
+    layout: 'fold',
     tabLabels: true,
     startScreen: 'Home',
     currencyFirst: 'krw',
     todayBudget: 'left',
-    widgets: ['budget', 'next', 'weather', 'todaySpent', 'settle', 'timeline', 'recent', 'review', 'guide', 'recs'],
+    widgets: ['next', 'todaySpent', 'review', 'recent', 'weather', 'budget', 'settle', 'guide', 'recs'],
   },
   {
     id: 'clean',
@@ -156,7 +157,7 @@ export const MODE_LABEL: Record<ModeSetting, string> = { light: '밝게', dark: 
 export const OPTION_LABEL = {
   top: { title: '여행 이름', greet: '인사말 크게', band: '색 띠', photo: '여행지 사진', center: '가운데 + 정보 칩', map: '오늘 동선 지도' } as Record<HomeTop, string>,
   budget: { big: '큰 숫자 + 막대', solid: '강조색 채움', gradient: '그라데이션', donut: '원형 게이지', pass: '탑승권', strip: '한 줄 띠' } as Record<BudgetCard, string>,
-  layout: { list: '한 줄씩', bento: '바둑판(벤토)' },
+  layout: { fold: '간단히 (접어 두기)', list: '한 줄씩', bento: '바둑판(벤토)' },
   tab: { bar: '기본 막대', pill: '떠 있는 알약', dot: '아이콘 + 점', top: '위쪽 선 표시', block: '강조 칸' } as Record<TabStyle, string>,
   tabLabels: { true: '보이기', false: '아이콘만' },
   startScreen: { Home: '홈', Plan: '일정', Money: '예산' },

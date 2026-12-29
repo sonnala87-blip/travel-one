@@ -65,7 +65,7 @@ const mixHex = (x: string, y: string, t: number) => {
 };
 
 const DESC: Record<string, string> = {
-  sand: '주아 글씨와 모래 베이지, 탑승권 카드로 포근하게',
+  sand: '주아 글씨와 모래 베이지, 흰 카드로 단순하고 포근하게',
   clean: '숫자가 크고 칸이 나뉘어 한눈에 봐요',
   mood: '여행지 사진과 탑승권으로 설레게',
   guide: '오늘 동선 지도와 시간표 위주',
@@ -84,9 +84,10 @@ export function StylePickScreen() {
     setPreview(p);
   };
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ padding: 20, paddingTop: insets.top + 28, paddingBottom: insets.bottom + 28, gap: 14 }}>
+    <View style={{ flex: 1, backgroundColor: C.bg }}>
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20, paddingTop: insets.top + 28, gap: 14 }}>
       <Text style={[s.big, { fontSize: 26 }]}>어떤 화면이 편하세요?</Text>
-      <Sub>칸을 누르면 미리보기가 떠요. 보기 편한 스타일을 골라 주세요. 나중에 오른쪽 위 내 메뉴 → 화면 스타일 → 직접 꾸미기에서 글씨체·색·카드·탭 등 10가지를 골라 나만의 프리셋을 만들 수 있어요.</Sub>
+      <Sub>칸을 누르면 미리보기가 떠요. 나중에 화면 스타일에서 언제든 바꿀 수 있어요.</Sub>
       {BUILTIN.map((p) => (
         <Pressable key={p.id} onPress={() => open(p)} accessibilityRole="radio" accessibilityState={{ selected: sel === p.id }} testID={`pick-${p.id}`} style={[s.card, { flexDirection: 'row', gap: 14, alignItems: 'center', borderWidth: 2, borderColor: sel === p.id ? C.accent : C.line }]}>
           <Thumb p={p} dark={st.dark} w={104} />
@@ -104,14 +105,6 @@ export function StylePickScreen() {
         <Sub>어떤 스타일이든 어둡게 볼 수 있어요.</Sub>
         <ModePicker />
       </Card>
-      <Button
-        title="이 스타일로 시작하기"
-        onPress={() => {
-          if (sel !== st.activeId) st.select(sel);
-          st.markPicked();
-        }}
-        testID="pick-done"
-      />
       <Modal visible={!!preview} transparent animationType="fade" onRequestClose={() => setPreview(null)}>
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
           <View testID="pick-preview" style={{ width: '100%', maxWidth: 400, maxHeight: '94%', backgroundColor: C.card, borderRadius: 22, padding: 14, gap: 10 }}>
@@ -144,6 +137,18 @@ export function StylePickScreen() {
         </View>
       </Modal>
     </ScrollView>
+      {/* 글씨가 커도 항상 보이게 아래에 붙여 둔다 */}
+      <View style={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: insets.bottom + 12 }}>
+        <Button
+          title="이 스타일로 시작하기"
+          onPress={() => {
+            if (sel !== st.activeId) st.select(sel);
+            st.markPicked();
+          }}
+          testID="pick-done"
+        />
+      </View>
+    </View>
   );
 }
 
@@ -436,8 +441,8 @@ export function WidgetEditor({ widgets, onToggle, onMove, onReorder, hide }: { w
             <Arrow label="▼" disabled={i === widgets.length - 1} onPress={() => onMove(w, 1)} testID={`widget-down-${w}`} />
           </>
         ) : null}
-        <Pressable onPress={() => onToggle(w)} accessibilityRole="switch" accessibilityState={{ checked: shown }} testID={`widget-toggle-${w}`} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, backgroundColor: shown ? C.btn : C.soft }}>
-          <Text style={{ color: shown ? C.onBtn : C.ink, fontWeight: '700', fontSize: 13 }}>{shown ? '켜짐' : '꺼짐'}</Text>
+        <Pressable onPress={() => onToggle(w)} accessibilityRole="switch" accessibilityState={{ checked: shown }} testID={`widget-toggle-${w}`} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, backgroundColor: shown ? C.sel : C.soft }}>
+          <Text style={{ color: shown ? C.onSel : C.ink, fontWeight: '700', fontSize: 13 }}>{shown ? '켜짐' : '꺼짐'}</Text>
         </Pressable>
       </View>
     );

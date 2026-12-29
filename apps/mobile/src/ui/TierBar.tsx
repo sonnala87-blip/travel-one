@@ -5,7 +5,7 @@ import React from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { TIER_EMOJI, TIER_LABEL, TIERS, type PlanTier, type SortDir, type SortKey, type Tiered } from '@travel-one/core';
 import { C } from './theme';
-import { s } from './kit';
+import { em, s } from './kit';
 
 export interface TierState {
   tier: PlanTier | 'all';
@@ -35,7 +35,7 @@ export function TierBar<T>({ list, state, onChange, labels, testID, kind }: { li
       <View style={{ flexDirection: 'row', gap: 6 }}>
         <Seg label={`전체 ${list.length}`} on={state.tier === 'all'} onPress={() => onChange({ ...state, tier: 'all' })} testID={`${testID}-all`} />
         {TIERS.map((t) => (
-          <Seg key={t} label={`${TIER_EMOJI[t]} ${TIER_LABEL[t]} ${count(t)}`} on={state.tier === t} disabled={!count(t)} onPress={() => onChange({ ...state, tier: t })} testID={`${testID}-${t}`} />
+          <Seg key={t} label={`${em(TIER_EMOJI[t])}${TIER_LABEL[t]} ${count(t)}`} on={state.tier === t} disabled={!count(t)} onPress={() => onChange({ ...state, tier: t })} testID={`${testID}-${t}`} />
         ))}
         {kind ? (
           <Pressable onPress={() => setHelp((v) => !v)} accessibilityRole="button" accessibilityLabel="등급 기준 보기" hitSlop={8} testID={`${testID}-help`} style={{ width: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 12, borderWidth: 1, borderColor: help ? C.accent : C.line }}>
@@ -83,7 +83,7 @@ function Seg({ label, on, onPress, disabled, testID }: { label: string; on: bool
       testID={testID}
       style={{ flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 12, borderWidth: 1, borderColor: on ? C.accent : C.line, backgroundColor: on ? C.accent : C.card, opacity: disabled ? 0.4 : 1 }}
     >
-      <Text numberOfLines={1} adjustsFontSizeToFit style={[s.sub, { fontWeight: '800', color: on ? C.onBtn : C.ink }]}>
+      <Text numberOfLines={1} adjustsFontSizeToFit style={[s.sub, { fontWeight: '800', color: on ? C.onSel : C.ink }]}>
         {label}
       </Text>
     </Pressable>
@@ -96,7 +96,7 @@ export function TierTag({ t }: { t: Pick<Tiered<unknown>, 'tier' | 'reasons'> })
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 }}>
       <View style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8, backgroundColor: t.tier === 'budget' ? C.okBg : t.tier === 'premium' ? C.reviewBg : C.soft }}>
         <Text style={{ fontSize: 11, fontWeight: '800', color: C.ink }}>
-          {TIER_EMOJI[t.tier]} {TIER_LABEL[t.tier]}
+          {em(TIER_EMOJI[t.tier])}{TIER_LABEL[t.tier]}
         </Text>
       </View>
       <Text style={[s.sub, { fontSize: 11, flex: 1 }]} numberOfLines={1}>

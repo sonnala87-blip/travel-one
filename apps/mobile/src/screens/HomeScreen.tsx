@@ -6,7 +6,7 @@
 import { merchantLabel } from '@travel-one/core';
 import React, { useMemo, useState } from 'react';
 import { Image, Pressable, ScrollView, Text, View } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import { cityInfoFor, forecastReaches, recommend, stopForDay, tripForecast, tripPhase, weatherLabel, type Recommendation } from '@travel-one/core';
 import { useLiveWeather } from '../weather';
 import { useApp } from '../store';
@@ -14,7 +14,12 @@ import { useMemories } from '../memories';
 import { useStyle } from '../style/StyleProvider';
 import { WIDGETS, type WidgetId } from '../style/presets';
 import { money, won } from '../format';
-import { Bar, Button, Card, H, Ico, Row, Screen, Sub, s } from '../ui/kit';
+import { Bar, Button, Card, Fold, H, Ico, Line, NUM_FONT, Row, Screen, Sub, s } from '../ui/kit';
+import { navTo } from '../navLinks';
+import { isTransportItem } from '../bookingState';
+import { RouteButton } from '../ui/RouteButton';
+import { useTabHeader } from '../ui/TabHeader';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { C, mix } from '../ui/theme';
 import { RouteMap, Donut } from '../ui/RouteMap';
 import { usePhoto } from '../ui/RefPhoto';
@@ -44,6 +49,9 @@ export function HomeScreen() {
   const { preset, update, structure } = useStyle();
   const ctx = useHomeCtx();
   const [editing, setEditing] = useState(false);
+  const inTab = useRoute().name === 'Home';
+  const fold = preset.layout === 'fold';
+  useTodayHeader(ctx, inTab && fold);
 
   // '홈' 탭이 있는 구조에서는 사용법·기능 소개·추천 칸이 홈으로 옮겨 갔다 (Son 2026-12-17)
   const onStart = structure.tabs.some((t) => t.route === 'Start');
@@ -71,9 +79,11 @@ export function HomeScreen() {
 
   return (
     <Screen>
-      <Pressable onLongPress={() => setEditing(true)} delayLongPress={450} accessibilityHint="길게 누르면 카드 편집" testID="home-top">
-        <Top ctx={ctx} />
-      </Pressable>
+      {fold && inTab && preset.top === 'greet' ? null : (
+        <Pressable onLongPress={() => setEditing(true)} delayLongPress={450} accessibilityHint="길게 누르면 카드 편집" testID="home-top">
+          <Top ctx={ctx} />
+        </Pressable>
+      )}
       <RecapPrompt />
       {editing ? (
         <Card testID="home-edit">
@@ -85,7 +95,12 @@ export function HomeScreen() {
           <WidgetEditor widgets={widgets} onToggle={toggle} onMove={move} onReorder={(next) => update({ widgets: [...next, ...keep] })} hide={onStart ? MOVED : undefined} />
         </Card>
       ) : null}
-      {rows.map((r) => (
+      {fold ? (
+        <Pressable onLongPress={() => setEditing(true)} delayLongPress={450} accessibilityHint="길게 누르면 카드 편집">
+          <FoldHome ctx={ctx} widgets={widgets} />
+        </Pressable>
+      ) : null}
+      {(fold ? [] : rows).map((r) => (
         <Pressable key={r.join('+')} onLongPress={() => setEditing(true)} delayLongPress={450} style={{ flexDirection: 'row', gap: 12 }}>
           {r.map((w) => (
             <View key={w} style={{ flex: 1 }}>
@@ -99,10 +114,234 @@ export function HomeScreen() {
           <Sub>보이는 카드가 없어요. 화면을 길게 눌러 카드를 켜 주세요.</Sub>
         </Card>
       ) : null}
-      {!editing ? <Sub style={{ textAlign: 'center' }}>화면을 길게 누르면 카드를 켜고 끄거나 순서를 바꿀 수 있어요.</Sub> : null}
+      {!editing && !fold ? <Sub style={{ textAlign: 'center' }}>화면을 길게 누르면 카드를 켜고 끄거나 순서를 바꿀 수 있어요.</Sub> : null}
     </Screen>
   );
 }
+
+/** '오늘' 탭 머리: 오늘 처음 갈 곳과 날씨 한 줄. */
+function useTodayHeader(ctx: Ctx, active: boolean) {
+  const { ledger: l } = useApp();
+  const { when, city } = useWhen(ctx);
+  const st = stopForDay(l.trip, ctx.fromDay);
+  const w = useLiveWeather(st?.country, st?.city);
+  const next = nextItem(l.timeline(), ctx.fromDay);
+  const place = next && next.day === ctx.fromDay ? shortPlace(next) : undefined;
+  const title = ctx.ph.phase === 'before' ? `떠나기 ${ctx.ph.daysUntil}일 전이에요` : ctx.ph.phase === 'after' ? '여행은 어떠셨어요?' : place ? `오늘은 ${place}부터` : `${city ?? l.trip.name} ${when}`;
+  const now = w.data ? `${w.data.temp}° ${weatherLabel(w.data.code).text}` : '';
+  useTabHeader({ title, sub: [[city ?? l.trip.name, ctx.ph.phase === 'during' && place ? when : ''].filter(Boolean).join(' '), now].filter(Boolean).join(', ') }, active);
+}
+
+const nextItem = <T extends { day: number; isPaid?: boolean }>(list: T[], from: number) => list.find((i) => i.day >= from && !i.isPaid);
+const shortPlace = (i: { title: string; place?: string }) => (i.place ?? i.title).replace(/^(점심|저녁|간식)\s*·\s*/, '').replace(/\s*\([^)]*\)\s*$/, '');
+
+/** 간단히 보기: 다음 일정과 오늘 쓸 돈만 크게, 나머지는 한 줄로 접는다. 카드 켜고 끄기·순서는 그대로 따른다. */
+function FoldHome({ ctx, widgets }: { ctx: Ctx; widgets: WidgetId[] }) {
+  const { ledger: l } = useApp();
+  const review = l.summary().needsReviewCount;
+  const { preset } = useStyle();
+  // 꾸미기에서 '맨 위 카드'를 따로 고르면 접지 않고 그 모양으로 보여 준다
+  const bigBudget = preset.budget !== 'pass';
+  const BIG: WidgetId[] = ['next', 'todaySpent', 'quick', ...(bigBudget ? (['budget'] as const) : [])];
+  const big = widgets.filter((w) => BIG.includes(w));
+  const rows = widgets.filter((w) => !BIG.includes(w) && w !== 'guide' && w !== 'recs' && w !== 'review');
+  return (
+    <View style={{ gap: C.gap }}>
+      {widgets.includes('review') && review ? (
+        <Card testID="w-review" onPress={() => ctx.go('Review')}>
+          <Row>
+            <Text style={[s.body, { fontWeight: '600' }]}>확인할 결제가 {review}건 있어요</Text>
+            <Text style={[s.body, { color: C.accentInk, fontWeight: '700' }]}>확인하기</Text>
+          </Row>
+        </Card>
+      ) : null}
+      {big.map((w) => (w === 'next' ? <NextFocus key={w} ctx={ctx} /> : w === 'todaySpent' ? <TodayMoney key={w} ctx={ctx} /> : w === 'budget' ? <Widget key={w} id="budget" ctx={ctx} half={false} /> : <QuickWidget key={w} ctx={ctx} />))}
+      {rows.length ? (
+        <Card style={{ paddingVertical: 4 }} testID="home-folds">
+          {rows.map((w, i) => (
+            <FoldRow key={w} id={w} ctx={ctx} last={i === rows.length - 1} />
+          ))}
+        </Card>
+      ) : null}
+      {widgets.includes('recs') ? <RecsWidget ctx={ctx} /> : null}
+      {widgets.includes('guide') ? <GuideWidget ctx={ctx} /> : null}
+    </View>
+  );
+}
+
+/** 다음 일정 하나를 크게 + 길찾기. 같은 날 뒤에 이어지는 일정은 한 줄씩 두 개까지. */
+export function NextFocus({ ctx }: { ctx: Ctx }) {
+  const { ledger: l } = useApp();
+  const next = nextItem(l.timeline(), ctx.fromDay);
+  if (!next)
+    return (
+      <Card testID="w-next">
+        <Text style={[s.body, { fontWeight: '700' }]}>{l.itinerary.length ? '남은 일정이 없어요' : '아직 일정이 없어요'}</Text>
+        <View style={{ marginTop: 12 }}>
+          <Button title={l.itinerary.length ? '일정 보기' : '일정 만들기'} onPress={() => ctx.go('Plan')} testID="next-plan" />
+        </View>
+      </Card>
+    );
+  const st = stopForDay(l.trip, next.day);
+  const list = l.timeline().filter((i) => i.day === next.day);
+  const k = list.findIndex((i) => i.id === next.id);
+  const t = detailTargets(l.timeline(), next.day, { country: st?.country, city: st?.city, snap: ctx.places })[k];
+  const after = list.slice(k + 1).filter((i) => !i.isPaid).slice(0, 2);
+  const today = ctx.ph.phase === 'during' && next.day === ctx.fromDay;
+  // 위치를 모르면 이름으로 길을 찾는다
+  const samePoint = !t || (!t.guess && t.from.lat === t.stop.lat && t.from.lng === t.stop.lng);
+  return (
+    <Card testID="w-next">
+      <Text style={{ color: C.accentInk, fontWeight: '700', fontSize: Math.round(15 * C.font) }}>{today ? '다음 일정' : `${next.day + 1}일차 첫 일정`}</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 12, marginTop: 6 }}>
+        {next.time ? <Text style={{ fontFamily: NUM_FONT, fontSize: Math.round(30 * C.font), fontWeight: '800', color: C.ink, fontVariant: ['tabular-nums'] }}>{next.time}</Text> : null}
+        <Text style={{ fontSize: Math.round(20 * C.font), lineHeight: Math.round(28 * C.font), fontWeight: '700', color: C.ink, flexShrink: 1 }}>{next.title}</Text>
+      </View>
+      <Text style={[s.body, { color: C.mute, marginTop: 4 }]}>{[next.place, next.transport && !t?.flight ? `${next.transport}${josaRo(next.transport)} 이동` : next.transport].filter(Boolean).join(', ')}</Text>
+      <View style={{ marginTop: 14 }}>
+        {!t || t.flight || samePoint ? (
+          <Button title="일정 보기" onPress={() => ctx.go('Plan')} testID="next-plan" />
+        ) : (
+          <RouteButton from={t.from} to={navTo(t)} mode={t.stop.travel?.mode ?? (/도보|걸어/.test(next.transport ?? '') ? '도보' : /택시|자차|렌터카|자동차/.test(next.transport ?? '') ? '택시' : '대중교통')} testID="next-route" />
+        )}
+      </View>
+      {after.length ? (
+        <Pressable onPress={() => ctx.go('Plan')} accessibilityRole="button" testID="next-after" style={{ marginTop: 16, paddingTop: 12, borderTopWidth: 1, borderTopColor: C.line, gap: 6 }}>
+          {after.map((i) => (
+            <View key={i.id} style={{ flexDirection: 'row', gap: 14 }}>
+              <Text style={[s.body, s.num, { minWidth: 48 }]}>{i.time ?? '–'}</Text>
+              <Text style={[s.body, { flex: 1 }]} numberOfLines={1}>
+                {i.title}
+              </Text>
+            </View>
+          ))}
+        </Pressable>
+      ) : null}
+    </Card>
+  );
+}
+
+/** '지하철로', '버스로', '도보로', '항공편으로' */
+function josaRo(w: string): string {
+  const c = w.charCodeAt(w.length - 1) - 0xac00;
+  if (c < 0 || c > 11171) return '로';
+  const jong = c % 28;
+  return jong === 0 || jong === 8 ? '로' : '으로';
+}
+
+function TodayMoney({ ctx }: { ctx: Ctx }) {
+  const { ledger: l, forecast: f } = useApp();
+  const { preset } = useStyle();
+  const limit = l.budget.daily[l.dayIso(ctx.fromDay)] ?? l.budget.defaultDaily;
+  const spent = f.summary.byDay[ctx.fromDay] ?? 0;
+  const showLeft = preset.todayBudget === 'left';
+  const value = !showLeft ? spent : limit > 0 ? limit - spent : f.summary.freeToSpend;
+  const label = !showLeft ? '오늘 쓴 돈' : limit > 0 ? (ctx.ph.phase === 'during' ? '오늘 쓸 수 있는 돈' : '하루에 쓸 수 있는 돈') : '더 쓸 수 있는 돈';
+  return (
+    <Card testID="w-today" onPress={() => ctx.go('Money')}>
+      <Row style={{ gap: 12 }}>
+        <Text style={s.body}>{label}</Text>
+        <Text style={{ fontFamily: NUM_FONT, fontSize: Math.round(24 * C.font), fontWeight: '800', color: showLeft && value < 0 ? C.spent : C.ink, fontVariant: ['tabular-nums'] }}>{won(value)}</Text>
+      </Row>
+    </Card>
+  );
+}
+
+function FoldRow({ id, ctx, last }: { id: WidgetId; ctx: Ctx; last: boolean }) {
+  const { ledger: l, forecast: f } = useApp();
+  const { preset } = useStyle();
+  const st = stopForDay(l.trip, ctx.fromDay);
+  const w = useLiveWeather(id === 'weather' ? st?.country : undefined, id === 'weather' ? st?.city : undefined);
+  const route = useDayRoute(ctx);
+  const more = (title: string, to: string) => (
+    <View style={{ marginTop: 8 }}>
+      <Button small kind="secondary" title={title} onPress={() => ctx.go(to)} testID={`fold-go-${id}`} />
+    </View>
+  );
+  if (id === 'recent') {
+    const all = l.list({});
+    const list = all.slice().sort((a, b) => l.dateOf(b).localeCompare(l.dateOf(a))).slice(0, 3);
+    return (
+      <Fold title="최근 결제" summary={all.length ? `${all.length}건` : '없음'} last={last} testID="fold-recent">
+        {list.map((t) => (
+          <Line key={t.transactionId} label={merchantLabel(l.merchantOf(t))} value={preset.currencyFirst === 'krw' ? won(l.personalAmount(t)) : money(t.originalAmount, t.originalCurrency)} />
+        ))}
+        {list.length ? more('결제 모두 보기', 'Transactions') : <Sub>카드 알림, 영수증, 직접 입력으로 모을 수 있어요.</Sub>}
+      </Fold>
+    );
+  }
+  if (id === 'weather') {
+    const info = st ? cityInfoFor(st.country, st.city) : null;
+    const today = l.dayIso(ctx.fromDay);
+    const days = w.data ? tripForecast(w.data, l.trip.startDate, l.trip.days).filter((d) => ctx.ph.phase !== 'during' || d.date >= today) : [];
+    const first = days[1] ?? days[0];
+    return (
+      <Fold title="날씨 예보" summary={first ? `${md(first.date)} ${first.min}~${first.max}°` : w.data ? `지금 ${w.data.temp}°` : w.status === 'loading' ? '받는 중' : ''} last={last} testID="fold-weather">
+        {days.slice(0, 5).map((d) => (
+          <Line key={d.date} label={md(d.date)} value={`${weatherLabel(d.code).text} ${d.min}~${d.max}°${d.rain != null && d.rain >= 30 ? `, 비 ${d.rain}%` : ''}`} />
+        ))}
+        {!days.length ? <Sub>{info?.weather ?? '여행지를 정하면 날씨를 알려 드려요.'}</Sub> : null}
+        {w.status === 'error' ? (
+          <View style={{ marginTop: 8 }}>
+            <Button small kind="secondary" title="날씨 다시 받기" onPress={w.reload} testID="weather-retry" />
+          </View>
+        ) : (
+          <Sub style={{ marginTop: 6 }}>{days.length ? '실시간 예보, Open-Meteo' : forecastReaches(l.trip.startDate) ? '실시간, Open-Meteo' : '실제 예보는 출발 16일 전부터 나와요. 위는 이맘때 평균이에요.'}</Sub>
+        )}
+      </Fold>
+    );
+  }
+  if (id === 'budget') {
+    const sm = f.summary;
+    const to = l.trip.stops?.[0]?.city ?? l.trip.name;
+    const leg = l.itinerary.find((i) => i.day === 0 && i.transport && isTransportItem(i));
+    return (
+      <Fold title="탑승권" summary={`서울 → ${to}`} last={last} testID="fold-budget">
+        <Line label="가는 편" value={[leg?.transport ?? '아직 안 정함', leg ? `${leg.day + 1}일차 ${leg.time ?? ''}`.trim() : ''].filter(Boolean).join(', ')} />
+        <Line label="여행 전체에서 더 쓸 수 있는 돈" value={won(sm.freeToSpend)} warn={sm.freeToSpend < 0} />
+        <Line label="쓴 돈" value={won(sm.actualSpent)} />
+        <Line label="결제 예정과 남은 일정" value={won(sm.scheduled + sm.essentialUpcoming)} />
+        {more('지갑에서 자세히', 'Money')}
+      </Fold>
+    );
+  }
+  if (id === 'settle') {
+    const r = l.settlement();
+    const name = (x: string) => l.trip.members.find((m) => m.id === x)?.name ?? x;
+    return (
+      <Fold title="정산" summary={l.trip.members.length < 2 ? '혼자 여행' : r.transfers.length ? `${r.transfers.length}건` : '주고받을 돈 없음'} last={last} testID="fold-settle">
+        {r.transfers.map((x, i) => (
+          <Line key={i} label={`${name(x.from)} → ${name(x.to)}`} value={won(x.amount)} />
+        ))}
+        {!r.transfers.length ? <Sub>{l.trip.members.length < 2 ? '동행자를 초대하면 누가 얼마 보낼지 계산해요.' : '지금은 주고받을 돈이 없어요.'}</Sub> : null}
+        {more('함께 쓴 돈 보기', 'Settlement')}
+      </Fold>
+    );
+  }
+  if (id === 'timeline')
+    return (
+      <Fold title={ctx.ph.phase === 'during' ? '오늘 시간표' : `${route.day + 1}일차 시간표`} summary={`${route.list.length}곳`} last={last} testID="fold-timeline">
+        {route.list.map((i) => (
+          <Line key={i.id} label={i.time ?? '–'} value={i.title} />
+        ))}
+        {more('일정 보기', 'Plan')}
+      </Fold>
+    );
+  if (id === 'photos') {
+    const items = l.timeline().filter((i) => i.day >= ctx.fromDay && !i.isPaid && i.category !== '교통' && i.category !== '숙박').slice(0, 8);
+    return (
+      <Fold title="남은 코스 사진" summary={`${items.length}곳`} last={last} testID="fold-photos">
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+          {items.map((i) => (
+            <PhotoTile key={i.id} name={shortPlace({ title: i.title })} city={st?.city} emoji={i.category === '식비' ? '🍽️' : i.category === '쇼핑' ? '🛍️' : '📍'} />
+          ))}
+        </ScrollView>
+      </Fold>
+    );
+  }
+  return null;
+}
+const md = (iso: string) => `${Number(iso.slice(5, 7))}월 ${Number(iso.slice(8, 10))}일`;
 
 export interface Ctx {
   go: Go;
@@ -267,10 +506,10 @@ function BudgetWidget({ ctx }: { ctx: Ctx }) {
   const free = sm.freeToSpend;
   const daysLeft = Math.max(1, l.trip.days - ctx.fromDay);
   const parts = [
-    { label: '쓴 돈', value: sm.actualSpent, color: C.spent },
-    { label: '결제 예정', value: sm.scheduled, color: C.scheduled },
-    { label: '남은 일정', value: sm.essentialUpcoming, color: C.essential },
-    { label: '비상금', value: sm.reserve, color: C.reserve },
+    { label: '쓴 돈', value: sm.actualSpent, color: C.bars[0] },
+    { label: '결제 예정', value: sm.scheduled, color: C.bars[1] },
+    { label: '남은 일정', value: sm.essentialUpcoming, color: C.bars[2] },
+    { label: '비상금', value: sm.reserve, color: C.bars[3] },
   ];
   const { when } = useWhen(ctx);
   const freeText = <Text style={[s.big, free < 0 && { color: C.spent }]}>{won(free)}</Text>;
@@ -327,7 +566,7 @@ function BudgetWidget({ ctx }: { ctx: Ctx }) {
           <Text style={[s.body, s.num, { fontSize: Math.round(18 * C.font) }, free < 0 && { color: C.spent }]}>{won(free)}</Text>
         </Row>
         <View style={{ marginTop: 8 }}>
-          <Bar parts={[...parts, { label: '', value: Math.max(0, free), color: C.free }]} height={8} />
+          <Bar parts={[...parts, { label: '', value: Math.max(0, free), color: C.bars[4] }]} height={8} />
         </View>
       </Card>
     );
@@ -336,7 +575,7 @@ function BudgetWidget({ ctx }: { ctx: Ctx }) {
     return (
       <Card onPress={() => ctx.go('Money')} testID="w-budget" tone={0}>
         <Row style={{ gap: 16 }}>
-          <Donut parts={[...parts, { value: Math.max(0, free), color: C.free }]}>
+          <Donut parts={[...parts, { value: Math.max(0, free), color: C.bars[4] }]}>
             <Sub style={{ fontSize: 11 }}>쓸 수 있는 돈</Sub>
             <Text style={[s.body, s.num, { fontSize: 13 }, free < 0 && { color: C.spent }]}>{Math.round(free / 1000) / 10}만</Text>
           </Donut>
@@ -352,7 +591,7 @@ function BudgetWidget({ ctx }: { ctx: Ctx }) {
             ))}
             <Row>
               <Row style={{ gap: 6 }}>
-                <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: C.free }} />
+                <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: C.bars[4] }} />
                 <Sub>쓸 수 있는 돈</Sub>
               </Row>
               <Text style={[s.sub, s.num, { color: free < 0 ? C.spent : C.ink }]}>{won(free)}</Text>
@@ -410,7 +649,7 @@ function BudgetWidget({ ctx }: { ctx: Ctx }) {
           <Sub>자유롭게 쓸 수 있는 돈</Sub>
           {freeText}
           <View style={{ marginTop: 8 }}>
-            <Bar parts={[...parts, { label: '', value: Math.max(0, free), color: C.free }]} height={8} />
+            <Bar parts={[...parts, { label: '', value: Math.max(0, free), color: C.bars[4] }]} height={8} />
           </View>
           <View style={{ flexDirection: 'row', gap: 2, height: 26, marginTop: 12, overflow: 'hidden' }}>
             {Array.from({ length: 46 }, (_, i) => (
@@ -432,7 +671,7 @@ function BudgetWidget({ ctx }: { ctx: Ctx }) {
         남은 {daysLeft}일 동안 하루 {won(Math.max(0, Math.floor(free / daysLeft)))}씩 쓸 수 있어요
       </Sub>
       <View style={{ marginTop: 10 }}>
-        <Bar parts={[...parts, { label: '', value: Math.max(0, free), color: C.free }]} height={10} />
+        <Bar parts={[...parts, { label: '', value: Math.max(0, free), color: C.bars[4] }]} height={10} />
       </View>
       {legend}
     </Card>
@@ -618,7 +857,7 @@ function WeatherWidget({ ctx, half }: { ctx: Ctx; half: boolean }) {
   const now = w.data ? weatherLabel(w.data.code) : null;
   const days = w.data ? tripForecast(w.data, l.trip.startDate, l.trip.days) : [];
   const reaches = forecastReaches(l.trip.startDate);
-  const show = days.slice(ctx.ph.phase === 'during' ? Math.max(0, days.findIndex((d) => d.date >= new Date().toISOString().slice(0, 10))) : 0).slice(0, half ? 3 : 5);
+  const show = days.slice(ctx.ph.phase === 'during' ? Math.max(0, days.findIndex((d) => d.date >= l.dayIso(ctx.fromDay))) : 0).slice(0, half ? 3 : 5);
   return (
     <Card testID="w-weather" tone={1} style={{ minHeight: 130 }} onPress={w.status === 'error' ? w.reload : undefined}>
       <Sub>{st?.city ?? '여행지'} 날씨</Sub>
@@ -738,7 +977,6 @@ function ReviewWidget({ ctx }: { ctx: Ctx }) {
 
 export function GuideWidget({ ctx }: { ctx: Ctx }) {
   const { ledger: l } = useApp();
-  const [open, setOpen] = useState(true);
   const steps = [
     { done: true, title: '여행 만들기', text: '나라·도시, 날짜, 동행자', to: 'TripSetup', params: { edit: true } },
     { done: l.itinerary.some((i) => i.time || i.estimatedCost > 0), title: '도시별 일정 고르기', text: '앱이 항공·호텔·맛집 코스를 짜 주면 골라요', to: 'AutoPlan', params: { fromTrip: true } },
@@ -748,39 +986,26 @@ export function GuideWidget({ ctx }: { ctx: Ctx }) {
   ];
   const doneCount = steps.filter((x) => x.done).length;
   return (
-    <View style={{ gap: 12 }}>
-      <Card testID="home-guide">
-        <Row>
-          <H>Travel One 이렇게 써요</H>
-          <Pressable onPress={() => setOpen((v) => !v)} hitSlop={8} accessibilityRole="button" testID="home-guide-toggle">
-            <Sub>
-              {doneCount}/{steps.length} {open ? '접기' : '펼치기'}
-            </Sub>
+    <Card testID="home-guide" style={{ paddingVertical: 2 }}>
+      <Fold title="Travel One 이렇게 써요" summary={doneCount === steps.length ? `${steps.length}단계 완료` : `${steps.length}단계 중 ${doneCount}단계`} last testID="home-guide-toggle">
+        {steps.map((x, i) => (
+          <Pressable key={x.title} onPress={() => ctx.go(x.to, x.params)} style={{ flexDirection: 'row', gap: 12, paddingVertical: 8, alignItems: 'center' }} accessibilityRole="button" testID={`home-step-${i}`}>
+            <Text style={[s.body, s.num, { width: 22, color: x.done ? C.mute : C.accentInk }]}>{x.done ? '✓' : i + 1}</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={[s.body, { fontWeight: '600' }, x.done && { color: C.mute }]}>{x.title}</Text>
+              {x.done ? null : <Sub>{x.text}</Sub>}
+            </View>
           </Pressable>
-        </Row>
-        {open
-          ? steps.map((x, i) => (
-              <Pressable key={x.title} onPress={() => ctx.go(x.to, x.params)} style={{ flexDirection: 'row', gap: 10, paddingVertical: 8, alignItems: 'center' }} accessibilityRole="button" testID={`home-step-${i}`}>
-                <View style={{ width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: x.done ? C.free : C.soft }}>
-                  <Text style={{ color: x.done ? '#fff' : C.ink, fontWeight: '800', fontSize: 13 }}>{x.done ? '✓' : i + 1}</Text>
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={[s.body, { fontWeight: '700' }, x.done && { color: C.mute }]}>{x.title}</Text>
-                  <Sub>{x.text}</Sub>
-                </View>
-                <Text style={{ color: C.mute }}>›</Text>
-              </Pressable>
-            ))
-          : null}
-      </Card>
-      {/* 기능 카드(재설계·같이 쓰고 나누기·영수증)는 각 화면으로 옮겼다: 일정 제목 옆·함께 탭·지갑 (Son 2026-12-17) */}
-    </View>
+        ))}
+      </Fold>
+    </Card>
   );
 }
 
 export function RecsWidget({ ctx }: { ctx: Ctx }) {
   const { ledger: l, refresh, showToast } = useApp();
   const [openOffer, setOpenOffer] = useState<string | null>(null);
+  const [all, setAll] = useState(false);
   const recs = useMemo(() => recommend(l.trip, { limit: 6 }), [l.trip]);
   const addToPlan = (r: Recommendation) => {
     const stop = (l.trip.stops ?? []).find((x) => x.city === r.city) ?? (l.trip.stops ?? []).find((x) => x.country === r.country);
@@ -790,52 +1015,44 @@ export function RecsWidget({ ctx }: { ctx: Ctx }) {
     refresh();
     showToast({ text: `${Math.min(day, l.trip.days - 1) + 1}일차 일정에 넣었어요 (예상 ${won(cost)})` });
   };
+  const shown = all ? recs : recs.slice(0, 2);
+  const divider = { borderTopWidth: 1, borderTopColor: C.line } as const;
   return (
-    <Card testID="home-recs">
-      <Row>
-        <H>추천 여행·숙소</H>
-        <Text style={[s.chipText, { color: C.mute, borderWidth: 1, borderColor: C.line, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 1 }]}>광고</Text>
+    <Card testID="home-recs" style={{ paddingBottom: 6 }}>
+      <Row style={{ marginBottom: 10 }}>
+        <Text style={[s.h, { marginBottom: 0 }]}>추천 여행·숙소</Text>
+        <Sub>광고 · 예시</Sub>
       </Row>
-      <Sub>이번 여행지에 맞는 숙소·패키지·체험을 골라 보여 줘요. 지금은 광고 연결 전이라 예시 상품이에요.</Sub>
-      {recs.map((r) => {
+      {shown.map((r) => {
         const open = openOffer === r.id;
         const canPlan = r.kind !== 'destination' && r.kind !== 'package' && (l.trip.stops ?? []).some((x) => x.country === r.country);
         return (
-          <Pressable key={r.id} onPress={() => setOpenOffer(open ? null : r.id)} style={{ flexDirection: 'row', gap: 12, paddingVertical: 10, borderTopWidth: 1, borderTopColor: C.soft, marginTop: 8 }} accessibilityRole="button" testID={`rec-${r.id}`}>
-            <View style={{ width: 56, height: 56, borderRadius: 10, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}>
-              <Text style={{ fontSize: 28 }}>{r.emoji}</Text>
-            </View>
-            <View style={{ flex: 1 }}>
-              <Sub>
-                {r.reason} · {KIND[r.kind]}
-              </Sub>
-              <Text style={[s.body, { fontWeight: '700' }]}>{r.title}</Text>
-              <Sub>{r.subtitle}</Sub>
-              {r.priceFrom ? (
-                <Text style={[s.sub, { color: C.ink, fontWeight: '700', marginTop: 2 }]}>
-                  1인 {won(r.priceFrom)}부터{r.nights ? ` · ${r.nights}박` : ''}
-                </Text>
-              ) : null}
-              {open ? (
-                <View style={{ marginTop: 8, gap: 6 }}>
-                  <Sub>광고주: {r.sponsor} · 실제 상품·가격이 아니에요. 광고가 연결되면 예약은 상품 사이트에서 하고, 앱은 사이트로 안내만 해요.</Sub>
-                  <Row style={{ gap: 8 }}>
-                    {canPlan ? (
-                      <View style={{ flex: 1 }}>
-                        <Button small kind="secondary" title="일정에 넣기" onPress={() => addToPlan(r)} testID={`rec-plan-${r.id}`} />
-                      </View>
-                    ) : null}
-                    <View style={{ flex: 1 }}>
-                      <Button small kind="ghost" title="사이트에서 보기 (준비 중)" onPress={() => {}} disabled />
-                    </View>
-                  </Row>
-                </View>
-              ) : null}
-            </View>
-          </Pressable>
+          <View key={r.id} style={divider}>
+            <Pressable onPress={() => setOpenOffer(open ? null : r.id)} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 11, opacity: pressed ? 0.6 : 1 })} accessibilityRole="button" accessibilityState={{ expanded: open }} testID={`rec-${r.id}`}>
+              <View style={{ flex: 1 }}>
+                <Text style={[s.body, { fontWeight: '600' }]}>{r.title}</Text>
+                <Sub>{r.priceFrom ? `${r.kind === 'stay' ? '1박' : '1인'} ${won(r.priceFrom)}부터` : KIND[r.kind]}</Sub>
+              </View>
+              <Ionicons name={open ? 'chevron-up' : 'chevron-forward'} size={18} color={C.mute} />
+            </Pressable>
+            {open ? (
+              <View style={{ paddingBottom: 12, gap: 8 }}>
+                <Sub>
+                  {r.reason}, {KIND[r.kind]}. {r.subtitle}
+                </Sub>
+                <Sub>광고주 {r.sponsor}. 실제 상품과 가격이 아니에요. 광고가 연결되면 예약은 상품 사이트에서 해요.</Sub>
+                {canPlan ? <Button small kind="secondary" title="일정에 넣기" onPress={() => addToPlan(r)} testID={`rec-plan-${r.id}`} /> : null}
+              </View>
+            ) : null}
+          </View>
         );
       })}
-      <Sub style={{ marginTop: 8 }}>추천은 여행지(나라·도시)만 보고 이 휴대폰에서 골라요. 결제 내역·동행자 같은 개인 정보는 광고에 쓰지 않아요.</Sub>
+      {all ? <Sub style={{ paddingVertical: 8 }}>추천은 여행지만 보고 이 휴대폰에서 골라요. 결제 내역이나 동행자 정보는 광고에 쓰지 않아요.</Sub> : null}
+      {recs.length > 2 ? (
+        <Pressable onPress={() => setAll((v) => !v)} accessibilityRole="button" testID="recs-more" style={[{ minHeight: 48, alignItems: 'center', justifyContent: 'center' }, divider]}>
+          <Text style={[s.sub, { fontWeight: '600' }]}>{all ? '접기' : `${recs.length - 2}개 더 보기`}</Text>
+        </Pressable>
+      ) : null}
     </Card>
   );
 }

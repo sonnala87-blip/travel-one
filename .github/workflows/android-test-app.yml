@@ -148,7 +148,7 @@ jobs:
           done
           echo "::error::에뮬레이터가 5분 안에 켜지지 않았어요"; tail -40 emu.log; exit 1
       - name: Check the real map
-        run: python3 .github/scripts/map_check.py travel-one-test-*.apk shots
+        run: PATH="$ANDROID_HOME/platform-tools:$PATH" python3 .github/scripts/map_check.py travel-one-test-*.apk shots
       - uses: actions/upload-artifact@v4
         if: always()
         with:

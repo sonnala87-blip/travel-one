@@ -141,12 +141,17 @@ function GoogleMap({ pins, height = 210, line, selected, onPress, badge, focusLe
     }
     ref.current?.fitToCoordinates(points, { edgePadding: { top: 36, right: 36, bottom: 36, left: 36 }, animated });
   };
+  const leg = () => (sel == null ? at : hot ? [at[sel - 1], at[sel]] : [at[sel]]);
+  // 고른 곳으로 확대해 둔 지도: 아래 카드 때문에 높이만 바뀌면 전체가 아니라 그 구간에 다시 맞춘다
+  const zoomed = React.useRef('');
   React.useEffect(() => {
-    if (ready) fit(at, false);
+    if (ready) fit(zoomed.current === sig ? leg() : at, false);
   }, [ready, sig, height]); // eslint-disable-line react-hooks/exhaustive-deps
   // 고르면 앞 장소와 고른 장소가 함께 보이게
   React.useEffect(() => {
-    if (ready && sel != null) fit(hot ? [at[sel - 1], at[sel]] : [at[sel]], true);
+    if (!ready) return;
+    zoomed.current = sel != null ? sig : '';
+    if (sel != null) fit(leg(), true);
   }, [sel]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!at.length) return <View style={{ height }} />;

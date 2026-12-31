@@ -14,6 +14,7 @@ import { won } from '../format';
 import { Button, Card, Empty, Field, H, Line, Row, Screen, Sub, Toggle, s, useScreenScroll } from '../ui/kit';
 import { useMemories } from '../memories';
 import { TripRouteMap, type StopSel, type TripPlace } from '../ui/TripRouteMap';
+import { Cut } from '../ui/skin';
 import { OffSeasonNote } from '../ui/RegionInfo';
 import { C } from '../ui/theme';
 import { CoachSpot, useCoach } from '../ui/Coach';
@@ -314,6 +315,134 @@ function Itinerary() {
     ),
   });
 
+  const skin = C.skin !== 'plain';
+  const cover = C.skin === 'cover';
+  const Box = skin ? View : Card;
+  const anyOpen = sel?.day === day || !!form;
+  const split = cover && !anyOpen && items.length > 0;
+  const [listH, setListH] = useState(0);
+  const map = (height: number) => (timeline.length ? <ItinMap timeline={timeline} days={days} place={where} day={day} onDay={pickDay} sel={sel} onSel={setSel} itemRefs={itemRefs.current} height={height} /> : null);
+  const addButton =
+    form?.where === day || form?.where === 'top' ? null : (
+    <Pressable onPress={() => setSuggest(true)} accessibilityRole="button" testID="itin-add" style={({ pressed }) => ({ minHeight: 48, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: split ? 'flex-start' : 'center', opacity: pressed ? 0.6 : 1 })}>
+      <Ionicons name="add" size={20} color={skin ? C.accentInk : C.ink} />
+      <Text style={[s.body, { fontWeight: skin ? '700' : '600' }, skin && { color: C.accentInk }]}>일정 추가</Text>
+    </Pressable>
+    );
+  const pinNo = (k: number) => items.slice(0, k + 1).filter((x) => x.transport !== '항공').length;
+  /** 일정 한 줄 (누르면 펼쳐진다). 승차권·첫 장 모양에서는 카드 하나하나가 아니라 이어진 줄이다. */
+  const row = (i: ItineraryItem, k: number) => {
+    const tg = targets[k];
+    const start = clockToMin(i.time);
+    const flight = i.transport === '항공';
+    const stay = stayOf(tg?.stop.start, tg?.stop.end, i.category);
+    const nextStart = clockToMin(items.slice(k + 1).find((x) => clockToMin(x.time) != null)?.time);
+    const isNow = onTrip && day === tripDay && start != null && isNowSlot(nowMin, start, nextStart, stay);
+    const closed = start != null && !flight && i.category !== '숙박' && isClosedAt(tg?.stop.hours, start, stay);
+    const late = start != null && !flight && i.category !== '숙박' && isLateAt(start);
+    const st = stopForDay(l.trip, day);
+    const off = flight || i.category === '숙박' ? undefined : offSeasonFor(st?.country ?? where.snap?.country ?? '', st?.city ?? where.snap?.city ?? '', i.title, l.dayIso(day), l.itinerary.map((x) => x.title));
+    const mi = movable.indexOf(i);
+    const open = (sel?.day === day && sel.k === k) || form?.editing === i.id;
+    const hours = tg?.stop.hours && !flight && i.category !== '숙박' ? tg.stop.hours : undefined;
+    const same = !tg || flight || (tg.from.lat === tg.stop.lat && tg.from.lng === tg.stop.lng);
+    const leg = same ? undefined : (tg.stop.travel ?? estimateTravel(tg.from, tg.stop, tg.info ?? { transitFare: 2000 }));
+    return (
+      <View key={i.id} ref={(r) => void itemRefs.current.set(i.id, r)} collapsable={false}>
+        <Box style={skin ? (cover ? { borderBottomWidth: 1, borderBottomColor: C.line } : null) : { padding: 0 }} testID={open ? 'itin-item-chosen' : closed ? 'itin-item-closed' : isNow ? 'itin-item-now' : undefined}>
+          <Pressable onPress={() => (open ? (setSel(null), close()) : (setSel({ day, k }), form && close()))} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: split ? 20 : 14, paddingHorizontal: cover ? (split ? 0 : 8) : skin ? 20 : 18, minHeight: skin ? 62 : 68, opacity: pressed ? 0.6 : 1 })} testID="itin-item" accessibilityRole="button" accessibilityState={{ expanded: open }}>
+            {skin && !cover ? (
+              // 지도 핀과 같은 번호 (항공편은 지도에 없어서 비행기)
+              <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: open ? C.accent : C.bg, alignItems: 'center', justifyContent: 'center' }}>
+                {flight ? <Ionicons name="airplane-outline" size={15} color={open ? C.onAccent : C.ink} /> : <Text style={{ fontSize: Math.round(14 * C.font), fontWeight: '700', color: open ? C.onAccent : C.ink }}>{pinNo(k)}</Text>}
+              </View>
+            ) : null}
+            {cover && split ? null : <Text style={[s.body, s.num, { width: Math.round(48 * C.font), color: i.time && !i.isPaid ? (skin ? C.accentInk : C.ink) : C.mute }]}>{i.time ?? '–'}</Text>}
+            <View style={{ flex: 1 }}>
+              {split ? <Text style={{ fontSize: Math.round(28 * C.font), lineHeight: Math.round(38 * C.font), fontWeight: '800', letterSpacing: -0.5, color: i.isPaid ? C.mute : C.accentInk }}>{i.time ?? '–'}</Text> : null}
+              <Text style={[s.body, { fontWeight: skin ? '700' : '600' }, skin && { fontSize: Math.round(17 * C.font), lineHeight: Math.round(25 * C.font) }]}>{i.title}</Text>
+              {i.place && i.place !== i.title ? (
+                <Sub>{i.place}</Sub>
+              ) : null}
+              {isNow ? <Text style={[s.sub, { color: C.accentInk, fontWeight: '700' }]}>지금</Text> : null}
+              {closed ? <Text style={[s.sub, { color: C.spent, fontWeight: '700' }]}>이 시간에는 문을 닫아요</Text> : null}
+              {late ? <Text style={[s.sub, { color: C.spent, fontWeight: '700' }]}>밤늦은 일정이에요. 안전한 시간으로 바꿔 주세요</Text> : null}
+              {off ? <Text style={[s.sub, { color: C.accentInk, fontWeight: '700' }]}>철이 안 맞는 곳이에요</Text> : null}
+            </View>
+            {split ? null : <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={C.mute} />}
+          </Pressable>
+          {open ? (
+            <View style={{ paddingHorizontal: cover ? 8 : skin ? 20 : 18, paddingBottom: 16 }} testID="itin-item-open">
+              <View style={{ borderTopWidth: 1, borderTopColor: C.line, paddingTop: 10 }}>
+                {leg && tg ? <Line label="가는 법" value={`${tg.from.name}에서 ${i.transport && i.transport !== '도보' && leg.mode !== '도보' ? i.transport : leg.mode} 약 ${leg.minutes}분, ${leg.km}km`} /> : i.transport ? <Line label="가는 법" value={i.transport} /> : null}
+                <Line label="비용" value={i.isPaid ? '이미 냈어요' : i.estimatedCost ? won(i.estimatedCost) : '없음'} />
+                {hours ? <Line label="영업시간" value={hours} warn={closed} /> : null}
+                {i.alternative ? <Line label="아낄 때 대안" value={`${i.alternative.title} ${won(i.alternative.estimatedCost)}`} /> : null}
+                {i.original ? <Sub style={{ marginTop: 4 }}>재설계로 바뀐 일정이에요.</Sub> : null}
+                {off ? (
+                  <View testID="itin-off-season">
+                    <OffSeasonNote text={`${off.text}${off.instead.length ? `. 대신 ${off.instead.join(', ')} 어때요?` : ''}`} />
+                  </View>
+                ) : null}
+              </View>
+              {form?.where !== i.id ? (
+                <>
+                  {tg && !flight ? (
+                    <Row style={{ gap: 8, marginTop: 12 }}>
+                      {leg || tg.guess ? (
+                        <View style={{ flex: 1 }}>
+                          <RouteButton small from={tg.from} to={navTo(tg)} mode={leg?.mode} testID="itin-route" />
+                        </View>
+                      ) : null}
+                      <View style={{ flex: 1 }}>
+                        <Button small kind="secondary" title="장소 정보" onPress={() => setDetail(tg)} testID="itin-place-info" />
+                      </View>
+                    </Row>
+                  ) : null}
+                  {!locked ? (
+                    <Row style={{ gap: 8, marginTop: 8 }}>
+                      <View style={{ flex: 1 }}>
+                        <Button small kind="secondary" title="고치기" onPress={() => openEdit(i)} testID="itin-item-edit" />
+                      </View>
+                      {mi >= 0 && movable.length > 1 ? (
+                        <>
+                          <MoveBtn up disabled={mi === 0} onPress={() => moveItem(day, i.id, -1)} testID={`itin-up-${day}-${k}`} />
+                          <MoveBtn disabled={mi === movable.length - 1} onPress={() => moveItem(day, i.id, 1)} testID={`itin-down-${day}-${k}`} />
+                        </>
+                      ) : null}
+                    </Row>
+                  ) : (
+                    <Sub style={{ marginTop: 10 }}>시각, 비용, 순서를 고치려면 아래 ‘일정 수정’을 눌러 주세요.</Sub>
+                  )}
+                </>
+              ) : null}
+              {form?.where === i.id || locked ? (
+                <View style={{ marginTop: 6 }}>
+                  <Toggle label="꼭 할 일정" hint="재설계할 때 바꾸지 않아요" value={i.isUserLocked} onChange={(v) => run(() => l.updateItineraryItem(i.id, { isUserLocked: v }))} />
+                  <Toggle label="이미 냈어요" value={i.isPaid} onChange={(v) => run(() => l.updateItineraryItem(i.id, { isPaid: v }))} />
+                </View>
+              ) : null}
+              {form?.where === i.id && !locked ? (
+                <View>
+                  {formCard}
+                  <Button
+                    small
+                    kind="ghost"
+                    title="이 일정 삭제"
+                    onPress={() => {
+                      if (run(() => l.removeItineraryItem(i.id))) (close(), setSel(null));
+                    }}
+                    testID="itin-delete"
+                  />
+                </View>
+              ) : null}
+            </View>
+          ) : null}
+        </Box>
+      </View>
+    );
+  };
+
   const menuItems: MenuItem[] = [
     { icon: 'swap-horizontal-outline', title: '일정 재설계', text: '예산이 모자라면 더 싼 일정으로 바꿔요', testID: 'itin-replan', onPress: () => nav.navigate('Replan') },
     ...(locked ? [] : [{ icon: 'location-outline', title: stops.length ? '도시·경유지 고치기' : '도시 정하기', testID: 'itin-stops', onPress: () => nav.navigate('TripSetup', { edit: true }) }]),
@@ -340,7 +469,7 @@ function Itinerary() {
         onConfirm={confirmEdit}
         onRevert={revertEdit}
       />
-      <Screen sticky resetKey={mapDay}>
+      <Screen sticky resetKey={mapDay} stickyBg={C.hero}>
         <CoachSpot id="days">
           <DayTabs days={days} day={day} today={onTrip ? tripDay : -1} label={(d) => l.dayIso(d).slice(5).replace('-', '/').replace(/^0/, '')} onDay={pickDay} />
         </CoachSpot>
@@ -364,124 +493,39 @@ function Itinerary() {
             </Row>
           </Card>
         ) : null}
-        {timeline.length ? <ItinMap timeline={timeline} days={days} place={where} day={day} onDay={pickDay} sel={sel} onSel={setSel} itemRefs={itemRefs.current} /> : null}
+        {skin ? null : map(210)}
         {move ? (
           <Text style={[s.body, { fontWeight: '600' }]}>
             {move[0].city}에서 {move[1].city}(으)로 옮기는 날
           </Text>
         ) : null}
         {!items.length && form?.where !== day && form?.where !== 'top' ? <Empty text={planned ? '이날은 일정이 없어요' : '아직 일정이 없어요'} /> : null}
-        {items.map((i, k) => {
-          const tg = targets[k];
-          const start = clockToMin(i.time);
-          const flight = i.transport === '항공';
-          const stay = stayOf(tg?.stop.start, tg?.stop.end, i.category);
-          const nextStart = clockToMin(items.slice(k + 1).find((x) => clockToMin(x.time) != null)?.time);
-          const isNow = onTrip && day === tripDay && start != null && isNowSlot(nowMin, start, nextStart, stay);
-          const closed = start != null && !flight && i.category !== '숙박' && isClosedAt(tg?.stop.hours, start, stay);
-          const late = start != null && !flight && i.category !== '숙박' && isLateAt(start);
-          const st = stopForDay(l.trip, day);
-          const off = flight || i.category === '숙박' ? undefined : offSeasonFor(st?.country ?? where.snap?.country ?? '', st?.city ?? where.snap?.city ?? '', i.title, l.dayIso(day), l.itinerary.map((x) => x.title));
-          const mi = movable.indexOf(i);
-          const open = (sel?.day === day && sel.k === k) || form?.editing === i.id;
-          const hours = tg?.stop.hours && !flight && i.category !== '숙박' ? tg.stop.hours : undefined;
-          const same = !tg || flight || (tg.from.lat === tg.stop.lat && tg.from.lng === tg.stop.lng);
-          const leg = same ? undefined : (tg.stop.travel ?? estimateTravel(tg.from, tg.stop, tg.info ?? { transitFare: 2000 }));
-          return (
-            <View key={i.id} ref={(r) => void itemRefs.current.set(i.id, r)} collapsable={false}>
-              <Card style={{ padding: 0 }} testID={open ? 'itin-item-chosen' : closed ? 'itin-item-closed' : isNow ? 'itin-item-now' : undefined}>
-                <Pressable onPress={() => (open ? (setSel(null), close()) : (setSel({ day, k }), form && close()))} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, paddingHorizontal: 18, minHeight: 68, opacity: pressed ? 0.6 : 1 })} testID="itin-item" accessibilityRole="button" accessibilityState={{ expanded: open }}>
-                  <Text style={[s.body, s.num, { width: 48, color: i.time && !i.isPaid ? C.ink : C.mute }]}>{i.time ?? '–'}</Text>
-                  <View style={{ flex: 1 }}>
-                    <Text style={[s.body, { fontWeight: '600' }]}>{i.title}</Text>
-                    {i.place && i.place !== i.title ? (
-                      <Sub>{i.place}</Sub>
-                    ) : null}
-                    {isNow ? <Text style={[s.sub, { color: C.accentInk, fontWeight: '700' }]}>지금</Text> : null}
-                    {closed ? <Text style={[s.sub, { color: C.spent, fontWeight: '700' }]}>이 시간에는 문을 닫아요</Text> : null}
-                    {late ? <Text style={[s.sub, { color: C.spent, fontWeight: '700' }]}>밤늦은 일정이에요. 안전한 시간으로 바꿔 주세요</Text> : null}
-                    {off ? <Text style={[s.sub, { color: C.accentInk, fontWeight: '700' }]}>철이 안 맞는 곳이에요</Text> : null}
-                  </View>
-                  <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={C.mute} />
-                </Pressable>
-                {open ? (
-                  <View style={{ paddingHorizontal: 18, paddingBottom: 16 }} testID="itin-item-open">
-                    <View style={{ borderTopWidth: 1, borderTopColor: C.line, paddingTop: 10 }}>
-                      {leg && tg ? <Line label="가는 법" value={`${tg.from.name}에서 ${i.transport && i.transport !== '도보' && leg.mode !== '도보' ? i.transport : leg.mode} 약 ${leg.minutes}분, ${leg.km}km`} /> : i.transport ? <Line label="가는 법" value={i.transport} /> : null}
-                      <Line label="비용" value={i.isPaid ? '이미 냈어요' : i.estimatedCost ? won(i.estimatedCost) : '없음'} />
-                      {hours ? <Line label="영업시간" value={hours} warn={closed} /> : null}
-                      {i.alternative ? <Line label="아낄 때 대안" value={`${i.alternative.title} ${won(i.alternative.estimatedCost)}`} /> : null}
-                      {i.original ? <Sub style={{ marginTop: 4 }}>재설계로 바뀐 일정이에요.</Sub> : null}
-                      {off ? (
-                        <View testID="itin-off-season">
-                          <OffSeasonNote text={`${off.text}${off.instead.length ? `. 대신 ${off.instead.join(', ')} 어때요?` : ''}`} />
-                        </View>
-                      ) : null}
-                    </View>
-                    {form?.where !== i.id ? (
-                      <>
-                        {tg && !flight ? (
-                          <Row style={{ gap: 8, marginTop: 12 }}>
-                            {leg || tg.guess ? (
-                              <View style={{ flex: 1 }}>
-                                <RouteButton small from={tg.from} to={navTo(tg)} mode={leg?.mode} testID="itin-route" />
-                              </View>
-                            ) : null}
-                            <View style={{ flex: 1 }}>
-                              <Button small kind="secondary" title="장소 정보" onPress={() => setDetail(tg)} testID="itin-place-info" />
-                            </View>
-                          </Row>
-                        ) : null}
-                        {!locked ? (
-                          <Row style={{ gap: 8, marginTop: 8 }}>
-                            <View style={{ flex: 1 }}>
-                              <Button small kind="secondary" title="고치기" onPress={() => openEdit(i)} testID="itin-item-edit" />
-                            </View>
-                            {mi >= 0 && movable.length > 1 ? (
-                              <>
-                                <MoveBtn up disabled={mi === 0} onPress={() => moveItem(day, i.id, -1)} testID={`itin-up-${day}-${k}`} />
-                                <MoveBtn disabled={mi === movable.length - 1} onPress={() => moveItem(day, i.id, 1)} testID={`itin-down-${day}-${k}`} />
-                              </>
-                            ) : null}
-                          </Row>
-                        ) : (
-                          <Sub style={{ marginTop: 10 }}>시각, 비용, 순서를 고치려면 아래 ‘일정 수정’을 눌러 주세요.</Sub>
-                        )}
-                      </>
-                    ) : null}
-                    {form?.where === i.id || locked ? (
-                      <View style={{ marginTop: 6 }}>
-                        <Toggle label="꼭 할 일정" hint="재설계할 때 바꾸지 않아요" value={i.isUserLocked} onChange={(v) => run(() => l.updateItineraryItem(i.id, { isUserLocked: v }))} />
-                        <Toggle label="이미 냈어요" value={i.isPaid} onChange={(v) => run(() => l.updateItineraryItem(i.id, { isPaid: v }))} />
-                      </View>
-                    ) : null}
-                    {form?.where === i.id && !locked ? (
-                      <View>
-                        {formCard}
-                        <Button
-                          small
-                          kind="ghost"
-                          title="이 일정 삭제"
-                          onPress={() => {
-                            if (run(() => l.removeItineraryItem(i.id))) (close(), setSel(null));
-                          }}
-                          testID="itin-delete"
-                        />
-                      </View>
-                    ) : null}
-                  </View>
-                ) : null}
-              </Card>
-            </View>
-          );
-        })}
-        {form?.where === day ? <Card>{formCard}</Card> : null}
-        {form?.where === day || form?.where === 'top' ? null : (
-          <Pressable onPress={() => setSuggest(true)} accessibilityRole="button" testID="itin-add" style={({ pressed }) => ({ minHeight: 48, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
-            <Ionicons name="add" size={20} color={C.ink} />
-            <Text style={[s.body, { fontWeight: '600' }]}>일정 추가</Text>
-          </Pressable>
+        {skin ? (
+          // 2안: 지도를 왼쪽에 길게, 일정은 오른쪽에. 일정을 펼치면 지도가 위로 올라가고 일정이 넓어진다
+          <View style={{ flexDirection: split ? 'row' : 'column', alignItems: split ? 'flex-start' : 'stretch', gap: split ? 18 : C.gap - 10 }}>
+            <View style={split ? { width: 142 } : null}>{map(split ? Math.min(720, Math.max(300, listH)) : 210)}</View>
+            {items.length || !form ? (
+              <View style={split ? { flex: 1 } : null} onLayout={(e) => split && setListH(Math.round(e.nativeEvent.layout.height))}>
+                {cover ? (
+                  <>
+                    {items.map(row)}
+                    {addButton}
+                  </>
+                ) : (
+                  <Card style={{ paddingHorizontal: 0, paddingTop: 6, paddingBottom: addButton ? 6 : 12 }}>
+                    {items.map(row)}
+                    {addButton ? <Cut pad={0} gap={4} /> : null}
+                    {addButton}
+                  </Card>
+                )}
+              </View>
+            ) : null}
+          </View>
+        ) : (
+          items.map(row)
         )}
+        {form?.where === day ? <Card>{formCard}</Card> : null}
+        {skin ? null : addButton}
         {total ? (
           <Sub style={{ textAlign: 'center' }}>
             {dayCost ? `이날 예상 ${won(dayCost)}, ` : ''}여행 전체에서 아직 안 낸 돈 {changed && changed.costBefore !== total ? `${won(changed.costBefore)}에서 ` : ''}
@@ -503,11 +547,11 @@ function Itinerary() {
         ) : (
           <View style={{ flex: 1 }}>
             {editing ? (
-              <Button title="바뀐 내용 보고 다시 확정하기" onPress={() => setSheet('review')} testID="itin-review" />
+              <Button title="바뀐 내용 보고 다시 확정하기" onPress={() => setSheet('review')} icon="arrow-forward" testID="itin-review" />
             ) : planned ? (
-              <Button title={tk === 'ground' ? '일정 확정하고 교통편 예약하기' : tk === 'none' ? '일정 확정하고 숙소 예약하기' : '일정 확정하고 예약하기'} onPress={() => nav.navigate('BookFlow')} testID="itin-auto" />
+              <Button title={tk === 'ground' ? '일정 확정하고 교통편 예약하기' : tk === 'none' ? '일정 확정하고 숙소 예약하기' : '일정 확정하고 예약하기'} onPress={() => nav.navigate('BookFlow')} icon="arrow-forward" testID="itin-auto" />
             ) : (
-              <Button title="여행 계획하기로 코스 받기" onPress={() => nav.navigate('AutoPlan', { fromTrip: true })} testID="itin-auto" />
+              <Button title="여행 계획하기로 코스 받기" onPress={() => nav.navigate('AutoPlan', { fromTrip: true })} icon="arrow-forward" testID="itin-auto" />
             )}
           </View>
         )}
@@ -525,10 +569,14 @@ function DayTabs({ days, day, today, label, onDay }: { days: number; day: number
   }, [day, wide]);
   const tabs = Array.from({ length: days }, (_, d) => {
     const on = d === day;
+    // 1안은 고른 날만 강조색으로 채우고, 2안은 먹색 머리에 종이색 칸을 붙인다
+    const bg = C.skin === 'cover' ? (on ? C.bg : 'transparent') : C.skin === 'ticket' ? (on ? C.accent : 'transparent') : on ? C.sel : C.card;
+    const ink = C.skin === 'cover' ? (on ? C.ink : C.onHero) : C.skin === 'ticket' ? (on ? C.onAccent : C.ink) : on ? C.onSel : C.ink;
+    const sub = C.skin === 'plain' && !on ? C.mute : C.skin === 'ticket' && !on ? C.mute : ink;
     return (
-      <Pressable key={d} onPress={() => onDay(d)} accessibilityRole="tab" accessibilityState={{ selected: on }} testID={`itin-map-day-${d}`} style={{ ...(wide ? { width: 66 } : { flex: 1 }), minHeight: 56, borderRadius: C.radiusSm, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? C.sel : C.card }}>
-        <Text style={{ fontSize: Math.round(15 * C.font), fontWeight: '700', color: on ? C.onSel : C.ink }}>{d === today ? '오늘' : `${d + 1}일차`}</Text>
-        <Text style={{ fontSize: Math.round(13 * C.font), color: on ? C.onSel : C.mute }}>{label(d)}</Text>
+      <Pressable key={d} onPress={() => onDay(d)} accessibilityRole="tab" accessibilityState={{ selected: on }} testID={`itin-map-day-${d}`} style={{ ...(wide ? { width: 66 } : { flex: 1 }), minHeight: C.skin === 'plain' ? 56 : 66, borderRadius: C.skin === 'cover' ? 0 : C.radiusSm, alignItems: 'center', justifyContent: 'center', backgroundColor: bg }}>
+        <Text style={{ fontSize: Math.round(15 * C.font), fontWeight: '700', color: ink }}>{d === today ? '오늘' : `${d + 1}일차`}</Text>
+        <Text style={{ fontSize: Math.round(13 * C.font), color: sub }}>{label(d)}</Text>
       </Pressable>
     );
   });
@@ -565,24 +613,29 @@ function MoveBtn({ up, onPress, disabled, testID }: { up?: boolean; onPress: () 
 }
 
 /** 일정 탭 경로 지도. 화면 스크롤은 Screen 안쪽에서만 잡히므로 따로 둔다: 번호를 누르면 그 일정으로 내려간다. */
-function ItinMap({ timeline, days, place, day, onDay, sel, onSel, itemRefs }: { timeline: ItineraryItem[]; days: number; place: TripPlace; day: number; onDay: (d: number) => void; sel: StopSel; onSel: (v: StopSel) => void; itemRefs: Map<string, View | null> }) {
+function ItinMap({ timeline, days, place, day, onDay, sel, onSel, itemRefs, height }: { height: number; timeline: ItineraryItem[]; days: number; place: TripPlace; day: number; onDay: (d: number) => void; sel: StopSel; onSel: (v: StopSel) => void; itemRefs: Map<string, View | null> }) {
   const scroller = useScreenScroll();
   const jump = (d: number, k: number) => {
     const it = timeline.filter((x) => x.day === d)[k];
-    if (it) setTimeout(() => scroller?.scrollIntoView(itemRefs.get(it.id), 8), 80);
+    if (it) setTimeout(() => scroller?.scrollIntoView(itemRefs.get(it.id), C.hero ? 320 : 8), C.hero ? 250 : 80);
   };
+  // 2안은 일정을 펼치면 지도가 위로 올라가 자리가 바뀌므로, 누른 일정으로 따라간다
+  const opened = sel ? `${sel.day}-${sel.k}` : '';
+  React.useEffect(() => {
+    if (C.skin === 'cover' && sel) jump(sel.day, sel.k);
+  }, [opened]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <TripRouteMap
       testID="itin-map"
       mapOnly
-      height={210}
+      height={height}
       items={timeline}
       days={days}
       place={place}
       day={day}
       onDay={onDay}
       sel={sel}
-      onPin={(d, k) => (onSel({ day: d, k }), jump(d, k))}
+      onPin={(d, k) => (onSel({ day: d, k }), C.skin !== 'cover' && jump(d, k))}
     />
   );
 }

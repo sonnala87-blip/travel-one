@@ -97,7 +97,7 @@ export function LookBuilder() {
                   ))}
                   {it.key === 'font' ? (
                     <Sub style={{ width: '100%' }}>
-                      주아·고운돋움은 앱에 들어 있어요. 다른 글씨체는 처음 고를 때 내려받아요 (인터넷 필요, 1~3MB).
+                      주아·고운돋움·본명조는 앱에 들어 있어요. 다른 글씨체는 처음 고를 때 내려받아요 (인터넷 필요, 1~3MB).
                       {st.fontState === 'loading' ? ' 지금 내려받는 중이에요.' : st.fontState === 'error' ? ' 내려받지 못해 기본 글씨로 보여요. 인터넷을 확인한 뒤 다시 골라 주세요.' : ''}
                     </Sub>
                   ) : null}
@@ -141,7 +141,7 @@ function OptionChip({ item, value, name, on, onPress }: { item: LookKey; value: 
   if (item === 'font') {
     const f = FONTS[value as FontId];
     // 앱에 든 글꼴만 바로 보여 준다
-    const fam = value === 'jua' || value === 'juanoto' ? 'Jua' : value === 'gowun' ? 'GowunDodum' : undefined;
+    const fam = value === 'jua' || value === 'juanoto' ? 'Jua' : value === 'gowun' ? 'GowunDodum' : value === 'notoserif' ? 'NotoSerifKR' : undefined;
     art = <Text style={{ fontFamily: fam, fontSize: 15, color: C.ink, fontWeight: fam ? 'normal' : f.head ? '800' : '600' }}>가나 Aa</Text>;
   }
   if (item === 'radius') {

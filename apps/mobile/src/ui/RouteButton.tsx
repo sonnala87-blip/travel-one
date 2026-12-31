@@ -9,7 +9,7 @@ export function RouteButton({ from, to, mode = '대중교통', title = '길찾�
   const [pick, setPick] = React.useState(false);
   const key = `${to.lat},${to.lng}`;
   React.useEffect(() => setPick(false), [key]);
-  if (!pick) return <Button title={title} kind={kind} small={small} testID={testID} onPress={() => (inKorea(to) ? setPick(true) : void openGoogle(from, to, mode))} />;
+  if (!pick) return <Button title={title} icon="navigate-outline" kind={kind} small={small} testID={testID} onPress={() => (inKorea(to) ? setPick(true) : void openGoogle(from, to, mode))} />;
   return (
     <Row style={{ gap: 8 }}>
       <View style={{ flex: 1 }}>

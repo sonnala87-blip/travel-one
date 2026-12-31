@@ -39,6 +39,7 @@ import { MenuButton } from './ui/MenuButton';
 import { RecapScreen } from './screens/RecapScreen';
 import { C } from './ui/theme';
 import { TabBar } from './ui/TabBar';
+import { useHeadInk } from './ui/headInk';
 import { TabHeader } from './ui/TabHeader';
 import { WalletTabScreen } from './screens/WalletTabScreen';
 import { MapHomeScreen } from './screens/MapHomeScreen';
@@ -102,9 +103,10 @@ const icon = (name: string) =>
   };
 
 function HeaderLink({ label, onPress, testID }: { label: string; onPress: () => void; testID?: string }) {
+  const ink = useHeadInk();
   return (
     <Pressable onPress={onPress} hitSlop={8} style={{ paddingHorizontal: 8, minHeight: 40, justifyContent: 'center' }} accessibilityRole="button" testID={testID}>
-      <Text style={{ color: C.accent, fontWeight: '700' }}>{label}</Text>
+      <Text style={{ color: ink ?? C.accent, fontWeight: '700' }}>{label}</Text>
     </Pressable>
   );
 }

@@ -34,7 +34,7 @@ export function TabBar({ state, descriptors, navigation, look, labels, hidden = 
       <View
         testID="tabbar"
         style={[
-          { flexDirection: 'row', justifyContent: 'space-around', backgroundColor: C.card },
+          { flexDirection: 'row', justifyContent: 'space-around', backgroundColor: C.hero ? C.bg : C.card },
           pill
             ? { marginHorizontal: 16, marginBottom: bottom + 10, marginTop: 4, borderRadius: 32, paddingVertical: 8, paddingHorizontal: 4, borderWidth: 1, borderColor: C.line, boxShadow: `0px 10px 24px -12px ${C.dark ? 'rgba(0,0,0,0.8)' : 'rgba(0,0,0,0.45)'}` }
             : { borderTopWidth: 1, borderTopColor: C.line, paddingBottom: bottom + (look === 'dot' ? 14 : 8), paddingTop: look === 'top' ? 0 : look === 'dot' ? 12 : 8, paddingHorizontal: 6 },

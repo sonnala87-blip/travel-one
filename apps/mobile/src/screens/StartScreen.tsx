@@ -12,6 +12,7 @@ import { tripPhase } from '@travel-one/core';
 import { useApp, type TripSummary } from '../store';
 import { Button, Card, Row, Screen, Sub, s } from '../ui/kit';
 import { ActionMenu, DotsButton } from '../ui/ActionMenu';
+import { TripHero } from '../ui/skin';
 import { C } from '../ui/theme';
 import { GuideWidget, RecsWidget, useHomeCtx } from './HomeScreen';
 
@@ -102,10 +103,51 @@ export function StartScreen() {
   const place = cities || t?.name || '';
   const label = !t || !p ? '' : t.sample ? '체험용 여행' : p.phase === 'after' ? '다녀온 여행' : p.phase === 'during' ? `지금 여행 중, ${p.day + 1}일차` : p.daysUntil === 0 ? '오늘 출발해요' : `출발까지 ${p.daysUntil}일`;
   const [menu, setMenu] = useState(false);
+  const during = p?.phase === 'during' || !!t?.sample;
+  const openTrip = () => {
+    if (!t) return;
+    switchTrip(t.id);
+    go(during ? 'Home' : 'Plan');
+  };
+  /** 지우기 확인과 ⋯ 메뉴. */
+  const extra = t ? (
+    <>
+      {confirmDel ? (
+        <View testID="start-delete-confirm" style={{ marginTop: 16, paddingTop: 14, borderTopWidth: 1, borderTopColor: C.line }}>
+          <Text style={[s.body, { fontWeight: '700' }]}>&apos;{place}&apos; 여행을 지울까요?</Text>
+          <Sub style={{ marginTop: 4 }}>일정과 결제 기록이 모두 지워지고 되돌릴 수 없어요.</Sub>
+          <Row style={{ gap: 8, marginTop: 10, justifyContent: 'flex-end' }}>
+            <Button small kind="secondary" title="취소" onPress={() => setConfirmDel(false)} testID="start-delete-cancel" />
+            <Button small kind="danger" title="지우기" onPress={() => (deleteTrip(t.id), setConfirmDel(false))} testID="start-delete-ok" />
+          </Row>
+        </View>
+      ) : null}
+      <ActionMenu
+        open={menu}
+        title={place}
+        onClose={() => setMenu(false)}
+        items={[
+          { icon: 'create-outline', title: '여행 정보 고치기', text: '도시, 날짜, 동행자', testID: 'start-edit', onPress: () => (switchTrip(t.id), go('TripSetup', { edit: true })) },
+          { icon: 'trash-outline', title: '여행 지우기', danger: true, testID: 'start-delete', onPress: () => setConfirmDel(true) },
+        ]}
+      />
+    </>
+  ) : null;
 
   return (
     <Screen>
-      {t && p ? (
+      {t && p && C.skin !== 'plain' ? (
+        <TripHero
+          city={ledgerOf(t.id)?.trip.stops?.[0]?.city ?? place}
+          status={label}
+          title={place}
+          dates={`${range(t.startDate, t.days)}, ${t.days - 1}박 ${t.days}일`}
+          menu={<DotsButton onPress={() => setMenu(true)} label="여행 고치기·지우기" testID="start-menu" color={C.skin === 'cover' ? C.onHero : C.mute} />}
+          action={{ title: during ? '오늘 일정 보기' : '일정 보기', onPress: openTrip, testID: 'start-open' }}
+        >
+          {extra}
+        </TripHero>
+      ) : t && p ? (
         <Card testID="start-trip" style={{ padding: 22 }}>
           <Row>
             <Text style={[s.sub, { fontSize: Math.round(15 * C.font) }]} testID="start-dday">
@@ -120,34 +162,9 @@ export function StartScreen() {
             {range(t.startDate, t.days)}, {t.days - 1}박 {t.days}일
           </Text>
           <View style={{ marginTop: 18 }}>
-            <Button
-              title={p.phase === 'during' || t.sample ? '오늘 일정 보기' : '일정 보기'}
-              testID="start-open"
-              onPress={() => {
-                switchTrip(t.id);
-                go(p.phase === 'during' || t.sample ? 'Home' : 'Plan');
-              }}
-            />
+            <Button title={during ? '오늘 일정 보기' : '일정 보기'} testID="start-open" onPress={openTrip} />
           </View>
-          {confirmDel ? (
-            <View testID="start-delete-confirm" style={{ marginTop: 16, paddingTop: 14, borderTopWidth: 1, borderTopColor: C.line }}>
-              <Text style={[s.body, { fontWeight: '700' }]}>&apos;{place}&apos; 여행을 지울까요?</Text>
-              <Sub style={{ marginTop: 4 }}>일정과 결제 기록이 모두 지워지고 되돌릴 수 없어요.</Sub>
-              <Row style={{ gap: 8, marginTop: 10, justifyContent: 'flex-end' }}>
-                <Button small kind="secondary" title="취소" onPress={() => setConfirmDel(false)} testID="start-delete-cancel" />
-                <Button small kind="danger" title="지우기" onPress={() => (deleteTrip(t.id), setConfirmDel(false))} testID="start-delete-ok" />
-              </Row>
-            </View>
-          ) : null}
-          <ActionMenu
-            open={menu}
-            title={place}
-            onClose={() => setMenu(false)}
-            items={[
-              { icon: 'create-outline', title: '여행 정보 고치기', text: '도시, 날짜, 동행자', testID: 'start-edit', onPress: () => (switchTrip(t.id), go('TripSetup', { edit: true })) },
-              { icon: 'trash-outline', title: '여행 지우기', danger: true, testID: 'start-delete', onPress: () => setConfirmDel(true) },
-            ]}
-          />
+          {extra}
         </Card>
       ) : (
         <Card testID="start-new-trip" style={{ padding: 22 }}>

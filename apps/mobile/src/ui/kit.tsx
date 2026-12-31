@@ -9,7 +9,7 @@ import { CoachSpot, useCoach } from './Coach';
  * sticky: 첫 덩어리(요약 카드)를 스크롤해도 화면 위에 붙여 둔다.
  * onScrolled: 조금이라도 내려갔는지 알려 준다 (붙은 카드를 작게 줄일 때).
  */
-export function Screen({ children, scroll = true, sticky, resetKey, onScrolled }: { children: React.ReactNode; scroll?: boolean; /** 바뀌면 맨 위로 올린다 */ resetKey?: string | number; sticky?: boolean; onScrolled?: (past: boolean) => void }) {
+export function Screen({ children, scroll = true, sticky, stickyBg, resetKey, onScrolled }: { children: React.ReactNode; scroll?: boolean; /** 바뀌면 맨 위로 올린다 */ resetKey?: string | number; sticky?: boolean; /** 붙여 둔 덩어리의 바탕 */ stickyBg?: string; onScrolled?: (past: boolean) => void }) {
   const past = React.useRef(false);
   const coach = useCoach();
   const route = React.useContext(NavigationRouteContext);
@@ -75,7 +75,7 @@ export function Screen({ children, scroll = true, sticky, resetKey, onScrolled }
         const p = offset.current > 40;
         if (onScrolled && p !== past.current) (past.current = p, onScrolled(p));
       }}>
-        {first ? <CoachSpot id="content">{sticky ? <View style={{ backgroundColor: C.bg, marginHorizontal: -16, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 6 }}>{first}</View> : first}</CoachSpot> : null}
+        {first ? <CoachSpot id="content">{sticky ? <View style={{ backgroundColor: stickyBg ?? C.bg, marginHorizontal: -16, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 6 }}>{first}</View> : first}</CoachSpot> : null}
         {rest}
       </ScrollView>
     </ScreenScrollCtx.Provider>
@@ -137,7 +137,7 @@ export function Chip({ label, tone = 'default' }: { label: string; tone?: 'defau
   );
 }
 
-export function Button({ title, onPress, kind = 'primary', disabled, testID, small }: { title: string; onPress: () => void; kind?: 'primary' | 'secondary' | 'danger' | 'ghost'; disabled?: boolean; testID?: string; small?: boolean }) {
+export function Button({ title, onPress, kind = 'primary', disabled, testID, small, icon }: { title: string; /** 글 뒤 아이콘 (화면 모양이 승차권·첫 장일 때만 보인다) */ icon?: IonName; onPress: () => void; kind?: 'primary' | 'secondary' | 'danger' | 'ghost'; disabled?: boolean; testID?: string; small?: boolean }) {
   const box: ViewStyle = { primary: s.btnPri, secondary: s.btnSec, danger: s.btnDanger, ghost: s.btnGhost }[kind];
   const label = { primary: s.btnPriT, secondary: s.btnSecT, danger: s.btnDangerT, ghost: s.btnGhostT }[kind];
   return (
@@ -148,7 +148,14 @@ export function Button({ title, onPress, kind = 'primary', disabled, testID, sma
       onPress={onPress}
       style={({ pressed }) => [s.btn, small && s.btnSmall, box, (pressed || disabled) && { opacity: disabled ? 0.4 : 0.75 }]}
     >
-      <Text style={[s.btnT, small && { fontSize: f(15) }, label]}>{plain(title)}</Text>
+      {icon && C.skin !== 'plain' ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <Text style={[s.btnT, small && { fontSize: f(15) }, label, { flexShrink: 1 }]}>{plain(title)}</Text>
+          <Ionicons name={icon} size={small ? 18 : 22} color={(label as { color: string }).color} />
+        </View>
+      ) : (
+        <Text style={[s.btnT, small && { fontSize: f(15) }, label]}>{plain(title)}</Text>
+      )}
     </Pressable>
   );
 }
@@ -345,11 +352,12 @@ const cardMix = (c: string, t: number) => {
 };
 
 /** 한 줄 요약. 누르면 아래로 펼쳐진다. */
-export function Fold({ title, summary, children, last, testID, open: start = false }: { title: string; summary?: string; children: React.ReactNode; last?: boolean; testID?: string; open?: boolean }) {
+export function Fold({ title, summary, children, last, testID, icon, open: start = false }: { title: string; /** 이름 앞 아이콘 (화면 모양이 승차권·첫 장일 때만) */ icon?: IonName; summary?: string; children: React.ReactNode; last?: boolean; testID?: string; open?: boolean }) {
   const [open, setOpen] = React.useState(start);
   return (
     <View style={last ? null : { borderBottomWidth: 1, borderBottomColor: C.line }}>
-      <Pressable onPress={() => setOpen((v) => !v)} accessibilityRole="button" accessibilityState={{ expanded: open }} testID={testID} style={({ pressed }) => ({ minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 10, opacity: pressed ? 0.6 : 1 })}>
+      <Pressable onPress={() => setOpen((v) => !v)} accessibilityRole="button" accessibilityState={{ expanded: open }} testID={testID} style={({ pressed }) => ({ minHeight: C.skin === 'plain' ? 56 : 64, flexDirection: 'row', alignItems: 'center', gap: 10, opacity: pressed ? 0.6 : 1 })}>
+        {icon && C.skin !== 'plain' ? <Ionicons name={icon} size={22} color={C.ink} /> : null}
         <Text style={[s.body, { fontWeight: '600', flexShrink: 0 }]}>{title}</Text>
         <Text style={[s.sub, { flex: 1, textAlign: 'right' }]} numberOfLines={1}>
           {summary ?? ''}
@@ -398,7 +406,7 @@ const make = () =>
     row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     chip: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10, marginRight: 4, marginTop: 4 },
     chipText: { fontSize: f(13), color: C.ink, fontWeight: '600' },
-    btn: { minHeight: 50, borderRadius: C.radiusSm, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
+    btn: { minHeight: C.skin === 'plain' ? 50 : 56, borderRadius: C.radiusSm, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
     btnSmall: { minHeight: 42, paddingHorizontal: 12 },
     btnT: { fontSize: f(17), textAlign: 'center', fontWeight: '700' },
     btnPri: { backgroundColor: C.btn },

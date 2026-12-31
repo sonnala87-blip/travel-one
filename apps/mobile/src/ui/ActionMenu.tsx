@@ -5,6 +5,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBackHandler } from '../backNav';
 import { C } from './theme';
+import { useHeadInk } from './headInk';
 import { Sub, s } from './kit';
 
 export interface MenuItem {
@@ -17,9 +18,10 @@ export interface MenuItem {
 }
 
 export function DotsButton({ onPress, label, testID, color }: { onPress: () => void; label: string; testID?: string; color?: string }) {
+  const ink = useHeadInk();
   return (
     <Pressable onPress={onPress} hitSlop={8} accessibilityRole="button" accessibilityLabel={label} testID={testID} style={({ pressed }) => ({ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.5 : 1 })}>
-      <Ionicons name="ellipsis-horizontal" size={24} color={color ?? C.ink} />
+      <Ionicons name="ellipsis-horizontal" size={24} color={color ?? ink ?? C.ink} />
     </Pressable>
   );
 }

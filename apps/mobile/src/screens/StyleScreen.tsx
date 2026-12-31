@@ -1,6 +1,6 @@
 /**
- * 화면 스타일: 화면 모드(밝게/어둡게/자동) · 기본 스타일 4개 · 나만의 프리셋 · 직접 꾸미기(10개 항목) · 그 밖의 설정.
- * 첫 실행 때는 StylePickScreen으로 기본 스타일 4개 중 하나를 고른다.
+ * 화면 스타일: 화면 모드(밝게/어둡게/자동) · 기본 스타일 6개 · 나만의 프리셋 · 직접 꾸미기(10개 항목) · 그 밖의 설정.
+ * 첫 실행 때는 StylePickScreen으로 기본 스타일 6개 중 하나를 고른다.
  */
 import React, { useState } from 'react';
 import { Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
@@ -12,6 +12,7 @@ import { useStyle } from '../style/StyleProvider';
 import { ALL_WIDGETS, BUILTIN, MODE_LABEL, OPTION_LABEL, WIDGETS, type ModeSetting, type StylePreset, type WidgetId } from '../style/presets';
 import { C, CARDS, FONTS, PALETTES, paletteOf } from '../ui/theme';
 import { LookBuilder } from './LookBuilder';
+import { TripHero } from '../ui/skin';
 import { Button, Card, H, Row, Screen, Sub, Toggle, s } from '../ui/kit';
 import { CoachSpot } from '../ui/Coach';
 import { DragList } from '../ui/DragList';
@@ -22,6 +23,7 @@ function Thumb({ p, dark, w = 96 }: { p: StylePreset; dark: boolean; w?: number 
   const a = sw.acc;
   const h = Math.round(w * 0.72);
   const r = { square: 2, small: 4, round: 6, soft: 7, pill: 9 }[p.radius] ?? 6;
+  if (p.skin !== 'plain') return <SkinThumb p={p} dark={dark} w={w} h={h} />;
   const card = p.card === 'tinted' ? mixHex(sw.card, sw.acc, 0.14) : p.card === 'outline' ? sw.bg : sw.card;
   const border = p.card === 'outline' || p.card === 'brutal' ? { borderWidth: 1, borderColor: sw.ink } : p.card === 'edge' ? { borderLeftWidth: 3, borderLeftColor: a } : null;
   return (
@@ -58,6 +60,44 @@ function Thumb({ p, dark, w = 96 }: { p: StylePreset; dark: boolean; w?: number 
   );
 }
 
+/** 승차권·첫 장 모양의 작은 그림. */
+function SkinThumb({ p, dark, w, h }: { p: StylePreset; dark: boolean; w: number; h: number }) {
+  const sw = paletteOf(p.palette, dark);
+  const box = { width: w, height: h, borderRadius: 10, overflow: 'hidden', backgroundColor: sw.bg, borderWidth: 1, borderColor: sw.line } as const;
+  const hill = (color: string) => <View style={{ position: 'absolute', left: -w * 0.1, bottom: -h * 0.22, width: w * 0.8, height: h * 0.4, borderRadius: w, backgroundColor: color }} />;
+  if (p.skin === 'cover')
+    return (
+      <View style={box}>
+        <View style={{ height: h * 0.56, backgroundColor: dark ? '#0f0e0c' : sw.ink, overflow: 'hidden' }}>
+          <View style={{ position: 'absolute', right: w * 0.1, top: h * 0.14, width: h * 0.4, height: h * 0.4, borderRadius: h * 0.2, backgroundColor: sw.acc }} />
+          {hill(sw.bg)}
+          <View style={{ height: 6, width: '40%', borderRadius: 1, backgroundColor: dark ? sw.ink : sw.bg, margin: 7 }} />
+        </View>
+        <View style={{ height: h * 0.14, margin: 6, marginBottom: 5, backgroundColor: sw.acc, borderRadius: 1 }} />
+        <View style={{ height: 1, marginHorizontal: 6, backgroundColor: sw.mute }} />
+      </View>
+    );
+  return (
+    <View style={[box, { padding: 6 }]}>
+      <View style={{ flex: 1, borderRadius: 7, overflow: 'hidden', backgroundColor: sw.card }}>
+        <View style={{ height: h * 0.32, backgroundColor: sw.bg, overflow: 'hidden' }}>
+          <View style={{ position: 'absolute', right: w * 0.22, top: 2, width: h * 0.2, height: h * 0.2, borderRadius: h * 0.1, backgroundColor: sw.acc }} />
+          {hill(sw.line)}
+        </View>
+        <View style={{ flex: 1, padding: 5, justifyContent: 'space-between' }}>
+          <View style={{ height: 5, width: '50%', borderRadius: 3, backgroundColor: sw.ink }} />
+          <View style={{ flexDirection: 'row', gap: 3 }}>
+            {Array.from({ length: 12 }, (_, i) => (
+              <View key={i} style={{ flex: 1, height: 1, backgroundColor: sw.mute }} />
+            ))}
+          </View>
+          <View style={{ height: h * 0.13, borderRadius: 3, backgroundColor: sw.acc }} />
+        </View>
+      </View>
+    </View>
+  );
+}
+
 const mixHex = (x: string, y: string, t: number) => {
   const h = (v: string) => parseInt(v.slice(1, 7), 16);
   const [a, b] = [h(x), h(y)];
@@ -65,6 +105,8 @@ const mixHex = (x: string, y: string, t: number) => {
 };
 
 const DESC: Record<string, string> = {
+  ticket: '여행지 그림이 얹힌 승차권 한 장처럼, 다음 할 일을 크게',
+  cover: '먹색 머리와 붉은 해, 책 첫 장처럼 카드 없이 시원하게',
   sand: '주아 글씨와 모래 베이지, 흰 카드로 단순하고 포근하게',
   clean: '숫자가 크고 칸이 나뉘어 한눈에 봐요',
   mood: '여행지 사진과 탑승권으로 설레게',
@@ -120,7 +162,7 @@ export function StylePickScreen() {
             {preview ? <PreviewPhone p={preview} /> : null}
             <Row style={{ gap: 8 }}>
               <View style={{ flex: 1 }}>
-                <Button kind="secondary" title="다른 스타일 보기" onPress={() => setPreview(null)} testID="pick-preview-back" />
+                <Button kind="secondary" title="다른 스타일" onPress={() => setPreview(null)} testID="pick-preview-back" />
               </View>
               <View style={{ flex: 1 }}>
                 <Button
@@ -165,7 +207,9 @@ function PreviewPhone({ p }: { p: StylePreset }) {
   return (
     <View style={{ height: 470, borderRadius: 18, overflow: 'hidden', borderWidth: 1, borderColor: C.line, backgroundColor: C.bg }}>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 12, gap: 10 }}>
-        {p.top === 'photo' ? (
+        {p.skin !== 'plain' ? (
+          <SkinPreview />
+        ) : p.top === 'photo' ? (
           <View style={{ height: 92, borderRadius: C.radius, backgroundColor: C.accent, padding: 12, justifyContent: 'flex-end' }}>
             <Text style={{ color: C.onAccent, fontWeight: '900', fontSize: 20 }}>인터라켄 🏔️</Text>
             <Text style={{ color: C.onAccent, opacity: 0.9 }}>3박 4일 · D-30</Text>
@@ -187,32 +231,36 @@ function PreviewPhone({ p }: { p: StylePreset }) {
             <Text style={[s.big, { fontSize: 22 }]}>떠나기 30일 전이에요</Text>
           </View>
         )}
-        <View style={[s.card, { marginBottom: 0 }, solid && { backgroundColor: C.accent, borderColor: C.accent }]}>
-          <Text style={{ color: solid ? C.onAccent : C.mute, fontSize: 13 }}>쓸 수 있는 돈</Text>
-          <Text style={{ color: solid ? C.onAccent : C.ink, fontWeight: '900', fontSize: 24 }}>1,250,000원</Text>
-          {bar(0.38, solid ? C.onAccent : C.accent)}
-          <Text style={{ color: solid ? C.onAccent : C.mute, fontSize: 12, marginTop: 6 }}>예산 2,000,000원 중 750,000원 씀</Text>
-        </View>
-        <View style={{ flexDirection: p.layout === 'bento' ? 'row' : 'column', gap: 10 }}>
-          <Card tone={0} style={{ flex: p.layout === 'bento' ? 1 : undefined, marginBottom: 0 }}>
-            <Text style={{ color: C.accentInk, fontWeight: '800', fontSize: 12 }}>다음 · 09:30</Text>
-            <Text style={[s.body, { fontWeight: '800' }]}>융프라우요흐 열차</Text>
-          </Card>
-          <Card tone={1} style={{ flex: p.layout === 'bento' ? 1 : undefined, marginBottom: 0 }}>
-            <Text style={{ color: C.mute, fontSize: 12 }}>인터라켄 날씨</Text>
-            <Text style={[s.body, { fontWeight: '800' }]}>☁️ 4° 흐림</Text>
-          </Card>
-        </View>
-        <Card tone={2} style={{ marginBottom: 0 }}>
-          <Text style={[s.body, { fontWeight: '800', marginBottom: 6 }]}>오늘 시간표</Text>
-          {['09:30 융프라우요흐', '13:00 점심 · 그린델발트', '16:30 하더쿨름 전망대'].map((t) => (
-            <Text key={t} style={[s.body, { color: C.ink, paddingVertical: 2 }]}>
-              {t}
-            </Text>
-          ))}
-        </Card>
+        {p.skin !== 'plain' ? null : (
+          <>
+            <View style={[s.card, { marginBottom: 0 }, solid && { backgroundColor: C.accent, borderColor: C.accent }]}>
+              <Text style={{ color: solid ? C.onAccent : C.mute, fontSize: 13 }}>쓸 수 있는 돈</Text>
+              <Text style={{ color: solid ? C.onAccent : C.ink, fontWeight: '900', fontSize: 24 }}>1,250,000원</Text>
+              {bar(0.38, solid ? C.onAccent : C.accent)}
+              <Text style={{ color: solid ? C.onAccent : C.mute, fontSize: 12, marginTop: 6 }}>예산 2,000,000원 중 750,000원 씀</Text>
+            </View>
+            <View style={{ flexDirection: p.layout === 'bento' ? 'row' : 'column', gap: 10 }}>
+              <Card tone={0} style={{ flex: p.layout === 'bento' ? 1 : undefined, marginBottom: 0 }}>
+                <Text style={{ color: C.accentInk, fontWeight: '800', fontSize: 12 }}>다음 · 09:30</Text>
+                <Text style={[s.body, { fontWeight: '800' }]}>융프라우요흐 열차</Text>
+              </Card>
+              <Card tone={1} style={{ flex: p.layout === 'bento' ? 1 : undefined, marginBottom: 0 }}>
+                <Text style={{ color: C.mute, fontSize: 12 }}>인터라켄 날씨</Text>
+                <Text style={[s.body, { fontWeight: '800' }]}>☁️ 4° 흐림</Text>
+              </Card>
+            </View>
+            <Card tone={2} style={{ marginBottom: 0 }}>
+              <Text style={[s.body, { fontWeight: '800', marginBottom: 6 }]}>오늘 시간표</Text>
+              {['09:30 융프라우요흐', '13:00 점심 · 그린델발트', '16:30 하더쿨름 전망대'].map((t) => (
+                <Text key={t} style={[s.body, { color: C.ink, paddingVertical: 2 }]}>
+                  {t}
+                </Text>
+              ))}
+            </Card>
+          </>
+        )}
       </ScrollView>
-      <View style={{ flexDirection: 'row', backgroundColor: C.card, borderTopWidth: p.tab === 'pill' ? 0 : 1, borderColor: C.line, paddingVertical: 6, ...(p.tab === 'pill' ? { margin: 8, marginTop: 0, borderRadius: 24, borderWidth: 1 } : null) }}>
+      <View style={{ flexDirection: 'row', backgroundColor: C.hero ? C.bg : C.card, borderTopWidth: p.tab === 'pill' ? 0 : 1, borderColor: C.line, paddingVertical: 6, ...(p.tab === 'pill' ? { margin: 8, marginTop: 0, borderRadius: 24, borderWidth: 1 } : null) }}>
         {tabs.map(([ic, label], i) => {
           const on = i === 0;
           const block = p.tab === 'block' && on;
@@ -227,6 +275,30 @@ function PreviewPhone({ p }: { p: StylePreset }) {
         })}
       </View>
     </View>
+  );
+}
+
+/** 승차권·첫 장 모양의 예시 홈: 실제 홈과 같은 조각(TripHero)으로 그린다. */
+function SkinPreview() {
+  const rec = (icon: 'bed-outline' | 'ticket-outline', title: string, sub: string, line: boolean) => (
+    <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center', paddingVertical: 10, borderTopWidth: line ? 1 : 0, borderTopColor: C.line }}>
+      <Ionicons name={icon} size={24} color={C.ink} />
+      <View style={{ flex: 1 }}>
+        <Text style={[s.body, { fontWeight: '700' }]}>{title}</Text>
+        <Sub>{sub}</Sub>
+      </View>
+    </View>
+  );
+  return (
+    <>
+      <View pointerEvents="none">
+        <TripHero bleed={12} city="도쿄" status="지금 여행 중, 2일차" title="도쿄 · 하코네" dates="12월 10일~14일, 4박 5일" action={{ title: '오늘 일정 보기', onPress: () => {} }} />
+      </View>
+      <View style={{ paddingHorizontal: 6 }}>
+        {rec('bed-outline', '도쿄 신주쿠역 근처 호텔', '1박 120,000원부터', false)}
+        {rec('ticket-outline', '도쿄 타워 전망대', '1인 15,000원부터', true)}
+      </View>
+    </>
   );
 }
 
@@ -399,6 +471,7 @@ export function StyleScreen() {
           {p.builtin ? ' (기본 스타일을 고치면 복사본이 나만의 프리셋으로 저장돼요)' : ''}
         </Sub>
         <Text style={[s.label, { marginTop: 12 }]}>디자인 (그 밖)</Text>
+        <Option id="skin" title="화면 모양 (홈·오늘·일정·지도)" value={p.skin} labels={OPTION_LABEL.skin} onChange={(v) => set({ skin: v })} />
         <Option id="layout" title="배치" value={p.layout} labels={OPTION_LABEL.layout} onChange={(v) => set({ layout: v })} />
         <Option id="tablabel" title="탭 글자" value={bool(p.tabLabels)} labels={OPTION_LABEL.tabLabels} onChange={(v) => set({ tabLabels: v === 'true' })} />
 

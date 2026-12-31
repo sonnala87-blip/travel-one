@@ -11,6 +11,7 @@ import { NavigationRouteContext } from '@react-navigation/native';
 import { COACH_STEPS, type CoachStep } from './coachSteps';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { C } from './theme';
+import { useHeadInk } from './headInk';
 
 const KEY = 'travel-one/coach-seen/v1';
 const GOLD = '#ffd54a';
@@ -222,14 +223,16 @@ export function useCoachVariant(variant: string | null) {
 }
 
 /** 화면 위 '?' 버튼: 이 화면 사용법 다시 보기. */
-export function HelpButton({ scope, light }: { scope?: string; light?: boolean }) {
+export function HelpButton({ scope, light, label }: { scope?: string; light?: boolean; /** 아이콘 옆 글 */ label?: string }) {
+  const ink = useHeadInk() ?? C.ink;
   const c = useContext(Ctx);
   const route = useContext(NavigationRouteContext);
   const sc = scope ?? route?.key;
   return (
     <CoachSpot id="help" scope={sc}>
-      <Pressable onPress={() => c?.start(sc)} hitSlop={10} accessibilityRole="button" accessibilityLabel="사용법" testID="help" style={{ width: 40, height: 40, borderRadius: 20, borderWidth: light ? 1.5 : 0, borderColor: 'rgba(255,255,255,0.8)', alignItems: 'center', justifyContent: 'center', marginHorizontal: 2, backgroundColor: light ? 'rgba(0,0,0,0.25)' : 'transparent' }}>
-        <Ionicons name="help-circle-outline" size={light ? 22 : 26} color={light ? '#fff' : C.ink} />
+      <Pressable onPress={() => c?.start(sc)} hitSlop={10} accessibilityRole="button" accessibilityLabel="사용법" testID="help" style={{ ...(label ? { flexDirection: 'row', gap: 8, paddingHorizontal: 10, minHeight: 44 } : { width: 40, height: 40, marginHorizontal: 2 }), borderRadius: 20, borderWidth: light ? 1.5 : 0, borderColor: 'rgba(255,255,255,0.8)', alignItems: 'center', justifyContent: 'center', backgroundColor: light ? 'rgba(0,0,0,0.25)' : 'transparent' }}>
+        <Ionicons name="help-circle-outline" size={light ? 22 : 26} color={light ? '#fff' : ink} />
+        {label ? <Text style={{ color: ink, fontSize: Math.round(15 * C.font), fontWeight: '500' }}>{label}</Text> : null}
       </Pressable>
     </CoachSpot>
   );
